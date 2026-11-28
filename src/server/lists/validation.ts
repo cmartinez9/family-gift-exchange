@@ -58,11 +58,26 @@ export function sizeValue(kind: SizeKind, rawValue: string) {
   return value;
 }
 
+/** The welcome step's main sizes. The optional "More" sizes never count toward being done. */
+export const mainSizes = ["tops", "bottoms", "shoes"] as const;
+export type MainSize = typeof mainSizes[number];
+
+/**
+ * Which main sizes someone still has to give: none once they chose "No clothes, please".
+ * Bottoms are given by the bottoms chip or by waist and length together; shoes need a size system and a size.
+ */
+export function missingSizes(noClothes: boolean, answered: ReadonlySet<string>): MainSize[] {
+  if (noClothes) return [];
+  const given: Record<MainSize, boolean> = {
+    tops: answered.has("tops"),
+    bottoms: answered.has("bottoms") || (answered.has("waist") && answered.has("length")),
+    shoes: answered.has("shoeSystem") && answered.has("shoes"),
+  };
+  return mainSizes.filter((kind) => !given[kind]);
+}
+
 export function isListReady(itemCount: number, noClothes: boolean, answered: ReadonlySet<string>) {
-  return itemCount > 0 && (noClothes || (
-    answered.has("tops") && (answered.has("bottoms") || (answered.has("waist") && answered.has("length"))) &&
-    answered.has("shoeSystem") && answered.has("shoes")
-  ));
+  return itemCount > 0 && missingSizes(noClothes, answered).length === 0;
 }
 
 export const aboutFields = ["likes", "dislikes", "allergies", "colors"] as const;

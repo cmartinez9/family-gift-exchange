@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import {expect, it, vi} from "vitest";
 import {hidesClaims} from "../../src/server/lists/access";
-import {isListReady, isOverBudget, listText, sizeValue, usdAmount} from "../../src/server/lists/validation";
+import {isListReady, isOverBudget, listText, missingSizes, sizeValue, usdAmount} from "../../src/server/lists/validation";
 
 vi.mock("server-only", () => ({}));
 
@@ -21,6 +21,22 @@ it("uses the same ready rule for normal sizes, waist and length, and no clothes"
   expect(isListReady(1, false, waistAndLength)).toBe(true);
   expect(isListReady(0, true, waistAndLength)).toBe(false);
   expect(isListReady(1, true, new Set())).toBe(true);
+});
+
+it("counts sizes as done when every main size is in or they chose No clothes, please", () => {
+  expect(missingSizes(false, new Set(["tops", "bottoms", "shoeSystem", "shoes"]))).toEqual([]);
+  expect(missingSizes(false, new Set(["tops", "waist", "length", "shoeSystem", "shoes"]))).toEqual([]);
+  expect(missingSizes(true, new Set())).toEqual([]);
+  expect(missingSizes(true, new Set(["tops"]))).toEqual([]);
+});
+
+it("names the main sizes still missing when sizes are partly filled or not started", () => {
+  expect(missingSizes(false, new Set())).toEqual(["tops", "bottoms", "shoes"]);
+  expect(missingSizes(false, new Set(["tops", "shoes"]))).toEqual(["bottoms", "shoes"]);
+  expect(missingSizes(false, new Set(["tops", "waist", "shoeSystem", "shoes"]))).toEqual(["bottoms"]);
+  expect(missingSizes(false, new Set(["bottoms", "shoeSystem"]))).toEqual(["tops", "shoes"]);
+  // the optional More sizes never stand in for the main ones
+  expect(missingSizes(false, new Set(["dress", "ring", "hat", "gloves", "other"]))).toEqual(["tops", "bottoms", "shoes"]);
 });
 
 it("supports custom sizes, validates shoe systems and counts Unicode note characters", () => {

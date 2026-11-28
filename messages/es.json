@@ -465,6 +465,14 @@
         "title": "Tu lista de deseos te espera",
         "body": "Agrega una o dos ideas de regalos para que tu familia sepa qué te gustaría recibir."
       },
+      "sizes-nudge": {
+        "title": "Faltan tus tallas",
+        "body": "Agrega tus tallas de ropa y zapatos para que tu familia encuentre algo que te quede. Si prefieres no recibir ropa, puedes decirlo ahí."
+      },
+      "list-sizes-nudge": {
+        "title": "Tu lista de deseos te espera",
+        "body": "Agrega una o dos ideas de regalos y tus tallas de ropa y zapatos para que tu familia sepa qué te gustaría y qué te queda."
+      },
       "person-nudge": {
         "title": "Tu persona te espera",
         "body": "Abre la aplicación para descubrir a tu persona en este intercambio."
@@ -849,6 +857,14 @@
       "readyLists": "Listas listas",
       "listReady": "Lista lista",
       "listNotReady": "La lista aún no está lista",
+      "sizesDone": "Tallas listas",
+      "sizesNone": "Sin tallas todavía",
+      "sizesNeeded": "Faltan tallas: {kinds}",
+      "sizeKinds": {
+        "tops": "parte de arriba",
+        "bottoms": "parte de abajo",
+        "shoes": "zapatos"
+      },
       "litCaption": "Un copo encendido es una lista lista: {ready} de {total}.",
       "whosIn": "Quién participa",
       "whosInHint": "Llaves y listas",

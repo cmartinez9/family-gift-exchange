@@ -1,12 +1,14 @@
 import "server-only";
-import {and, eq, gt, isNotNull, isNull, lt, lte, ne, notExists, or, sql} from "drizzle-orm";
+import {and, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql} from "drizzle-orm";
 import type {Viewer} from "../auth";
 import {isManager} from "../auth/access";
 import {pinCredentials} from "../auth/schema";
 import {getDatabase, withFamily} from "../db/client";
 import type {FamilyTransaction} from "../db/database";
-import {exchanges, items, participants, people} from "../db/schema";
+import {exchanges, items, participants, people, sizes} from "../db/schema";
+import {missingSizes} from "../lists/validation";
 import {todayInExchangeCalendar} from "./calendar";
+import {needsNudge, nudgeTemplate, type NudgeNeeds, type NudgeTemplate} from "./nudge-needs";
 import {schedulePushDelivery} from "./delivery";
 import {enqueueMessages, type Message} from "./queue";
 import {listNudges} from "./schema";
@@ -35,19 +37,42 @@ async function nudgeTarget(tx: FamilyTransaction, familyId: string, exchangeId: 
       eq(participants.status, "in"),
       ne(exchanges.status, "closed"),
       isNull(people.removedAt),
-      notExists(tx.select({id: items.id}).from(items).where(and(
+      // an organizer may also ask for sizes, so only a giver's visit needs the list to be empty
+      kind === "viewed" ? notExists(tx.select({id: items.id}).from(items).where(and(
         eq(items.familyId, familyId), eq(items.ownerId, personId), isNull(items.archivedAt),
-      ))),
+      ))) : undefined,
       kind === "viewed" ? or(isNotNull(pinCredentials.personId), isNotNull(people.helperId)) : undefined,
     ));
   return target;
 }
 
-function nudgeMessage(familyId: string, exchangeId: string, personId: string, language: Message["language"], day: string): Message {
-  return {familyId, personId, language, template: "list-nudge", dedupeKey: nudgeKey(exchangeId, day)};
+/** For each person: whether their list is empty and which main sizes they have not given. */
+async function needsOf(tx: FamilyTransaction, familyId: string, personIds: string[]) {
+  const needs = new Map<string, NudgeNeeds>();
+  if (personIds.length === 0) return needs;
+  const owners = await tx.select({id: people.id, noClothes: people.noClothes}).from(people)
+    .where(and(eq(people.familyId, familyId), inArray(people.id, personIds)));
+  const listed = await tx.selectDistinct({id: items.ownerId}).from(items)
+    .where(and(eq(items.familyId, familyId), inArray(items.ownerId, personIds), isNull(items.archivedAt)));
+  const given = await tx.select({id: sizes.personId, kind: sizes.kind}).from(sizes)
+    .where(and(eq(sizes.familyId, familyId), inArray(sizes.personId, personIds)));
+  const withItems = new Set(listed.map(({id}) => id));
+  for (const {id, noClothes} of owners) {
+    const answered = new Set(given.filter((row) => row.id === id).map(({kind}) => kind));
+    needs.set(id, {list: !withItems.has(id), sizes: missingSizes(noClothes, answered)});
+  }
+  return needs;
 }
 
-/** An organizer, as themselves, nudges one person. Once per person per exchange day. */
+function nudgeMessage(familyId: string, exchangeId: string, personId: string, language: Message["language"], day: string,
+  template: NudgeTemplate): Message {
+  return {familyId, personId, language, template, dedupeKey: nudgeKey(exchangeId, day)};
+}
+
+/**
+ * An organizer, as themselves, nudges one person whose list is empty or whose main sizes are missing.
+ * The notice says which of the two is missing. Once per person per exchange day.
+ */
 export async function nudgeList(viewer: NudgeViewer, exchangeId: unknown, personId: unknown, now = new Date()): Promise<NudgeResult> {
   if (typeof exchangeId !== "string" || !uuid.test(exchangeId) || typeof personId !== "string" || !uuid.test(personId)) {
     return "unavailable";
@@ -59,6 +84,8 @@ export async function nudgeList(viewer: NudgeViewer, exchangeId: unknown, person
     if (personId === viewer.personId) return "unavailable";
     const target = await nudgeTarget(tx, familyId, exchangeId, personId, "organizer");
     if (!target) return "unavailable";
+    const needs = (await needsOf(tx, familyId, [personId])).get(personId);
+    if (!needsNudge(needs)) return "unavailable";
     await tx.delete(listNudges).where(and(
       eq(listNudges.familyId, familyId), eq(listNudges.kind, "organizer"), lt(listNudges.day, day),
     ));
@@ -67,7 +94,7 @@ export async function nudgeList(viewer: NudgeViewer, exchangeId: unknown, person
       .onConflictDoNothing()
       .returning({personId: listNudges.personId});
     if (added.length === 0) return "already";
-    await enqueueMessages(tx, [nudgeMessage(familyId, exchangeId, personId, target.language, day)]);
+    await enqueueMessages(tx, [nudgeMessage(familyId, exchangeId, personId, target.language, day, nudgeTemplate(needs))]);
     return "sent";
   });
   if (result === "sent") schedulePushDelivery(familyId);
@@ -106,6 +133,24 @@ export async function nudgeUnopened(viewer: NudgeViewer, exchangeId: unknown, no
   return result;
 }
 
+/**
+ * Who's in: for each person taking part, whether their list is empty and which main sizes are missing.
+ * Organizers only. It says nothing about the size values, pairings or claims.
+ */
+export async function organizerNudgeNeeds(viewer: NudgeViewer, exchangeId: string): Promise<Map<string, NudgeNeeds>> {
+  if (!uuid.test(exchangeId)) return new Map();
+  return withFamily(viewer.familyId, async (tx) => {
+    if (!await isManager(tx, viewer)) return new Map();
+    const taking = await tx.select({personId: participants.personId}).from(participants)
+      .innerJoin(people, and(eq(people.familyId, participants.familyId), eq(people.id, participants.personId)))
+      .where(and(
+        eq(participants.familyId, viewer.familyId), eq(participants.exchangeId, exchangeId),
+        eq(participants.status, "in"), isNull(people.removedAt),
+      ));
+    return needsOf(tx, viewer.familyId, taking.map(({personId}) => personId));
+  });
+}
+
 /** Only explicit per-person list requests may affect row state; private reminder targets and visits would expose opening activity. */
 export async function nudgedToday(viewer: NudgeViewer, exchangeId: string, now = new Date()) {
   if (!uuid.test(exchangeId)) return [];
@@ -139,7 +184,7 @@ export async function noteEmptyListViewed(viewer: NudgeViewer, exchangeId: strin
   });
 }
 
-/** The daily job: turn empty-list visits into nudges, still at most one a day per person. */
+/** The daily job: turn empty-list visits into nudges, still at most one a day per person. They also ask for missing sizes. */
 export async function queueViewedNudges(now = new Date()) {
   const day = todayInExchangeCalendar(now);
   // The discovery function returns only family IDs with waiting nudges. Their rows are read and
@@ -160,9 +205,12 @@ export async function queueViewedNudges(now = new Date()) {
       ));
       const waiting = new Map(viewed.map((row) => [`${row.exchangeId}:${row.personId}`, row]));
       const messages: Message[] = [];
+      const needs = await needsOf(tx, familyId, [...new Set(viewed.map(({personId}) => personId))]);
       for (const {exchangeId, personId} of waiting.values()) {
         const target = await nudgeTarget(tx, familyId, exchangeId, personId, "viewed");
-        if (target) messages.push(nudgeMessage(familyId, exchangeId, personId, target.language, day));
+        const need = needs.get(personId);
+        // the same notice an organizer's nudge would send today, so neither can be told from the other
+        if (target && need) messages.push(nudgeMessage(familyId, exchangeId, personId, target.language, day, nudgeTemplate(need)));
       }
       await enqueueMessages(tx, messages);
     });

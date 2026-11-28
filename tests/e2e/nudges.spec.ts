@@ -1,7 +1,7 @@
 import {mkdirSync, writeFileSync} from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Browser, type BrowserContext, type Page} from "@playwright/test";
-import {and, eq} from "drizzle-orm";
+import {and, eq, inArray} from "drizzle-orm";
 import {hashPin} from "../../src/server/auth/pin";
 import {pinCredentials} from "../../src/server/auth/schema";
 import {createSession, digest, secret} from "../../src/server/auth/session";
@@ -62,8 +62,9 @@ async function rows<T>(read: (db: ReturnType<typeof database>["db"]) => Promise<
   }
 }
 
+const nudgeTemplates = ["list-nudge", "sizes-nudge", "list-sizes-nudge"];
 const nudgeNotices = (personId?: string) => rows((db) => db.select().from(outbox).where(and(
-  eq(outbox.familyId, state.familyId!), eq(outbox.template, "list-nudge"), personId ? eq(outbox.personId, personId) : undefined,
+  eq(outbox.familyId, state.familyId!), inArray(outbox.template, nudgeTemplates), personId ? eq(outbox.personId, personId) : undefined,
 )));
 
 test.afterAll(async () => {
@@ -143,6 +144,11 @@ test("an organizer nudges Beto from Who's in, once a day, without naming anyone"
   await expect(row("Tito").getByText("Rosa filled it in")).toBeVisible();
   await expect(row("Beto").getByText("No list yet")).toBeVisible();
   await expect(row("Leo").getByText("Not started")).toBeVisible();
+  // sizes show only as done or missing, never the sizes themselves
+  await expect(row("Tito").getByText("Sizes done")).toBeVisible();
+  await expect(row("Beto").getByText("Sizes needed: bottoms and shoes")).toBeVisible();
+  await expect(row("Beto").getByText("M", {exact: true})).toHaveCount(0);
+  await expect(row("Leo").getByText("No sizes yet")).toBeVisible();
   await expect(page.getByRole("button", {name: /^Nudge /})).toHaveCount(2);
   await expect(row("Leo").getByRole("button", {name: "Nudge Leo", exact: true})).toBeVisible();
   await expect(page.getByText("A nudge is a notice on their phone. It never says who has them.")).toBeVisible();
@@ -157,7 +163,8 @@ test("an organizer nudges Beto from Who's in, once a day, without naming anyone"
   await shot(page, "f8-8_3-whos-in-nudged");
 
   const sent = await nudgeNotices();
-  expect(sent).toMatchObject([{personId: state.ids.Beto, language: "es", requesterName: null}]);
+  // Beto has no list and is missing sizes, so the notice asks for both
+  expect(sent).toMatchObject([{personId: state.ids.Beto, language: "es", template: "list-sizes-nudge", requesterName: null}]);
   expect(sent[0].dedupeKey).toMatch(new RegExp(`^list-nudge:${state.exchangeId}:\\d{4}-\\d{2}-\\d{2}$`));
   // the button stays done today, and a second press cannot send another
   await page.reload();
@@ -180,7 +187,7 @@ test("an organizer nudges Beto from Who's in, once a day, without naming anyone"
 
 test("a giver who finds an empty list sees the nudge line, and the daily job sends it later", async ({browser, baseURL, request}) => {
   // start the day over, so the nudge that goes out is the one from this visit
-  await rows((db) => db.delete(outbox).where(and(eq(outbox.familyId, state.familyId!), eq(outbox.template, "list-nudge"))));
+  await rows((db) => db.delete(outbox).where(and(eq(outbox.familyId, state.familyId!), inArray(outbox.template, nudgeTemplates))));
   await rows((db) => db.delete(listNudges).where(eq(listNudges.familyId, state.familyId!)));
   // find whoever gives to Beto; Beto's list is empty and he has a phone
   let giver: Page | undefined;

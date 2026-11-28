@@ -1,15 +1,15 @@
 import {createECDH, randomBytes, randomUUID} from "node:crypto";
-import {and, eq, sql} from "drizzle-orm";
+import {and, eq, inArray, sql} from "drizzle-orm";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {signInDevice} from "../../src/server/auth/access";
 import {actFor} from "../../src/server/auth/security";
 import {pinCredentials} from "../../src/server/auth/schema";
 import {digest, secret} from "../../src/server/auth/session";
 import {withFamily} from "../../src/server/db/client";
-import {exchanges, families, items, outbox, participants, people} from "../../src/server/db/schema";
+import {exchanges, families, items, outbox, participants, people, sizes} from "../../src/server/db/schema";
 import {deliverPendingPushForFamily} from "../../src/server/messages/delivery";
 import {listNotifications} from "../../src/server/messages/inbox";
-import {noteEmptyListViewed, nudgedToday, nudgeKey, nudgeList, nudgeUnopened, queueViewedNudges} from "../../src/server/messages/nudges";
+import {noteEmptyListViewed, nudgedToday, nudgeKey, nudgeList, nudgeUnopened, organizerNudgeNeeds, queueViewedNudges} from "../../src/server/messages/nudges";
 import type {PushSender} from "../../src/server/messages/push";
 import {listNudges} from "../../src/server/messages/schema";
 import {subscribePush} from "../../src/server/messages/subscriptions";
@@ -80,6 +80,9 @@ beforeEach(async () => {
       seenVersion: key === "started" ? 1 : null,
     })));
     await tx.insert(items).values({familyId, ownerId: ids.started, kind: "note", title: "Wool socks"});
+    // started has a list and all their main sizes, so there is nothing to nudge them for
+    await tx.insert(sizes).values([["tops", "M"], ["bottoms", "M"], ["shoeSystem", "us-women"], ["shoes", "8"]]
+      .map(([kind, value]) => ({familyId, personId: ids.started, kind, value})));
   });
   await withFamily(otherFamilyId, async (tx) => {
     await tx.insert(families).values({id: otherFamilyId, name: "Other nudge test"});
@@ -114,6 +117,58 @@ it("lets an organizer nudge someone with an empty list once a day, in their lang
   expect(await notices()).toHaveLength(2);
   // yesterday's button state is cleared once a new day's nudge is pressed
   expect((await nudges()).map(({day}) => day)).toEqual(["2033-01-11"]);
+});
+
+it.each([
+  {sizes: [["tops", "M"], ["bottoms", "M"], ["shoeSystem", "eu"], ["shoes", "38"]], noClothes: false, template: "list-nudge"},
+  {sizes: [], noClothes: true, template: "list-nudge"},
+  {sizes: [["tops", "M"], ["shoes", "38"]], noClothes: false, template: "list-sizes-nudge"},
+  {sizes: [], noClothes: false, template: "list-sizes-nudge"},
+])("asks an empty list for $template when sizes are $sizes and no clothes is $noClothes", async ({sizes: given, noClothes, template}) => {
+  await withFamily(familyId, async (tx) => {
+    await tx.update(people).set({noClothes}).where(eq(people.id, ids.empty));
+    if (given.length) await tx.insert(sizes).values(given.map(([kind, value]) => ({familyId, personId: ids.empty, kind, value})));
+  });
+  expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, now)).toBe("sent");
+  expect(await notices()).toMatchObject([{personId: ids.empty, template, dedupeKey: nudgeKey(exchangeId, "2033-01-10")}]);
+});
+
+it("lets an organizer nudge someone with a list but missing sizes, telling them to add sizes", async () => {
+  await withFamily(familyId, async (tx) => {
+    await tx.insert(items).values({familyId, ownerId: ids.empty, kind: "note", title: "A scarf"});
+    // only More sizes, which never count
+    await tx.insert(sizes).values([["tops", "M"], ["ring", "6"], ["hat", "M"]].map(([kind, value]) => ({familyId, personId: ids.empty, kind, value})));
+  });
+  expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, now)).toBe("sent");
+  expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, later)).toBe("already");
+  expect(await notices()).toMatchObject([{personId: ids.empty, language: "es", template: "sizes-nudge", requesterName: null}]);
+  const [inbox] = await listNotifications(viewers.empty);
+  expect(inbox).toMatchObject({title: "Faltan tus tallas", isRead: false});
+  for (const identity of [...Object.values(names), ...Object.values(ids), "M", "6"]) {
+    expect(`${inbox.title} ${inbox.body}`).not.toContain(identity);
+  }
+  // once the sizes are done there is nothing left to ask for
+  await withFamily(familyId, (tx) => tx.update(people).set({noClothes: true}).where(eq(people.id, ids.empty)));
+  expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, nextDay)).toBe("unavailable");
+});
+
+it("tells organizers who still needs a list or sizes, without the size values", async () => {
+  await withFamily(familyId, async (tx) => {
+    await tx.insert(sizes).values([["tops", "L"], ["waist", "32"], ["length", "30"]].map(([kind, value]) => ({familyId, personId: ids.giver, kind, value})));
+    await tx.update(people).set({noClothes: true}).where(eq(people.id, ids.helper));
+  });
+  const needs = await organizerNudgeNeeds(viewers.organizer, exchangeId);
+  expect(needs.get(ids.started)).toEqual({list: false, sizes: []});
+  expect(needs.get(ids.giver)).toEqual({list: true, sizes: ["shoes"]});
+  expect(needs.get(ids.helper)).toEqual({list: true, sizes: []});
+  expect(needs.get(ids.empty)).toEqual({list: true, sizes: ["tops", "bottoms", "shoes"]});
+  // people who are out or in another family are not listed
+  expect(needs.has(ids.out)).toBe(false);
+  expect(needs.has(ids.outsider)).toBe(false);
+  expect(JSON.stringify([...needs])).not.toMatch(/"(L|32|30)"/);
+  expect(await organizerNudgeNeeds(viewers.giver, exchangeId)).toEqual(new Map());
+  expect(await organizerNudgeNeeds(viewers.helping, exchangeId)).toEqual(new Map());
+  expect(await organizerNudgeNeeds(viewers.organizer, "not-an-exchange")).toEqual(new Map());
 });
 
 it("nudges only people who can get it and only for organizers acting as themselves", async () => {
@@ -189,14 +244,16 @@ it.each([
 
 it("does not identify a giver after their opening causes an automatic notice", async () => {
   const others = [ids.giver, ids.empty, ids.helper, ids.lookedAfter, ids.notJoined];
-  await withFamily(familyId, (tx) => tx.insert(items).values(others.map((ownerId) => ({
-    familyId, ownerId, kind: "note" as const, title: "A scarf",
-  }))));
+  await withFamily(familyId, async (tx) => {
+    await tx.insert(items).values(others.map((ownerId) => ({familyId, ownerId, kind: "note" as const, title: "A scarf"})));
+    await tx.update(people).set({noClothes: true}).where(inArray(people.id, others));
+  });
   const before = await Promise.all([...others, ids.started].map((personId) => nudgeList(viewers.organizer, exchangeId, personId, now)));
   await withFamily(familyId, (tx) => tx.update(participants).set({seenVersion: 1}).where(eq(participants.personId, ids.giver)));
   expect(await noteEmptyListViewed(viewers.giver, exchangeId, ids.organizer, now)).toBe(true);
   await queueViewedNudges(later);
-  expect(await listNotifications(viewers.organizer)).toMatchObject([{template: "list-nudge"}]);
+  // the organizer gave no sizes, so the visit's notice asks for both, as an organizer's nudge would
+  expect(await listNotifications(viewers.organizer)).toMatchObject([{template: "list-sizes-nudge"}]);
   const after = await Promise.all([...others, ids.started].map((personId) => nudgeList(viewers.organizer, exchangeId, personId, later)));
   expect(before).toEqual([...others, ids.started].map(() => "unavailable"));
   expect(after).toEqual(before);
@@ -281,6 +338,7 @@ it("keeps a Not started participant's nudge in their inbox until they join", asy
 });
 
 it("shares one daily notification limit between list nudges and bulk reminders", async () => {
+  await withFamily(familyId, (tx) => tx.update(people).set({noClothes: true}).where(eq(people.id, ids.empty)));
   expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, now)).toBe("sent");
   await withFamily(familyId, (tx) => tx.insert(items).values({familyId, ownerId: ids.empty, kind: "note", title: "A scarf"}));
   expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, later)).toBe("unavailable");
@@ -362,6 +420,7 @@ it("turns a giver's visit to an empty list into the same nudge, sent later by th
   const inbox = await listNotifications(viewers.empty);
   expect(inbox).toHaveLength(2);
   expect(new Set(inbox.map(({title, body}) => `${title}|${body}`)).size).toBe(1);
+  expect(inbox.map(({template}) => template)).toEqual(["list-sizes-nudge", "list-sizes-nudge"]);
 });
 
 it("drops a waiting nudge when the list is started, the person leaves, or the exchange closes", async () => {

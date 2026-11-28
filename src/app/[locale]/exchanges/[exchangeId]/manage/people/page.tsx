@@ -12,7 +12,8 @@ import {readiness} from "@/server/auth/families";
 import {withFamily} from "@/server/db/client";
 import {DrawError, organizerExchange} from "@/server/draw";
 import {listFamilyWishlists} from "@/server/lists";
-import {nudgedToday} from "@/server/messages";
+import {mainSizes} from "@/server/lists/validation";
+import {needsNudge, nudgedToday, organizerNudgeNeeds} from "@/server/messages";
 import {todayInExchangeCalendar} from "@/server/messages/calendar";
 import {saveRosterAndContinue} from "../../../actions";
 import {DrawRecovery, drawPage, PersonStatusScreen} from "../../../components";
@@ -52,10 +53,11 @@ export default async function PeoplePage({params}: {params: Promise<{exchangeId:
 
   const now = new Date();
   const day = todayInExchangeCalendar(now);
-  const [board, lists, nudged] = await Promise.all([
+  const [board, lists, nudged, needs] = await Promise.all([
     withFamily(viewer.familyId, (tx) => readiness(tx, viewer, now)),
     listFamilyWishlists(viewer).catch(() => []),
     nudgedToday(viewer, id, now),
+    organizerNudgeNeeds(viewer, id),
   ]);
   const byId = new Map(lists.map((list) => [list.id, list]));
   const members = new Map((board?.members ?? []).map((member) => [member.id, member]));
@@ -70,7 +72,15 @@ export default async function PeoplePage({params}: {params: Promise<{exchangeId:
     if (member?.joinedAt || helper) return t("season.noList");
     return board?.sent.some((key) => key.personId === personId) ? t("season.keySent") : t("season.notStarted");
   };
-  const canNudge = (personId: string) => personId !== viewer.personId && members.has(personId) && !byId.get(personId)?.itemCount;
+  // only whether the main sizes are in, or which are missing; never the sizes themselves
+  const sizesStatus = (personId: string) => {
+    const missing = needs.get(personId)?.sizes;
+    if (!missing) return undefined;
+    if (missing.length === 0) return t("season.sizesDone");
+    if (missing.length === mainSizes.length) return t("season.sizesNone");
+    return t("season.sizesNeeded", {kinds: format.list(missing.map((kind) => t(`season.sizeKinds.${kind}`)))});
+  };
+  const canNudge = (personId: string) => personId !== viewer.personId && members.has(personId) && needsNudge(needs.get(personId));
   const anyNudge = taking.some(({id: personId}) => canNudge(personId));
   return (
     <Screen back={hub} actions={<ButtonLink href="/family/group-chat" transition="push" icon="share">{t("season.remindChat")}</ButtonLink>}>
@@ -85,12 +95,14 @@ export default async function PeoplePage({params}: {params: Promise<{exchangeId:
             {taking.map(({id: personId, displayName}) => {
               const ready = Boolean(byId.get(personId)?.ready);
               const you = personId === viewer.personId;
+              const sizes = sizesStatus(personId);
               return (
                 <li key={personId} className={cn("flex min-h-16 flex-wrap items-center gap-x-3.5 gap-y-2 py-2", stackRow)}>
                   <Avatar name={displayName} size={44} className="@max-[16rem]:hidden" />
                   <span className={cn("flex min-w-0 flex-1 basis-24 flex-col", stackWords)}>
                     <span className="text-row-title break-words">{displayName}</span>
                     <span className="text-body text-muted-ink">{you ? `${t("setup.youCap")} · ${status(personId)}` : status(personId)}</span>
+                    {sizes && <span className="text-body text-muted-ink">{sizes}</span>}
                   </span>
                   {canNudge(personId)
                     ? <NudgeButton exchangeId={id} personId={personId} name={displayName} day={day} nudged={nudged.includes(personId)} />
