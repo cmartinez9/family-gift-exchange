@@ -103,7 +103,7 @@ function PinDemo() {
     <div className="flex flex-col gap-4 px-edge">
       <div className="flex flex-col gap-2">
         <p className="text-title">{made ? "PIN made" : "Make a 4-digit PIN"}</p>
-        <p className="text-lead">{made ? "You'll use it to get back in." : "Try 1958, 1225 or 1234 to see a refusal."}</p>
+        <p className="text-lead">{made ? "You'll use it to get back in." : "Try 1111 or 1234 to see a refusal."}</p>
       </div>
       <PinPad value={pin} slotsLabel={`${pin.length} of 4 digits`} deleteLabel="Delete" bad={bad} shakeKey={shake}
         onChange={(next) => {
@@ -113,12 +113,9 @@ function PinDemo() {
         }}
         onComplete={(next) => {
           window.setTimeout(() => {
-            const why = pinProblem(next, next);
-            if (why) {
+            if (pinProblem(next, next)) {
               haptic("error");
-              setError(why === "pinDate"
-                ? [`${next} looks like a date or year`, "Family can guess those. Try 4 other numbers."]
-                : ["That one is easy to guess", "Try 4 numbers that don't repeat or run in order."]);
+              setError(["That one is easy to guess", "Try 4 numbers that don't repeat or run in order."]);
               setBad(true);
               setShake((count) => count + 1);
               setPin("");
@@ -131,7 +128,7 @@ function PinDemo() {
         }} />
       {error
         ? <div className="fge-drop"><ErrorBlock title={error[0]}>{error[1]}</ErrorBlock></div>
-        : <p className="flex items-center justify-center gap-2.5 text-body"><Icon name="lock" size={20} />Not a birthday or a year.</p>}
+        : <p className="flex items-center justify-center gap-2.5 text-body"><Icon name="lock" size={20} />Not an easy pattern like 1111 or 1234.</p>}
     </div>
   );
 }

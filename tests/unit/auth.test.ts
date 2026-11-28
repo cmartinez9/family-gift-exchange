@@ -8,8 +8,9 @@ import {parseSession, secret} from "../../src/server/auth/session";
 
 describe("sign-in secrets", () => {
   it.each([
-    ["0412", "0412", "pinDate"], ["3112", "3112", "pinDate"], ["0229", "0229", "pinDate"],
-    ["1962", "1962", "pinDate"], ["2026", "2026", "pinDate"], ["1111", "1111", "pinPattern"],
+    ["0412", "0412", null], ["3112", "3112", null], ["0229", "0229", null], ["1225", "1225", null],
+    ["2512", "2512", null], ["1962", "1962", null], ["1987", "1987", null], ["2026", "2026", null],
+    ["1900", "1900", null], ["2099", "2099", null], ["1111", "1111", "pinPattern"],
     ["3434", "3434", "pinPattern"], ["1234", "1234", "pinPattern"], ["9876", "9876", "pinPattern"],
     ["2580", "2580", "pinPattern"], ["0852", "0852", "pinPattern"],
     ["abc1", "abc1", "pinLength"], ["4268", "4269", "pinMatch"], ["4268", "4268", null],
@@ -17,12 +18,12 @@ describe("sign-in secrets", () => {
     expect(pinProblem(pin, confirmation)).toBe(result);
   });
 
-  it("rejects all month/day and day/month forms of valid dates", () => {
+  it("accepts month/day and day/month dates unless they are an easy pattern", () => {
     fc.assert(fc.property(fc.integer({min: 1, max: 12}), fc.integer({min: 1, max: 31}), (month, date) => {
       if (date > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]) return;
       for (const ordered of [[month, date], [date, month]]) {
         const pin = ordered.map((value) => String(value).padStart(2, "0")).join("");
-        expect(pinProblem(pin, pin)).not.toBeNull();
+        expect([null, "pinPattern"]).toContain(pinProblem(pin, pin));
       }
     }), {numRuns: 500});
   });

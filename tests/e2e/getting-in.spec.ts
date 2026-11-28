@@ -143,11 +143,11 @@ test("first visit: Marta opens her own key, makes a PIN, and is set up", async (
   await page.getByRole("button", {name: t.hello.helperBack}).click();
 
   await page.getByRole("button", {name: t.hello.yes}).click();
-  await typePin(page, "19");
+  await typePin(page, "11");
   await expect(page.getByRole("img", {name: "2 of 4 digits typed"})).toBeVisible();
   await shot(page, "f1-1_3");
-  await typePin(page, "58");
-  await expect(page.getByRole("alert").filter({hasText: "1958 looks like a year"})).toBeVisible();
+  await typePin(page, "11");
+  await expect(page.getByRole("alert").filter({hasText: "That one is easy to guess"})).toBeVisible();
   await shot(page, "f1-1_4");
   await typePin(page, pin);
   await expect(page.getByRole("heading", {name: t.pin.againTitle})).toBeVisible();
@@ -314,9 +314,11 @@ test("Spanish sign-in, PIN feedback, and account screens", async ({browser}) => 
     await shot(page, "es-f1-1_2");
     await page.getByRole("button", {name: es.getIn.hello.yes}).click();
     await expect(page.getByRole("heading", {name: es.getIn.pin.makeTitle})).toBeVisible();
-    await typePin(page, "1225");
-    await expect(page.getByRole("alert").filter({hasText: "1225 parece una fecha"})).toBeVisible();
+    await typePin(page, "1111");
+    await expect(page.getByRole("alert").filter({hasText: es.getIn.pin.easy})).toBeVisible();
     await shot(page, "es-f1-1_4");
+    await typePin(page, "1225");
+    await expect(page.getByRole("heading", {name: es.getIn.pin.againTitle})).toBeVisible();
     await signedIn(spanish, family.sessions.Beto, origin);
     await page.goto("/es/account");
     await expect(page.getByRole("heading", {name: "Beto", exact: true})).toBeVisible();

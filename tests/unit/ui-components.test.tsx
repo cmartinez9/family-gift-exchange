@@ -288,7 +288,7 @@ describe("PIN, steps, countdown and blocks", () => {
     const loading = html(<LoadingBlock title="Getting the picture">Saved.</LoadingBlock>);
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain('role="status"');
-    expect(html(<ErrorBlock title="1958 looks like a year">Try 4 other numbers.</ErrorBlock>)).toContain('role="alert"');
+    expect(html(<ErrorBlock title="That one is easy to guess">Try 4 other numbers.</ErrorBlock>)).toContain('role="alert"');
   });
 
   it("makes new items knit in", () => {
