@@ -106,13 +106,7 @@ export function MakePin({save, top, footer}: {
 
   function check(typed: string) {
     if (phase === "make") {
-      const why = pinProblem(typed, typed);
-      if (why === "pinDate") {
-        const year = /^(19|20)\d\d$/.test(typed);
-        refuse({title: t(year ? "year" : "date", {pin: typed}), sub: t(year ? "yearSub" : "dateSub")});
-        return;
-      }
-      if (why) {
+      if (pinProblem(typed, typed)) {
         refuse({title: t("easy"), sub: t("easySub")});
         return;
       }

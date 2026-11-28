@@ -8,7 +8,7 @@ import {pushSubscriptions} from "../../src/server/messages/schema";
 import {settled, signInWithPin, signOut, typePin} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
 
-const pin = "4268";
+const pin = "1987";
 
 async function startFamily(page: Page, familyName: string) {
   await page.goto("/en/start");
@@ -72,8 +72,8 @@ test("sets up the family, joins by key, switches devices, disputes a session and
     await expect(memberPage.getByRole("img", {name: /digits typed/})).toHaveCount(0);
     await memberPage.getByRole("button", {name: "Go back"}).click();
     await memberPage.getByRole("button", {name: "Yes, it's my phone"}).click();
-    await typePin(memberPage, "1962");
-    await expect(memberPage.getByRole("alert").filter({hasText: "1962 looks like a year"})).toBeVisible();
+    await typePin(memberPage, "1111");
+    await expect(memberPage.getByRole("alert").filter({hasText: "That one is easy to guess"})).toBeVisible();
     await typePin(memberPage, pin);
     await expect(memberPage.getByRole("heading", {name: "Type it once more"})).toBeVisible();
     await typePin(memberPage, pin);

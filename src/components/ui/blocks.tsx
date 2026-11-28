@@ -44,7 +44,7 @@ export function LoadingBlock({title, children}: {title: ReactNode; children?: Re
 
 /**
  * Something went wrong and needs you: a gold card that names the problem in words, and the way out.
- * Like the refused PIN ("1958 looks like a year"): never a red alarm.
+ * Like the refused PIN ("That one is easy to guess"): never a red alarm.
  */
 export function ErrorBlock({title, children, action, live = true}: {
   title: ReactNode; children?: ReactNode; action?: ReactNode; live?: boolean;

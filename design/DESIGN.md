@@ -396,7 +396,7 @@ Yarn white, 34px top corners, a 40 by 5px grabber, a 28px title and a 48px close
 An ink pill, at least 60px high, with a gold icon, an 18px message and an optional gold "Undo" (48px target). It floats above the tab bar, or above the screen's own buttons, never over them. See [Accessibility](#accessibility) for long-message scrolling at enlarged text sizes. Undo replaces confirm dialogs for anything reversible: taking something off your list, "I'm getting this", dismissing the home-screen card.
 
 ### Inputs
-- **PIN:** four 64 by 76px slots; a filled slot is white with a stitched red dot. A refused PIN rings the slots gold and shows a gold card that names the problem ("1958 looks like a year").
+- **PIN:** four 64 by 76px slots; a filled slot is white with a stitched red dot. A refused PIN rings the slots gold and shows a gold card that names the problem ("That one is easy to guess").
 - **Keypad:** 3 by 4 keys, 64px, 24px corners, 14% white, digits only (no letters).
 - **Fields:** 56px track-tone pills, 19px text.
 - **Chips:** 48px; picked is ink. **Switch:** 56 by 34, ink when on.
