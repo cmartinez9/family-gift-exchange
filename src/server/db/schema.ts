@@ -157,6 +157,7 @@ export const items = pgTable("items", {
   imageKey: text("image_key"),
   price: numeric("price", {precision: 10, scale: 2}),
   store: text("store"),
+  /** The retired "Really want this" choice: no longer set or shown; kept so deploys need no migration. */
   starred: boolean("starred").default(false).notNull(),
   position: integer("position").default(0).notNull(),
   preview: jsonb("preview").$type<Record<string, unknown>>(),

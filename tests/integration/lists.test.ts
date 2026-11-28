@@ -340,8 +340,8 @@ describe("list editing", () => {
     expect(ordered.indexOf(upper.id)).toBeLessThan(ordered.indexOf(lower.id));
     await expect(editListItem(helper, lookedAfterId, lower.id, {note: "x".repeat(501)}))
       .rejects.toMatchObject({code: "invalid-item"});
-    await expect(editListItem(helper, lookedAfterId, lower.id, {starred: true, price: ""}))
-      .resolves.toMatchObject({starred: true, price: null});
+    await expect(editListItem(helper, lookedAfterId, lower.id, {price: ""}))
+      .resolves.toMatchObject({price: null});
   });
 
   it("saves concurrent additions beyond 300 items", async () => {

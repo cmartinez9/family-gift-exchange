@@ -8,7 +8,7 @@ import en from "../../messages/en.json";
 import {ClaimItem} from "../../src/app/[locale]/lists/[personId]/claim-item";
 import {OwnList} from "../../src/app/[locale]/lists/[personId]/own-list";
 import {POST} from "../../src/app/[locale]/lists/[personId]/items/[itemId]/remove/route";
-import {claimCommand, itemCommand, removeItem, saveItem, setItemStar} from "../../src/app/[locale]/lists/actions";
+import {claimCommand, itemCommand, removeItem, saveItem} from "../../src/app/[locale]/lists/actions";
 import type {FormState} from "../../src/app/[locale]/lists/action-types";
 import {ItemThumb, toItemView, type ListItemView} from "../../src/app/[locale]/lists/item-view";
 import {removeWithUndo} from "../../src/app/[locale]/lists/pending-removals";
@@ -17,7 +17,7 @@ import {dismissToast, ToastHost} from "../../src/components/ui/toast";
 const {refresh} = vi.hoisted(() => ({refresh: vi.fn()}));
 
 vi.mock("../../src/app/[locale]/lists/actions", () => ({
-  itemCommand: vi.fn(), removeItem: vi.fn(), setItemStar: vi.fn(), saveItem: vi.fn(), previewItemLink: vi.fn(), claimCommand: vi.fn(),
+  itemCommand: vi.fn(), removeItem: vi.fn(), saveItem: vi.fn(), previewItemLink: vi.fn(), claimCommand: vi.fn(),
 }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({refresh}),
@@ -28,7 +28,7 @@ vi.mock("@/i18n/navigation", () => ({
 
 let ownerId: string;
 const actingAs = "buyer";
-const item: ListItemView = {id: "item", kind: "note", title: "Tea tin", note: null, price: null, store: null, starred: false, url: null};
+const item: ListItemView = {id: "item", kind: "note", title: "Tea tin", note: null, price: null, store: null, url: null};
 let container: HTMLDivElement;
 let root: Root;
 let items: ListItemView[];
@@ -76,13 +76,7 @@ beforeEach(() => {
     root.render(screen());
     return {status: "saved"};
   });
-  vi.mocked(setItemStar).mockImplementation(async (_owner, id, starred) => {
-    items = items.map((entry) => entry.id === id ? {...entry, starred} : entry);
-    root.render(screen());
-    return {status: "saved"};
-  });
-  vi.mocked(saveItem).mockImplementation(async (_owner, id, _kind, _stay, _previous, form) => {
-    items = items.map((entry) => entry.id === id ? {...entry, starred: form.get("starred") === "on"} : entry);
+  vi.mocked(saveItem).mockImplementation(async () => {
     root.render(screen());
     return {status: "saved"};
   });
@@ -408,25 +402,9 @@ it.each(["returned", "rejected"] as const)("restores an item and reports a %s re
   expect(container.querySelector(".fge-toast")?.textContent).toContain(message);
 });
 
-it("uses the edited heart value after a prior optimistic toggle", async () => {
-  await render();
-  await click(container.querySelector<HTMLButtonElement>("article button[aria-pressed]")!);
-  expect(setItemStar).toHaveBeenCalledWith(ownerId, item.id, true);
-  expect(container.querySelector("article button[aria-pressed]")?.getAttribute("aria-pressed")).toBe("true");
-  await click(container.querySelector<HTMLElement>("article a")!);
-  const checkbox = container.querySelector<HTMLInputElement>('input[name="starred"]')!;
-  expect(checkbox.checked).toBe(true);
-  await click(checkbox);
-  await act(async () => container.querySelector<HTMLFormElement>("[data-item-form]")!.requestSubmit());
-  expect(saveItem).toHaveBeenCalledOnce();
-  expect(container.querySelector("article button[aria-pressed]")?.getAttribute("aria-pressed")).toBe("false");
-  await click(container.querySelector<HTMLElement>("article a")!);
-  expect(container.querySelector<HTMLInputElement>('input[name="starred"]')!.checked).toBe(false);
-});
-
 it("shows claim controls only when the list permits claiming", async () => {
   const card = (canClaim: boolean) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={item} ownerName="Willow" canClaim={canClaim} />
+    <ClaimItem actingAs={actingAs} item={item} canClaim={canClaim} />
   </NextIntlClientProvider>;
   await render(card(false));
   expect(container.querySelector("article")?.textContent).toContain(item.title);
@@ -440,7 +418,7 @@ it.each(["claim", "undo"] as const)("restores the previous claim state after a r
   vi.mocked(claimCommand).mockReturnValueOnce(response.promise).mockResolvedValueOnce({});
   const initial: ListItemView = {...item, ...(command === "undo" ? {claim: "mine"} : {})};
   await render(<NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={initial} ownerName="Willow" canClaim />
+    <ClaimItem actingAs={actingAs} item={initial} canClaim />
     <ToastHost undoLabel="Undo" />
   </NextIntlClientProvider>);
   const label = command === "claim" ? en.lists.claim : en.lists.undoClaim;
@@ -467,7 +445,7 @@ it.each(["claim", "undo"] as const)("restores the previous claim state after a r
 it("keeps the taken-card response when another person claimed the item first", async () => {
   vi.mocked(claimCommand).mockResolvedValueOnce({error: "already-claimed"});
   await render(<NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={item} ownerName="Willow" canClaim />
+    <ClaimItem actingAs={actingAs} item={item} canClaim />
     <ToastHost undoLabel="Undo" />
   </NextIntlClientProvider>);
   await click(container.querySelector<HTMLButtonElement>("[data-claim-origin]")!);
@@ -480,7 +458,7 @@ it("refreshes a reservation undone in another tab when a different item is claim
   const reservations = new Map<string, "mine">();
   let entries: ListItemView[] = [{...item, id: "a"}, {...item, id: "b", title: "Book"}];
   const list = () => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    {entries.map((entry) => <ClaimItem actingAs={actingAs} key={entry.id} item={entry} ownerName="Willow" canClaim />)}
+    {entries.map((entry) => <ClaimItem actingAs={actingAs} key={entry.id} item={entry} canClaim />)}
   </NextIntlClientProvider>;
   const card = (id: string) => container.querySelectorAll<HTMLElement>("article")[id === "a" ? 0 : 1];
   vi.mocked(claimCommand).mockImplementation(async (_actingAs, id) => {
@@ -501,7 +479,7 @@ it("refreshes a reservation undone in another tab when a different item is claim
 
 it("shows a reservation made in another tab after receiving refreshed item data", async () => {
   const card = (entry: ListItemView) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={entry} ownerName="Willow" canClaim />
+    <ClaimItem actingAs={actingAs} item={entry} canClaim />
   </NextIntlClientProvider>;
   await render(card(item));
   expect(container.querySelector("article")?.getAttribute("data-claim")).toBe("open");
@@ -513,7 +491,7 @@ it("shows a reservation made in another tab after receiving refreshed item data"
 it.each([undefined, "mine", "someone"] as const)("clears stale late feedback when refreshed claim data is %s", async (claim) => {
   vi.mocked(claimCommand).mockResolvedValueOnce({error: "already-claimed"});
   const card = (entry: ListItemView) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={entry} ownerName="Willow" canClaim />
+    <ClaimItem actingAs={actingAs} item={entry} canClaim />
   </NextIntlClientProvider>;
   await render(card(item));
   await click(container.querySelector<HTMLButtonElement>("[data-claim-origin]")!);
@@ -528,7 +506,7 @@ it.each(["claim", "undo"] as const)("keeps refreshed server data after an older 
   const response = Promise.withResolvers<FormState>();
   vi.mocked(claimCommand).mockReturnValueOnce(response.promise);
   const card = (entry: ListItemView) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={entry} ownerName="Willow" canClaim />
+    <ClaimItem actingAs={actingAs} item={entry} canClaim />
     <ToastHost undoLabel="Undo" />
   </NextIntlClientProvider>;
   await render(card({...item, claim: command === "undo" ? "mine" : undefined}));
@@ -555,7 +533,7 @@ it("shows a link saved before its page loaded as on its way, then as the item on
   vi.useFakeTimers();
   try {
     const robe: ListItemView = {
-      id: "robe", kind: "link", title: "fleece robe", note: null, price: null, store: "Target", starred: false,
+      id: "robe", kind: "link", title: "fleece robe", note: null, price: null, store: "Target",
       url: "https://www.target.com/p/fleece-robe/-/A-12345", pictureComing: true,
     };
     items = [robe, {...item}];
@@ -580,7 +558,7 @@ it("shows a link saved before its page loaded as on its way, then as the item on
 });
 
 it("asks for a photo once a link's wait ends without one", async () => {
-  items = [{id: "socks", kind: "link", title: "wool socks", note: null, price: null, store: "shop.example.com", starred: false, url: "https://shop.example.com/wool-socks"}];
+  items = [{id: "socks", kind: "link", title: "wool socks", note: null, price: null, store: "shop.example.com", url: "https://shop.example.com/wool-socks"}];
   await render();
   expect(container.querySelector("[data-picture-coming]")).toBeNull();
   expect(container.textContent).toContain("Couldn’t get a picture from shop.example.com.");

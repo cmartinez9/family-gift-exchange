@@ -4,7 +4,7 @@ import {useState, useTransition, type ReactNode} from "react";
 import {useFormatter, useTranslations} from "next-intl";
 import {Button, TextButton} from "@/components/ui/button";
 import {Track} from "@/components/ui/card";
-import {BudgetMeasure, ItemCard, MineLine, StatusLine, WantsLine} from "@/components/ui/item-card";
+import {BudgetMeasure, ItemCard, MineLine, StatusLine} from "@/components/ui/item-card";
 import {ClaimCard} from "@/components/ui/motion/claim";
 import {toast} from "@/components/ui/toast";
 import {claimCommand} from "../actions";
@@ -16,10 +16,9 @@ import {ItemThumb, type ListItemView} from "../item-view";
  * dyes the card pine from your thumb and hangs a knitted tag on it; Undo lifts the tag. If someone else
  * got there a second first, the card turns rose and says so in words.
  */
-export function ClaimItem({actingAs, item, ownerName, budget, canClaim}: {
+export function ClaimItem({actingAs, item, budget, canClaim}: {
   actingAs: string;
   item: ListItemView;
-  ownerName: string;
   canClaim: boolean;
   /** Your person's budget, for the measure under each price. */
   budget?: string | null;
@@ -65,11 +64,10 @@ export function ClaimItem({actingAs, item, ownerName, budget, canClaim}: {
     ? <BudgetMeasure price={Number(item.price)} budget={Number(budget)}
       underLabel={t("budgetOf", {amount: money(budget)})} overLabel={t("budgetOver", {amount: money(budget)})} />
     : null;
-  const wants = item.starred ? <WantsLine>{t("wants", {name: ownerName})}</WantsLine> : null;
 
   let card: ReactNode;
   if (!canClaim) {
-    card = <ItemCard {...common} details={wants} />;
+    card = <ItemCard {...common} />;
   } else if (late || item.claim === "someone") {
     card = (
       <ItemCard tone="taken" {...common}
@@ -83,14 +81,13 @@ export function ClaimItem({actingAs, item, ownerName, budget, canClaim}: {
           <ItemCard tag="space" {...common}
             details={<>
               {measure}
-              {wants}
               <Button variant="small" icon="gift" className="mt-2.5" data-claim-origin="" disabled={pending}
                 onClick={() => run("claim")}>{t("claim")}</Button>
             </>} />
         )}
         mine={(
           <ItemCard tone="mine" tag="space" {...common}
-            details={<>{measure}{wants}</>}
+            details={measure}
             after={(
               <MineLine action={<TextButton disabled={pending} onClick={() => run("undo")}>{t("undoClaim")}</TextButton>}>
                 {t("mine")}

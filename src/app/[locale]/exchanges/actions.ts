@@ -15,7 +15,7 @@ import {
 
 export type FormState = {error?: string; feedback?: string};
 export type PersonItem = {
-  id: string; title: string; store: string | null; price: string | null; photo: string | null; note: string | null; starred: boolean;
+  id: string; title: string; store: string | null; price: string | null; photo: string | null; note: string | null;
 };
 /** What your person's page shows after the reveal: their list, sizes and likes. */
 export type PersonList = {items: PersonItem[]; sizes: string | null; likes: string | null};
@@ -206,7 +206,7 @@ async function personList(viewer: Viewer, personId: string): Promise<PersonList 
     sizes: shown.length ? shown.join(" · ") : null,
     likes: list.about.likes,
     items: list.items.map((item) => ({
-      id: item.id, title: item.title, store: item.store, price: item.price, note: item.note, starred: item.starred,
+      id: item.id, title: item.title, store: item.store, price: item.price, note: item.note,
       photo: item.hasPhoto ? "photo" : item.hasIcon ? "icon" : null,
     })),
   };

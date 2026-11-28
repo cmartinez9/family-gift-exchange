@@ -178,7 +178,6 @@ test("first visit: Marta opens her own key, makes a PIN, and is set up", async (
   await expect(page.getByText("Getting the picture from Shop")).toBeVisible();
   await shot(page, "f2-2_8");
   await expect(page.getByRole("button", {name: t.add.add})).toBeEnabled({timeout: 30_000});
-  await page.getByRole("button", {name: t.paste.want}).click();
   await shot(page, "f2-2_9");
   await page.getByRole("button", {name: t.hello.helperBack}).click();
   await page.getByLabel(t.add.what).fill("Gift card for coffee");
@@ -517,7 +516,6 @@ test("regression: link preview and save recover from offline while preserving li
     await page.getByLabel(t.paste.field).fill("shop.example.com/green-scarf");
     await expect(page.getByRole("button", {name: t.add.add, exact: true})).toBeEnabled({timeout: 30_000});
     await page.getByLabel(t.paste.noteField).fill("Forest green, please");
-    await page.getByRole("button", {name: t.paste.want}).click();
     await page.context().setOffline(true);
     await page.getByRole("button", {name: t.add.add, exact: true}).click();
     await expect(page.getByRole("alert").filter({hasText: t.add.failed})).toBeVisible();

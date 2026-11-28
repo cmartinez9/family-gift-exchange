@@ -374,7 +374,7 @@ The reference frame is 390 by 844. The measurements below describe that regular 
 A pine card at the top of Home and Family: "You're giving to", the name stitched at 6.4px cells, a 48px white disc with a chevron, then "Only you can see this" with a lock and the budget with a tag icon. Tapping it opens your person's page.
 
 ### Gift item
-A 72px picture (18px corners), the item title, the store and price, then one of: a note on a track, a "really wants this" line, a status line ("Someone is getting this"), an action ("I'm getting this", 48px ink pill), or a budget measure. Your own items show a 48px heart disc for "Really want this". On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
+A 72px picture (18px corners), the item title, the store and price, then one of: a note on a track, a status line ("Someone is getting this"), an action ("I'm getting this", 48px ink pill), or a budget measure. On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
 
 ### Buttons
 
@@ -408,7 +408,7 @@ A soft disc with the person's initial in ink (Rubik 800 at 44% of the size): tra
 The round-3 renderer, unchanged: each chart cell is a V of two lens-shaped leaves. Motifs: snowflake, gift (with a gold ribbon), lock (gold body), tree, check, dot. Fair Isle bands (zigzag on Home at 4.6px cells, trees on the greeting, snowflake under the revealed name) run full bleed and never carry text. Tone-on-tone knit appears only on the missing-picture tile, the loading tile, and the claim tag.
 
 ### Iconography
-One set: line icons on a 24px grid, round caps and joins, 2.2 to 2.4 stroke, 20 to 24px. White on the ground, ink or pine on cards. Pair icons with words, except the back, close and heart discs, which are 48px targets; placement follows the [enlarged-text reflow rules](#accessibility). Seasonal pictures are knit motifs, never line icons.
+One set: line icons on a 24px grid, round caps and joins, 2.2 to 2.4 stroke, 20 to 24px. White on the ground, ink or pine on cards. Pair icons with words, except the back and close discs, which are 48px targets; placement follows the [enlarged-text reflow rules](#accessibility). Seasonal pictures are knit motifs, never line icons.
 
 ## Motion
 

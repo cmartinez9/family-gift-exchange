@@ -7,7 +7,7 @@ import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import en from "../../messages/en.json";
 import {OwnList} from "../../src/app/[locale]/lists/[personId]/own-list";
 import {ProfileForm} from "../../src/app/[locale]/lists/[personId]/profile/profile-form";
-import {claimCommand, itemCommand, previewItemLink, saveBudget, saveItem, saveProfileField, setItemStar} from "../../src/app/[locale]/lists/actions";
+import {claimCommand, itemCommand, previewItemLink, saveBudget, saveItem, saveProfileField} from "../../src/app/[locale]/lists/actions";
 import type {FormState, PreviewState} from "../../src/app/[locale]/lists/action-types";
 import {ChecklistTick, ListForm} from "../../src/app/[locale]/lists/controls";
 import {ItemForm} from "../../src/app/[locale]/lists/item-form";
@@ -17,7 +17,7 @@ import {dismissToast, ToastHost} from "../../src/components/ui/toast";
 
 vi.mock("../../src/app/[locale]/lists/actions", () => ({
   claimCommand: vi.fn(), itemCommand: vi.fn(), previewItemLink: vi.fn(), removeItem: vi.fn(),
-  saveBudget: vi.fn(), saveItem: vi.fn(), saveProfileField: vi.fn(), setItemStar: vi.fn(),
+  saveBudget: vi.fn(), saveItem: vi.fn(), saveProfileField: vi.fn(),
 }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({refresh: vi.fn()}),
@@ -27,7 +27,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 const actingAs = "buyer";
-const item: ListItemView = {id: "item", kind: "note", title: "Tea tin", note: null, price: null, store: null, starred: false, url: null};
+const item: ListItemView = {id: "item", kind: "note", title: "Tea tin", note: null, price: null, store: null, url: null};
 const about = {likes: null, dislikes: null, allergies: null, colors: null};
 let ownerId: string;
 let container: HTMLDivElement;
@@ -81,11 +81,6 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  vi.mocked(setItemStar).mockImplementation(async (_owner, id, starred) => {
-    items = items.map((entry) => entry.id === id ? {...entry, starred} : entry);
-    root.render(view(own()));
-    return {status: "saved"};
-  });
 });
 
 afterEach(async () => {
@@ -147,21 +142,6 @@ it.each(["bought", "wrapped"] as const)("reconciles %s when a concurrent save re
   expect(claimCommand).toHaveBeenNthCalledWith(2, actingAs, item.id, command, true, {});
 });
 
-it("rolls back a rejected heart save, reports it, and allows retry", async () => {
-  const response = Promise.withResolvers<FormState>();
-  vi.mocked(setItemStar).mockReturnValueOnce(response.promise);
-  await render(own());
-  const heart = () => container.querySelector<HTMLButtonElement>('article button[aria-pressed]')!;
-  await click(heart());
-  expect(heart().getAttribute("aria-pressed")).toBe("true");
-  await act(async () => response.reject(new Error("Offline")));
-  expect(heart().getAttribute("aria-pressed")).toBe("false");
-  expectToast();
-  await click(heart());
-  expect(heart().getAttribute("aria-pressed")).toBe("true");
-  expect(setItemStar).toHaveBeenCalledTimes(2);
-});
-
 it.each(["up", "down", "refresh"] as const)("reports a rejected %s command and allows retry", async (command) => {
   const response = Promise.withResolvers<FormState>();
   vi.mocked(itemCommand).mockReturnValueOnce(response.promise).mockResolvedValueOnce({});
@@ -205,13 +185,17 @@ it.each(["page", "sheet"] as const)("keeps the item draft after a rejected %s sa
   const saved = vi.fn();
   vi.mocked(saveItem).mockReturnValueOnce(response.promise).mockResolvedValueOnce({status: "saved"});
   await render(<ItemForm ownerId={ownerId} kind="note" initial={item} mode={mode} onSaved={saved} />);
-  await click(container.querySelector<HTMLInputElement>('input[name="starred"]')!);
-  expect(container.querySelector<HTMLInputElement>('input[name="starred"]')!.checked).toBe(true);
+  const note = () => container.querySelector<HTMLTextAreaElement>('textarea[name="note"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(note(), "Blue lid");
+    note().dispatchEvent(new Event("input", {bubbles: true}));
+  });
+  expect(note().value).toBe("Blue lid");
   await act(async () => container.querySelector<HTMLFormElement>("form")!.requestSubmit());
   await act(async () => response.reject(new Error("Offline")));
   expectFeedback();
   expect(saved).not.toHaveBeenCalled();
-  expect(container.querySelector<HTMLInputElement>('input[name="starred"]')!.checked).toBe(true);
+  expect(note().value).toBe("Blue lid");
   expect(container.querySelector<HTMLInputElement>('input[name="title"]')!.value).toBe(item.title);
   await act(async () => container.querySelector<HTMLFormElement>("form")!.requestSubmit());
   expect(container.querySelector('[role="alert"]')).toBeNull();

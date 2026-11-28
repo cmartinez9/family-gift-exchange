@@ -19,7 +19,6 @@ type InitialItem = {
   title: string;
   note: string | null;
   price: string | null;
-  starred: boolean;
   url: string | null;
   store?: string | null;
   photo?: string;
@@ -75,7 +74,6 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   const [title, setTitle] = useState(initial?.title ?? "");
   const [price, setPrice] = useState(initial?.price ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
-  const [starred, setStarred] = useState(initial?.starred ?? false);
   const [link, setLink] = useState(initial?.url ?? "");
   const [upload, setUpload] = useState<{file: File; url: string} | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -246,28 +244,12 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
           touchedTitle.current = true;
           setTitle(limit(event.currentTarget.value, TITLE_LIMIT));
         }} />
-      <div className="grid grid-cols-2 gap-3 max-[299px]:grid-cols-1">
-        <TextField id={`${ids}-price`} label={t("price")} name="price" inputMode="decimal" value={price} maxLength={11}
-          placeholder="$" onChange={(event) => {
-            touchedPrice.current = true;
-            setPriceEdited(true);
-            setPrice(event.currentTarget.value);
-          }} />
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span aria-hidden="true" className="text-body font-bold text-[var(--fg-muted,var(--color-muted-ink))]">{t("star")}</span>
-          <label className={cn("fge-press relative flex h-14 cursor-pointer items-center justify-center gap-2.5 rounded-pill px-4 text-body-strong",
-            "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-[var(--focus,var(--color-ink))]",
-            starred ? "bg-ink text-snow-white" : "bg-[var(--track,var(--card-track))] text-ink")}>
-            <input className="absolute inset-0 cursor-pointer rounded-pill opacity-0" type="checkbox" name="starred" checked={starred} aria-label={t("star")}
-              onChange={(event) => {
-                setStarred(event.currentTarget.checked);
-                haptic("tick");
-              }} />
-            <Icon name="heart" size={22} strokeWidth={2.2} style={starred ? {fill: "currentColor"} : undefined} />
-            <span aria-hidden="true">{starred ? t("starOn") : t("starOff")}</span>
-          </label>
-        </div>
-      </div>
+      <TextField id={`${ids}-price`} label={t("price")} name="price" inputMode="decimal" value={price} maxLength={11}
+        placeholder="$" onChange={(event) => {
+          touchedPrice.current = true;
+          setPriceEdited(true);
+          setPrice(event.currentTarget.value);
+        }} />
       <TextArea id={`${ids}-note`} label={t("note")} name="note" value={note} maxLength={NOTE_LIMIT * 2} rows={2}
         onChange={(event) => setNote(limit(event.currentTarget.value, NOTE_LIMIT))} />
       {initial && (

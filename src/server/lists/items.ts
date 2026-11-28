@@ -14,7 +14,7 @@ import {itemKinds, listText, NOTE_LIMIT, PICTURE_WAIT_MS, TITLE_LIMIT, usdAmount
 
 type Item = typeof items.$inferSelect;
 type ItemValues = Partial<typeof items.$inferInsert>;
-type WritableFields = {title?: string; note?: string; price?: string; starred?: boolean};
+type WritableFields = {title?: string; note?: string; price?: string};
 type ItemInput = WritableFields & {link?: string; upload?: Buffer};
 type AddItemInput = ItemInput & {kind: ItemKind};
 type ItemServices = {
@@ -70,7 +70,6 @@ export function projectItem(item: Item, now = Date.now()) {
     url: safeStoredLink(item.url),
     price: item.price,
     store: item.store,
-    starred: item.starred,
     hasPhoto: Boolean(item.imageKey),
     updatedAt: item.updatedAt,
     hasIcon: Boolean(preview.iconKey),
@@ -89,7 +88,7 @@ function writableFields(input: WritableFields) {
     (input.price !== undefined && price === undefined)) {
     throw new ListError("invalid-item");
   }
-  return {title, note: note === undefined ? undefined : note || null, price, starred: input.starred};
+  return {title, note: note === undefined ? undefined : note || null, price};
 }
 
 class ItemPhotos {
@@ -172,7 +171,7 @@ export async function addListItem(viewer: ListViewer, ownerId: string, input: Ad
       const [item] = await tx.insert(items).values({
         familyId: viewer.familyId, ownerId, kind: input.kind,
         title: fields.title || preview?.title || preview?.store.slice(0, TITLE_LIMIT) || "",
-        note: fields.note, starred: fields.starred,
+        note: fields.note,
         price: fields.price === undefined ? preview?.price : fields.price,
         url: preview?.url, store: preview?.store, imageKey, position: (last?.position ?? -1) + 1,
         preview: preview && {
@@ -203,7 +202,7 @@ async function saveChanges(tx: FamilyTransaction, item: Item, changes: ItemValue
     and(eq(items.familyId, item.familyId), eq(items.id, item.id)),
   ).returning();
   const changed = updated.title !== item.title || updated.note !== item.note || updated.url !== item.url ||
-    updated.imageKey !== item.imageKey || updated.price !== item.price || updated.starred !== item.starred;
+    updated.imageKey !== item.imageKey || updated.price !== item.price;
   if (changed && notify) await notifyClaimChange(tx, item, events, "edited");
   return updated;
 }

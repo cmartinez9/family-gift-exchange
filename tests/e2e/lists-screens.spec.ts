@@ -76,7 +76,7 @@ async function seedFamily(familyId: string): Promise<Family> {
           url: "https://www.target.com/p/pour-over-coffee-set", position: 0},
         {familyId, ownerId: ana.id, kind: "link", title: "Sourdough baking book", store: "Amazon", price: "24.50",
           note: "The one with the blue cover", url: "https://www.amazon.com/dp/sourdough", position: 1},
-        {familyId, ownerId: ana.id, kind: "link", title: "Cozy slipper socks", store: "Walmart", price: "12.97", starred: true,
+        {familyId, ownerId: ana.id, kind: "link", title: "Cozy slipper socks", store: "Walmart", price: "12.97",
           url: "https://www.walmart.com/ip/slipper-socks", position: 2},
         {familyId, ownerId: christian.id, kind: "note", title: "Gift card for coffee", position: 0},
         {familyId, ownerId: tito.id, kind: "note", title: "Dinosaur puzzle", position: 0},
@@ -145,7 +145,7 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await expect(page.getByText(lists.itemCount.match(/=0 \{([^}]+)\}/)![1])).toBeVisible();
     await shoot(page, "f4-4_3-my-list-empty");
 
-    // Take a photo: the robe, with a note, a price and a heart
+    // Take a photo: the robe, with a note and a price
     await page.getByRole("link", {name: lists.photoShort}).click();
     await expect(page.getByRole("heading", {name: lists.addPhotoTitle})).toBeVisible();
     await page.getByLabel(lists.photo).setInputFiles({name: "robe.png", mimeType: "image/png", buffer: await picture("robe")});
@@ -153,7 +153,6 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await page.getByLabel(lists.title).fill("Fleece robe");
     await page.getByLabel(lists.price).fill("39.99");
     await page.getByRole("textbox", {name: lists.note, exact: true}).fill("Size M, any dark color");
-    await page.getByLabel(lists.star, {exact: true}).check();
     await shoot(page, "f4-new-photo-page");
     await page.getByRole("button", {name: lists.saveItem}).click();
     await expect(page.getByRole("status").filter({hasText: lists.added})).toBeVisible();
@@ -304,7 +303,7 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await expect(page.getByRole("article", {name: "Pour-over coffee set"}).getByText(lists.someone)).toBeVisible();
     await expect(page.getByRole("article", {name: "Sourdough baking book"}).getByText(lists.mine)).toBeVisible();
     const socksCard = page.getByRole("article", {name: "Cozy slipper socks"});
-    await expect(socksCard.getByText(lists.wants.replace("{name}", "Ana")).first()).toBeVisible();
+    await expect(socksCard.getByRole("button", {name: lists.claim})).toBeVisible();
     await shoot(page, "f5-5_2-ana-list");
     await socksCard.getByRole("button", {name: lists.claim}).click();
     await expect(socksCard.getByText(lists.mine)).toBeVisible();
