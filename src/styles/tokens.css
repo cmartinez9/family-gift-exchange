@@ -196,9 +196,6 @@
   --motion-tag-swing: 1000ms;
   --motion-tag-drop: 70px;
   --motion-tag-lift: 320ms;
-  --motion-draw: 2400ms;
-  --motion-draw-panel: 1300ms;
-  --motion-draw-lock-stitch: 9ms;
   --motion-reduced-motion: 160ms;
 
   /* Safe areas, used by the shell */

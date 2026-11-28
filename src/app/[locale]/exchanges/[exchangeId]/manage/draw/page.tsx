@@ -13,9 +13,9 @@ import {readiness} from "@/server/auth/families";
 import {withFamily} from "@/server/db/client";
 import {DrawError, drawFeasibility, organizerExchange} from "@/server/draw";
 import {manage} from "../../../actions";
-import {DrawStep} from "../../../ceremony";
 import {Bullet, DrawRecovery, drawPage, PersonStatusScreen} from "../../../components";
 import {Disclosure} from "../../../disclosure";
+import {DrawStep} from "../../../draw-step";
 import {DrawForm} from "../../../form";
 import {SetupSteps} from "../../../setup";
 
@@ -55,7 +55,7 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
   );
 
   if (version) {
-    return <DrawStep exchangeId={id} version={version} drawn canDraw={false} names={[]} check={null} sealed={sealed} />;
+    return <DrawStep exchangeId={id} version={version} drawn canDraw={false} check={null} sealed={sealed} />;
   }
 
   let feasibility: {possible: boolean; blocker: Blocker | null; fewestChoices: number; limitedChoices: number} | null = null;
@@ -135,6 +135,6 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
 
   return (
     <DrawStep exchangeId={id} version={version} drawn={false} canDraw={Boolean(feasibility?.possible)}
-      names={taking.map(({displayName}) => displayName)} check={check} sealed={sealed} />
+      check={check} sealed={sealed} />
   );
 }

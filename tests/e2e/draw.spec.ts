@@ -101,7 +101,7 @@ test("runs a private practice season through the browser", async ({page, browser
 });
 
 test("keeps real previews sealed and resets the lock only after typed confirmation", async ({page}, info) => {
-  // five setup steps and the draw ceremony take longer than a single form did
+  // five setup steps take longer than a single form did
   test.setTimeout(90_000);
   const family = await newOrganizer(page);
   try {
@@ -142,7 +142,6 @@ test("keeps real previews sealed and resets the lock only after typed confirmati
     await page.getByRole("button", {name: "Test the draw rules", exact: true}).click();
     await expect(page.getByText(/Possible\. The fewest eligible people anyone has is 3/)).toBeVisible();
     await page.getByRole("button", {name: "Draw names"}).click();
-    await page.getByRole("button", {name: "Skip the animation"}).click();
     await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
     const seal = page.getByText(/^Seal code [A-Z0-9]{4}-[A-Z0-9]{4}$/);
     await expect(seal).toBeVisible();
