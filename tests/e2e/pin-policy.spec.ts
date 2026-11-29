@@ -232,7 +232,7 @@ for (const language of ["en", "es"] as const) {
       await expect(page.getByRole("heading", {name: t.getIn.face.title, exact: true})).toBeVisible();
       await signOut(page, language);
       await signInWithPin(page, f.familyId, "Marta", "2512", language);
-      await expect(page.getByRole("heading", {name: "Marta", exact: true})).toBeVisible();
+      await expectHome(page, language);
     } finally { await remove(f.familyId); }
   });
 }

@@ -134,6 +134,10 @@ for (const exit of ["navigation", "Done", "home"] as const) {
 
       await otherDevice.goto("/en/account/phones");
       await otherDevice.getByRole("button", {name: "Sign out everywhere", exact: true}).click();
+      // Let the sheet finish rising before tapping its confirmation in WebKit.
+      await otherDevice.getByRole("dialog").evaluate(async (dialog) => {
+        await Promise.all(dialog.getAnimations({subtree: true}).map((animation) => animation.finished));
+      });
       await otherDevice.getByRole("dialog").getByRole("button", {name: "Sign out everywhere", exact: true}).click();
       await expect(otherDevice).toHaveURL(/\/en\/sign-in$/);
 
