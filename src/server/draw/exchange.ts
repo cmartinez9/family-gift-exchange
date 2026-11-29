@@ -4,6 +4,7 @@ import type {FamilyTransaction} from "../db/database";
 import {
   authorizeSubject, DrawError, lockOrganizer, requireOrganizer, withDrawFamily, type DrawViewer,
 } from "./access";
+import {beforeGiftDay} from "../messages/calendar";
 import {publishDraw, type DrawEvents} from "./events";
 import {exchangeDetails, participantIds, recordId, type ExchangeDetails} from "./inputs";
 import {assignments, drawRuleSnapshots, questions} from "./schema";
@@ -55,13 +56,22 @@ export async function editExchange(
   });
 }
 
-export async function closeExchange(viewer: DrawViewer, id: string) {
+/**
+ * Closes the season for everyone. Before gift day it needs `early`, the organizer's "Close anyway", so a
+ * stale or hasty tap can't end it while people are still shopping. Everyone still in hears that it closed.
+ */
+export async function closeExchange(
+  viewer: DrawViewer, id: string, {early = false, events}: {early?: boolean; events?: DrawEvents} = {},
+) {
   requireOrganizer(viewer);
   const familyId = viewer.familyId;
   return withDrawFamily(viewer, async (tx) => {
     await lockOrganizer(tx, viewer);
     const exchange = await loadExchange(tx, familyId, recordId(id));
     if (exchange.status === "closed") return;
+    if (!early && beforeGiftDay(exchange.giftDay)) throw new DrawError("closeEarly");
+    const told = (await currentParticipants(tx, familyId, exchange.id))
+      .filter(({id: personId, status}) => status === "in" && personId !== viewer.personId).map(({id: personId}) => personId);
     await tx.update(exchanges).set({status: "closed"}).where(exchangeScope(familyId, exchange.id));
     // A closed exchange retains its details and seal, with no pairing history.
     await tx.delete(assignments).where(assignmentScope(familyId, exchange.id));
@@ -70,6 +80,7 @@ export async function closeExchange(viewer: DrawViewer, id: string) {
     await tx.delete(drawRuleSnapshots).where(and(
       eq(drawRuleSnapshots.familyId, familyId), eq(drawRuleSnapshots.exchangeId, exchange.id),
     ));
+    await publishDraw(events, tx, {kind: "closed", familyId, exchangeId: exchange.id, version: exchange.version}, told);
   }, "update");
 }
 

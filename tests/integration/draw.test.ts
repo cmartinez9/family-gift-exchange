@@ -24,6 +24,7 @@ import {readiness, removeMember} from "../../src/server/auth/families";
 import {addListItem, getListExchangeCard, getWishlist, setExchangeBudget} from "../../src/server/lists";
 import {claimItem, getGettingList, setClaimTick} from "../../src/server/lists/claims";
 import {listEvents} from "../../src/server/lists/list-events";
+import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import type {Template} from "../../src/server/messages/templates";
 import {renderServerTree} from "../helpers/render-server";
 import enMessages from "../../messages/en.json";
@@ -587,6 +588,35 @@ it("creates, edits and closes an exchange manually regardless of its gift day", 
   expect(await admin.db.select().from(questions).where(eq(questions.familyId, familyId))).toEqual([]);
   await expect(runDraw(organizer, exchangeId, {expectedVersion: 1})).rejects.toMatchObject({code: "closed"});
   expect(await memberDrawStatus(viewers[1], exchangeId)).toMatchObject({status: "closed"});
+});
+
+it("asks before closing ahead of gift day and tells everyone still in that it closed", async () => {
+  const {organizer, viewers, exchangeId, familyId, ids} = await fixture();
+  const ahead = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await editExchange(organizer, exchangeId, {...details, giftDay: ahead}, {publish: async () => {}});
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+  await expect(closeExchange(viewers[1], exchangeId, {early: true})).rejects.toMatchObject({code: "forbidden"});
+  await expect(closeExchange(organizer, exchangeId)).rejects.toMatchObject({code: "closeEarly"});
+  expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("drawn");
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual([]);
+
+  await closeExchange(organizer, exchangeId, {early: true});
+
+  expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("closed");
+  // everyone taking part hears it, except the organizer who closed it and anyone who sat this one out
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual(ids.slice(1, 6).sort());
+  await closeExchange(organizer, exchangeId, {early: true});
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toHaveLength(5);
+});
+
+it("closes on or after gift day, or with no gift day, without asking twice", async () => {
+  for (const giftDay of [todayInExchangeCalendar(new Date()), null]) {
+    const {organizer, exchangeId} = await fixture();
+    await editExchange(organizer, exchangeId, {...details, giftDay, giftTime: giftDay ? details.giftTime : null},
+      {publish: async () => {}});
+    await closeExchange(organizer, exchangeId);
+    expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("closed");
+  }
 });
 
 it.each(["open", "setup"] as const)("clears all family marks and checklist entries after claims during %s", async (status) => {

@@ -131,7 +131,8 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
         {(helpers.length > 0 || (viewer.isOrganizer && !actingFor)) && (
           <Card flush className="px-[18px] py-0.5">
             <Rows as="ul">
-              {viewer.isOrganizer && !actingFor && <RowLink href="/family" icon="star" title={auth("manageFamily")} sub={t("manage")} />}
+              {viewer.isOrganizer && !actingFor && <RowLink href="/family" icon="star" title={auth("manageFamily")}
+                sub={t(summary.coOrganizer ? "manageCo" : "manage")} />}
               {helpers.filter(({id}) => id !== viewer.actingAs).map(({id, name: helped}) => (
                 <li key={id}>
                   <ActForm action={switchProfile.bind(null, id)}>

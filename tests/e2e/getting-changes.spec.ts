@@ -44,7 +44,7 @@ async function startFamily(page: Page) {
   await page.getByLabel(auth.confirmPin).fill(pin);
   await page.getByRole("button", {name: auth.createFamily}).click();
   await page.getByRole("link", {name: auth.notNow}).click();
-  await expect(page.getByRole("heading", {name: familyName})).toBeVisible();
+  await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
   const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session");
   return session!.value.split(".")[0];
 }
@@ -170,6 +170,7 @@ test("a photo-only owner edit shows the current picture, and Undo restores Bough
   const familyId = await startFamily(page);
   const member = await browser.newContext({viewport: phone.viewport, ignoreHTTPSErrors: true});
   try {
+    await page.goto("/en/family");
     await page.locator("summary").filter({hasText: /^Add a person$/}).click();
     await page.getByRole("textbox", {name: en.auth.name}).fill("Ana");
     await page.getByRole("button", {name: en.auth.addMember}).click();

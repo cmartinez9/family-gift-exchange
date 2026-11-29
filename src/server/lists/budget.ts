@@ -23,6 +23,18 @@ export async function getListExchangeCard(viewer: ListViewer) {
   });
 }
 
+/** The season that just ended, for Home's closed state: the latest closed exchange, while no other is open. */
+export async function getClosedSeason(viewer: ListViewer) {
+  return withFamily(viewer.familyId, async (tx) => {
+    await requireListActor(tx, viewer);
+    if ((await exchangeCard(tx, viewer.familyId)).length) return null;
+    const [season] = await tx.select({id: exchanges.id, name: exchanges.name}).from(exchanges)
+      .where(and(eq(exchanges.familyId, viewer.familyId), eq(exchanges.status, "closed")))
+      .orderBy(sql`${exchanges.giftDay} desc nulls last`, desc(exchanges.id)).limit(1);
+    return season ?? null;
+  });
+}
+
 export async function setExchangeBudget(
   viewer: ListViewer, exchangeId: string, rawValue: string, events: ListEvents = listEvents,
 ) {

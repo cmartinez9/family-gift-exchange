@@ -35,7 +35,8 @@ export async function exchangeRecipients(tx: FamilyTransaction, event: ExchangeE
 
 function notifyExchange(
   event: ExchangeEvent,
-  template: "names-drawn" | "budget-changed" | "plans-changed" | "draw-redrawn" | "exchange-details-changed" | "participation-cancelled",
+  template: "names-drawn" | "budget-changed" | "plans-changed" | "draw-redrawn" | "exchange-details-changed" | "participation-cancelled"
+    | "exchange-closed",
   tx?: FamilyTransaction,
   personIds?: readonly string[],
 ) {
@@ -59,6 +60,8 @@ export const drawEvents = {
     notifyExchange(event, "exchange-details-changed", tx, event.personIds),
   participationCancelled: (event: PlansChangedEvent, tx?: FamilyTransaction) =>
     notifyExchange(event, "participation-cancelled", tx, event.personIds),
+  exchangeClosed: (event: PlansChangedEvent, tx?: FamilyTransaction) =>
+    notifyExchange(event, "exchange-closed", tx, event.personIds),
   /** The notice names neither the asker nor the question. */
   questionAsked: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-asked", tx),
   questionAnswered: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-answered", tx),

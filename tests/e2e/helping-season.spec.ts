@@ -13,6 +13,7 @@ import {createSession, digest, secret} from "../../src/server/auth/session";
 import {assignments, drawRuleSnapshots, practiceFamilies} from "../../src/server/draw/schema";
 import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
+import {passEarlyClose} from "../helpers/close-season";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 
@@ -327,6 +328,7 @@ for (const locale of ["en", "es"] as const) {
         await page.goto(management);
         await page.getByRole("button", {name: draw.close, exact: true}).click();
         const dialog = page.getByRole("dialog", {name: season.closeTitle.replace("{name}", "Christmas 2026")});
+        await passEarlyClose(dialog, locale);
         const marks = dialog.getByText(season.closeMarks, {exact: true});
         await expect(marks).toBeVisible();
         await expect(dialog.getByRole("button", {name: confirm, exact: true})).toBeEnabled();
@@ -346,6 +348,7 @@ for (const locale of ["en", "es"] as const) {
       await expect(buyer.getByRole("checkbox", {name: lists.wrapped, exact: true})).toBeChecked();
 
       await closing.getByRole("button", {name: draw.close, exact: true}).click();
+      await passEarlyClose(closing.getByRole("dialog"), locale);
       await closing.getByRole("dialog").getByRole("button", {name: confirm, exact: true}).click();
       await expect(closing.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
       await shot(closing, `close-wrap-${locale}`, {axe: false});
@@ -384,6 +387,7 @@ for (const locale of ["en", "es"] as const) {
         const [stillOpen] = await database.db.select().from(exchanges).where(eq(exchanges.id, f.exchangeId));
         expect(stillOpen.status).toBe("drawn");
         await closing.getByRole("button", {name: "Close exchange", exact: true}).click();
+        await passEarlyClose(closing.getByRole("dialog"));
         await closing.getByRole("button", {name: "Close Christmas 2026", exact: true}).click();
         await expect(closing.getByRole("heading", {name: "That's a wrap", exact: true})).toBeVisible();
         await organizer.locator('form').filter({has: organizer.locator('input[name="budget"]')}).getByRole("button").click();
@@ -427,6 +431,7 @@ async function markClosingGift(page: Page, ownerId: string) {
 async function prepareClosingSheet(page: Page, exchangeId: string) {
   await page.goto(`/en/exchanges/${exchangeId}/manage`);
   await page.getByRole("button", {name: en.draw.close, exact: true}).click();
+  await passEarlyClose(page.getByRole("dialog"));
   return page.getByRole("dialog").getByRole("button", {name: "Close Christmas 2026", exact: true});
 }
 
@@ -819,6 +824,7 @@ test("helping someone, notices, the family chat and the end of the season match 
     await christian.getByRole("button", {name: "Close exchange"}).click();
     const close = christian.getByRole("dialog", {name: "Close Christmas 2026?"});
     await expect(close).toBeVisible();
+    await passEarlyClose(close);
     await shot(christian, "f12-12_2-close-the-season");
     await close.getByRole("button", {name: "Close Christmas 2026"}).click();
     await expect(christian).toHaveURL(new RegExp(`/en/exchanges/${f.exchangeId}$`));

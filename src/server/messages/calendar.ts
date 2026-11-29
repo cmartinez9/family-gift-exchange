@@ -21,3 +21,8 @@ export function daysUntilInExchangeCalendar(giftDay: string, now: Date) {
 export function todayInExchangeCalendar(now: Date) {
   return new Date(exchangeDate(now)).toISOString().slice(0, 10);
 }
+
+/** True while gift day is still ahead on the exchange calendar; false on the day, after it, or with none set. */
+export function beforeGiftDay(giftDay: string | null, now = new Date()) {
+  return giftDay !== null && daysUntilInExchangeCalendar(giftDay, now) > 0;
+}

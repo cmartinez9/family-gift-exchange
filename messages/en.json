@@ -445,6 +445,10 @@
         "title": "Your participation was cancelled",
         "body": "You’re no longer taking part in this exchange and no longer need to bring a gift for it."
       },
+      "exchange-closed": {
+        "title": "The gift exchange is closed",
+        "body": "Your list stays. Gift marks and “Things I’m getting” were cleared."
+      },
       "gift-day-reminder": {
         "title": "Gift day is tomorrow",
         "body": "Check the details in the app and remember to bring your gift."
@@ -540,7 +544,16 @@
         "draw": "The draw",
         "giftDay": "Gift day"
       },
-      "copyShort": "Copy"
+      "copyShort": "Copy",
+      "languagesLead": "Your family reads more than one language, so there’s a message in each. Share sends them all.",
+      "language": {
+        "en": "In English",
+        "es": "In Spanish"
+      },
+      "copyIn": {
+        "en": "Copy the English message",
+        "es": "Copy the Spanish message"
+      }
     },
     "inbox": {
       "title": "Notifications",
@@ -587,7 +600,8 @@
       "drawChanged": "The draw changed. Refresh the page to get the latest version.",
       "unavailable": "Something went wrong. Try again in a moment.",
       "exchangeAlreadyOpen": "Close the current exchange before starting another one.",
-      "joinRevealing": "Adding this person now would let someone work out a match. Open their sheet again to decide."
+      "joinRevealing": "Adding this person now would let someone work out a match. Open their sheet again to decide.",
+      "closeEarly": "Gift day hasn’t come yet. Open Close exchange again and choose Close anyway."
     },
     "blockers": {
       "tooFew": "At least four people need to take part.",
@@ -1188,6 +1202,7 @@
       "activity": "Family activity",
       "activitySub": "Keys, resets and safety",
       "manage": "You're the organizer",
+      "manageCo": "You help organize",
       "newPin": "Make a new PIN",
       "newPinSub": "Face ID just let you in, so you can choose new digits.",
       "newPinGo": "Choose 4 new digits",
@@ -1345,6 +1360,9 @@
     "closeMarks": "Marks and \"Things I'm getting\" are cleared.",
     "closeConfirm": "Close {name}",
     "notYet": "Not yet",
+    "early": "Gift day is {date}. Close anyway?",
+    "earlyLead": "People may still be shopping. Closing now clears everyone’s gift marks before the exchange.",
+    "closeAnyway": "Close anyway",
     "stitched": "MERRY",
     "wrapTitle": "That's a wrap",
     "wrapLead": "{name} is closed. Thank you for taking part!",

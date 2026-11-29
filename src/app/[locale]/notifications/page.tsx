@@ -24,6 +24,7 @@ const ICONS: Readonly<Record<Template, IconName>> = {
   "draw-redrawn": "gift",
   "exchange-details-changed": "calendar",
   "participation-cancelled": "gift",
+  "exchange-closed": "gift",
   "gift-day-reminder": "calendar",
   "pin-reset-request": "lock",
   "key-opened-elsewhere": "phone",

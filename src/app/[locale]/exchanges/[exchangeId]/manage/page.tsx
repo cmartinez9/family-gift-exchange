@@ -171,7 +171,7 @@ async function Hub({state, viewer, check}: {state: OrganizerState; viewer: Viewe
                 <RosterFields key={id + version} people={state.people} legend={t("roster")} />
               </DrawForm>
             </Disclosure>
-            <CloseSeason exchangeId={id} name={name} />
+            <CloseSeason exchangeId={id} name={name} giftDay={state.exchange.giftDay} />
           </div>
         </section>
       )}
@@ -195,7 +195,7 @@ export default async function ManagePage({params, searchParams}: {
   if (!version && status !== "closed") {
     return (
       <FormScreen action={saveDetailsAndContinue.bind(null, id)} label={t("setup.nextPeople")} back="/exchanges" below={
-        <CloseSeason exchangeId={id} name={state.exchange.name} />
+        <CloseSeason exchangeId={id} name={state.exchange.name} giftDay={state.exchange.giftDay} />
       } top={<>
         <BackRow href="/exchanges" parent={t("title")} backLabel={ui("back")} />
         <SetupSteps step={1} />
