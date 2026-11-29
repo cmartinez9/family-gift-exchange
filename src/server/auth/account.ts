@@ -119,8 +119,7 @@ export async function listCount(tx: FamilyTransaction, familyId: string, ownerId
 }
 
 /**
- * Who among these people has Face ID set up on some device. Sign-in offers Face ID first only to them:
- * anyone else would only see it fail.
+ * Enrollment belongs to each person; another remembered person's passkey must not select their sign-in method.
  */
 export async function peopleWithFaceId(tx: FamilyTransaction, familyId: string, personIds: readonly string[]) {
   if (!personIds.length) return new Set<string>();

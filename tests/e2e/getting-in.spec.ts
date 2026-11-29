@@ -232,6 +232,7 @@ test("coming back: the shared iPad, a wrong PIN, forgetting it, and a rest", asy
     await typePin(guess, "1115");
     await expect(guess.getByRole("heading", {name: t.locked.title})).toBeVisible();
     await expect(guess.getByRole("img", {name: "Try again in 15 minutes"})).toBeVisible();
+    await expect(guess.getByRole("button", {name: t.locked.face, exact: true})).toHaveCount(0);
     await shot(guess, "f10-10_4");
   } finally {
     await stranger.close();
