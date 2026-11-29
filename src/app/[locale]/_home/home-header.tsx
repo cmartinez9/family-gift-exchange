@@ -3,10 +3,8 @@
 import {useLayoutEffect, useRef, type ReactNode} from "react";
 
 /**
- * Home's countdown and its band, held at the top while the cards scroll under them. It is a static
- * header only where there is room for one: at the largest text size and on a phone turned sideways it
- * scrolls away with the page, so the cards keep the screen. Its height is shared with the page's
- * scroll padding (tokens.css), so whatever takes focus scrolls into view below it rather than behind it.
+ * Shares the measured header height with scroll padding in tokens.css so focused cards stay visible.
+ * The scroll-away policy lives in design/DESIGN.md#layout; falling back clears the shared height.
  */
 export function HomeHeader({children}: {children: ReactNode}) {
   const header = useRef<HTMLDivElement>(null);

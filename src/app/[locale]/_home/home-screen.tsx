@@ -22,9 +22,8 @@ import {InstallCard} from "./install-card";
 import {OfflineNotice} from "./offline-notice";
 
 /**
- * Home: the season and you at the top, the stitched countdown (a static header the cards scroll under),
- * your person's pass first, then at most one gold card for the one thing to do now, then quiet rows for
- * what is yours.
+ * Home: the season and you at the top, the stitched countdown, your person's pass first, then at most one
+ * gold card for the one thing to do now, then quiet rows for what is yours.
  */
 export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const [members, exchange, getting, notices, t, lists, tabs, format, draw] = await Promise.all([

@@ -12,7 +12,7 @@ const EXIT = {"fge-push": "fge-push-out", "fge-back": "fge-back-out", "fge-tab":
  * red on almost every screen, pine only for what only you may see.
  *
  * - `tab` marks a tab root (Home, My list, Family): the shared tab bar shows, and the content stays clear of it.
- *   The screen fills the phone less the tab bar's room, so a tab whose content fits does not scroll.
+ *   Flex sizing lets the body shell (tokens.css) reserve banner space without a second viewport minimum.
  * - `back` marks a pushed page: swiping from the left edge goes back to it.
  * - `actions` sit 34px above the bottom, over the home indicator; toasts float above them. At the largest
  *   text size they follow the content instead, so they never cover half the screen.

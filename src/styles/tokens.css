@@ -266,7 +266,7 @@
     scroll-padding-bottom: calc(var(--space-tab-bar-clearance) + var(--safe-bottom));
   }
 
-  /* and clear of Home's fixed countdown header, while it stays put (home-header.tsx) */
+  /* and clear of Home's sticky countdown header, while it stays put (home-header.tsx) */
   @media (min-width: 300px) and (min-height: 480px) {
     html:has([data-home-header]) {
       scroll-padding-top: calc(var(--home-header-height, 0px) + var(--safe-top));
