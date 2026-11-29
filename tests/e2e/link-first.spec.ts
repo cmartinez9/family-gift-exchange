@@ -76,14 +76,19 @@ for (const locale of ["en", "es"] as const) {
       await page.getByRole("link", {name: lists.addSomething, exact: true}).click();
       await expect(page.getByLabel(lists.url)).toHaveValue("");
       await page.getByRole("link", {name: lists.enterYourself}).click();
+      // Both pages have title and photo inputs; wait for the manual form to replace the link form.
+      await expect(page.getByRole("heading", {name: lists.newNote, exact: true})).toBeVisible();
       await page.getByLabel(lists.title, {exact: true}).fill("Coffee gift card");
       await page.getByRole("button", {name: lists.saveItem, exact: true}).click();
       await expect(page.getByRole("article", {name: "Coffee gift card", exact: true})).toBeVisible();
       await page.getByRole("link", {name: lists.addSomething, exact: true}).click();
       await page.getByRole("link", {name: lists.enterYourself}).click();
+      await expect(page.getByRole("heading", {name: lists.newNote, exact: true})).toBeVisible();
       await page.getByLabel(lists.title, {exact: true}).fill("Red scarf photo");
       await page.getByLabel(lists.photo, {exact: true}).setInputFiles({name: "scarf.png", mimeType: "image/png", buffer: await picture()});
-      await expect(page.getByLabel(lists.replacePhoto)).toBeAttached({timeout: 30_000});
+      const preview = page.locator("form[data-item-form='page'] img");
+      await expect(preview).toBeVisible();
+      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
       await shoot(page, `${locale}-manual-with-photo`);
       await page.getByRole("button", {name: lists.saveItem, exact: true}).click();
       await expect(page.getByRole("article", {name: "Red scarf photo", exact: true})).toBeVisible();
