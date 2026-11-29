@@ -176,6 +176,8 @@ test("co-organizer dispute locks down the family and old PIN stays invalid after
 });
 
 test("five wrong PIN guesses lock the name, notify its owner, and permit organizer key recovery", async ({page, browser, browserName}, info) => {
+  // Five failed sign-ins plus recovery across three devices can exceed the default CI timeout.
+  test.setTimeout(60_000);
   const familyId = await createFamily(page);
   const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
   const owner = await browser.newContext({...device, ignoreHTTPSErrors: true});
