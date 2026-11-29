@@ -29,7 +29,7 @@ type ItemServices = {
    * alone, and its store page is read afterwards.
    */
   later?: (task: () => Promise<void>) => void;
-  /** Names a new link's item when its preview finds no product name, in the adder's language (see untitled.ts). */
+  /** Supplies the missing-name fallback for item saves; see untitled.ts. */
   untitled?: (store: string) => string;
 };
 type PreviewFields = {
