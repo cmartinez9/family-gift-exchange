@@ -153,7 +153,7 @@ export type JoinPrivacy = {
   seenGivers: readonly string[];
   /** Givers who asked their person a question; the person asked notices when those questions go away. */
   questionGivers: readonly string[];
-  /** Givers to leave alone when another private change exists: the organizer making the change. */
+  /** Prefer preserving these givers; retry without this restriction if the bounded search finds no private option. */
   keep?: readonly string[];
 };
 
@@ -182,7 +182,7 @@ function* subsets<T>(pool: readonly T[], size: number, start = 0, chosen: T[] = 
   }
 }
 
-/** Every valid way to give the joiner a person by changing exactly `size` of the eligible givers. */
+/** Enumerates valid changes within a budgeted giver pool; sampling is not an impossibility proof. */
 function joinCandidates(
   rules: DrawRules, previous: Pairs, joining: string, eligible: readonly string[], size: number, checkTime?: () => void,
 ) {
@@ -293,11 +293,12 @@ function choosePrivateJoin(
 }
 
 /**
- * Every change that could add a late joiner without letting anyone who gets a new person work out another match.
+ * Finds late-join changes that keep other people's new matches ambiguous (see choosePrivateJoin).
  *
  * Changing one giver (A→B becomes A→joiner→B) tells A that the joiner has B. Changing two (A→B and D→C become
- * A→joiner, joiner→C, D→B) still tells D that the joiner took C. So at least three givers change, as few as allow a
- * private choice, and givers in `keep` only when nothing else works. Returns null when no private change exists.
+ * A→joiner, joiner→C, D→B) still tells D that the joiner took C. So at least three givers must change. The search
+ * tries smaller changes first, up to joinMaximumChanged, with the preference in JoinPrivacy.keep. Candidate pools
+ * are bounded (see joinCandidates), so null means no private option was found, not that none is possible.
  */
 export function privateJoins(
   rules: DrawRules, previous: Pairs, joining: string, privacy: JoinPrivacy, checkTime?: () => void,
@@ -316,7 +317,7 @@ export function privateJoins(
   return null;
 }
 
-/** Adds a late joiner with one of the private changes, picked at random; null when there is none. */
+/** Picks a random result from privateJoins; inherits its bounded-search limits and null result. */
 export function addToDraw(
   rules: DrawRules, previous: Pairs, joining: string, privacy: JoinPrivacy, checkTime?: () => void,
 ): Pairs | null {

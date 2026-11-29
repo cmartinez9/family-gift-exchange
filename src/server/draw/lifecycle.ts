@@ -132,7 +132,8 @@ export async function checkSealedDraw(viewer: DrawViewer, id: string) {
 
 /**
  * A dropout or late joiner after the draw. A late joiner gets a private change (see addToDraw), or a one-giver
- * insertion accepted with `revealing` after `joinRevealing`. If neither is possible, this refuses with `repairImpossible`.
+ * insertion accepted with `revealing` after `joinRevealing`. If the search finds no private change and no valid
+ * insertion exists, this refuses with `repairImpossible` before offering `joinRevealing`.
  */
 export async function changeParticipation(
   viewer: DrawViewer, id: string, person: string, status: "in" | "out", expectedVersion: number,
