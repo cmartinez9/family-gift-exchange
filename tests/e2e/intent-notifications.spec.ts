@@ -238,9 +238,12 @@ test("a failed required claimer notice rolls back edits and removals with a gene
     await page.goto(`/en/lists/${f.ids[1]}/items/new?kind=note`);
     await page.getByLabel(en.lists.title, {exact: true}).fill("Secret winter puzzle");
     await page.getByRole("button", {name: en.lists.saveItem, exact: true}).click();
+    const card = page.getByRole("article", {name: "Secret winter puzzle", exact: true});
+    await expect(card).toBeVisible();
     await buyer.page.goto(`/en/lists/${f.ids[1]}`);
     await buyer.page.getByRole("button", {name: en.lists.claim, exact: true}).click();
     await expect(buyer.page.getByText(en.lists.mine, {exact: true})).toBeVisible();
+    await expect(buyer.page.getByRole("article", {name: "Secret winter puzzle", exact: true})).toHaveAttribute("aria-busy", "false");
     // A real database write rejection exercises the action's transaction boundary.
     await f.database.db.execute(sql.raw(`CREATE FUNCTION ${functionName}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.family_id = '${f.familyId}'::uuid AND NEW.template = 'claimed-item-changed' THEN RAISE EXCEPTION 'Private queue failure details'; END IF; RETURN NEW; END $$`));
     await f.database.db.execute(sql.raw(`CREATE TRIGGER ${functionName} BEFORE INSERT ON outbox FOR EACH ROW EXECUTE FUNCTION ${functionName}()`));
@@ -251,7 +254,6 @@ test("a failed required claimer notice rolls back edits and removals with a gene
     await expect(page.getByRole("main")).not.toContainText("Private queue failure details");
     await capture(page, info, "claimer-notice-failure-generic-edit");
     await page.goto(`/en/lists/${f.ids[1]}`);
-    const card = page.getByRole("article", {name: "Secret winter puzzle", exact: true});
     await expect(card).toBeVisible();
     await expect(page.getByText(en.lists.someone, {exact: true})).toHaveCount(0);
     await card.getByRole("link", {name: en.lists.editNamedItem.replace("{title}", "Secret winter puzzle"), exact: true}).click();

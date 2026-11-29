@@ -74,6 +74,17 @@ it("renders saved shoe sizes in the server account summary", async () => {
   expect(sizes?.textContent).toBe("My sizesShoes 7½");
 });
 
+it.each([
+  [{tops: "M", bottoms: "L", shoeSystem: "us-men", shoes: "9"}, "Tops M · Bottoms L · Shoes 9"],
+  [{tops: "XXL", waist: "32", length: "30", shoeSystem: "us-women", shoes: "7.5", hat: "M"}, "Tops 2XL · Waist 32 · Inseam 30 · Shoes 7½"],
+  [{bottoms: "M", waist: "34", length: "32"}, "Bottoms M · Waist 34 · Inseam 32"],
+])("summarizes every main size someone gave on You's My sizes row (%o)", async (sizes, line) => {
+  server.youSummary.mockResolvedValue({familyName: "Family", sizes, noClothes: false, devices: 1, faceId: false});
+  const page = await AccountPage({searchParams: Promise.resolve({})});
+  container.innerHTML = renderToStaticMarkup(intl(page));
+  expect(container.querySelector('a[href="/lists/organizer/profile"]')?.textContent).toBe(`My sizes${line}`);
+});
+
 it.each([false, true])("shows the helped person's sizes and clothing preference (%s) with the helper's devices", async (noClothes) => {
   const helping = {...viewer, personId: "ana", actingAs: "leo", isOrganizer: false};
   server.requireViewer.mockResolvedValue(helping);

@@ -16,7 +16,7 @@ import {ownRevealOpenings} from "@/server/draw";
 import {withFamily} from "@/server/db/client";
 import {getGettingList} from "@/server/lists/claims";
 import {getUnreadCount, listNotifications} from "@/server/messages/inbox";
-import {shoeLabel} from "../welcome/shoe-label";
+import {sizeLine} from "../lists/size-line";
 import {reportSession, signOut, switchProfile} from "./actions";
 import {noticeText} from "./notice-text";
 import {ActForm, FaceIdRow, LanguageRow, RowDisc} from "./rows";
@@ -70,11 +70,7 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
   const latest = message && (!event || !message.isRead || message.createdAt >= event.at) ? message.title
     : event ? (await noticeText(event, viewer)).title : null;
   const wrapped = getting.filter(({wrapped: done}) => done).length;
-  const sizes = [
-    profile.sizes.tops && t("topsShort", {size: profile.sizes.tops === "XXL" ? "2XL" : profile.sizes.tops}),
-    profile.sizes.shoes && t("shoesShort", {size: shoeLabel(profile.sizes.shoes)}),
-  ].filter(Boolean).join(" · ");
-  const noClothes = await getTranslations("getIn.sizes");
+  const sizes = await sizeLine(profile.noClothes, profile.sizes);
 
   return (
     <Screen back="/" actions={(
@@ -114,7 +110,7 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
                 </span>
               ) : undefined} />
             <RowLink href={`/lists/${viewer.actingAs}/profile`} icon="shirt" title={t("sizes")}
-              sub={profile.noClothes ? noClothes("noClothes") : sizes || t("sizesNone")} />
+              sub={sizes ?? t("sizesNone")} />
           </Rows>
         </Card>
         <Card flush className="px-[18px] py-0.5">

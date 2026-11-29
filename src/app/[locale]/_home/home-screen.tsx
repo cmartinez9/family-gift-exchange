@@ -58,10 +58,11 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
         newLabel={t("somethingNew")} hasNew={unread.length > 0} />} />
       {days !== null && days >= 0 && (
         <HomeHeader>
-          <div className="pt-2">
+          <div className="pt-2 max-[299px]:pt-0">
             <Countdown days={days} unit={t("daysTo", {count: days})} line={line || undefined} today={t("today")} knit />
           </div>
-          <div className="pt-4"><FairIsleBand kind="zig" cell={4.6} /></div>
+          {/* at the largest text size the header is compact, without the band, so the first card starts on the first screen */}
+          <div className="pt-4 max-[299px]:hidden"><FairIsleBand kind="zig" cell={4.6} /></div>
         </HomeHeader>
       )}
       <KnitIn variant="home" className="flex flex-col gap-card-gap px-edge pt-4 pb-6">

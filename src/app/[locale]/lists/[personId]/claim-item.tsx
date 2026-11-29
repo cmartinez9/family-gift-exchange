@@ -54,8 +54,8 @@ export function ClaimItem({actingAs, item, budget, canClaim}: {
   const common = {
     titleAs: "h2" as const,
     picture: <ItemThumb item={item} />,
-    // at the largest text size the title has the card's width, so whole words wrap without hyphens
-    title: <span className="break-words hyphens-auto max-[299px]:hyphens-manual">{item.title}</span>,
+    // titles wrap between whole words and never hyphenate; only a word too long for the card breaks
+    title: <span className="break-words hyphens-none">{item.title}</span>,
     store: store || undefined,
     price: item.price !== null ? money(item.price) : undefined,
     note: item.note ? <span className="whitespace-pre-wrap break-words">{item.note}</span> : undefined,

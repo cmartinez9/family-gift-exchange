@@ -376,7 +376,13 @@
     "emptyLead": "Pega un enlace desde la app o la página de una tienda, o escríbelo tú.",
     "mySizes": "Mis tallas",
     "sizesEmpty": "Agrega tus tallas",
-    "sizeSummary": "{label} {value}",
+    "sizeLine": {
+      "tops": "Arriba {size}",
+      "bottoms": "Abajo {size}",
+      "waist": "Cintura {size}",
+      "length": "Largo {size}",
+      "shoes": "Zapatos {size}"
+    },
     "noPicture": "No pudimos traer una foto de {store}.",
     "fromStore": "De {store}",
     "untitledLink": "Algo de {store}",
@@ -791,7 +797,7 @@
       "wherePlaceholder": "Agregar un lugar",
       "budgetShort": "Presupuesto",
       "noBudget": "Sin presupuesto",
-      "listsReadyBy": "Listas listas para el",
+      "listsReadyBy": "Listas terminadas para el",
       "nextPeople": "Siguiente: quién participa",
       "peopleTitle": "¿Quién participa?",
       "peopleLead": "Solo nombres. Puedes pegar una lista completa.",
@@ -843,9 +849,9 @@
     },
     "season": {
       "lead": "Tú organizas. Nunca ves quién tiene a quién.",
-      "readyLists": "Listas listas",
-      "listReady": "Lista lista",
-      "listNotReady": "La lista aún no está lista",
+      "readyLists": "Listas terminadas",
+      "listReady": "Lista terminada",
+      "listNotReady": "La lista aún no está terminada",
       "sizesDone": "Tallas listas",
       "sizesNone": "Sin tallas todavía",
       "sizesNeeded": "Faltan tallas: {kinds}",
@@ -854,10 +860,10 @@
         "bottoms": "parte de abajo",
         "shoes": "zapatos"
       },
-      "litCaption": "Un copo encendido es una lista lista: {ready} de {total}.",
+      "litCaption": "Un copo encendido es una lista terminada: {ready} de {total}.",
       "whosIn": "Quién participa",
       "whosInHint": "Llaves y listas",
-      "whosInLead": "Quién tiene su lista lista.",
+      "whosInLead": "Quién ya terminó su lista.",
       "requests": "Solicitudes",
       "requestFrom": "{name} pidió un PIN nuevo",
       "noRequests": "Nada pendiente",
@@ -935,7 +941,7 @@
       "list": "Tu lista"
     },
     "hello": {
-      "hi": "HOLA",
+      "hi": "¡HOLA,",
       "name": "{name}!",
       "title": "¿Este es tu teléfono?",
       "lead": "{sender} te mandó esta llave. Es solo para ti.",
@@ -984,7 +990,7 @@
       "yes": "Sí, usar Face ID"
     },
     "back": {
-      "hi": "HOLA",
+      "hi": "¡HOLA,",
       "faceTile": "Face ID",
       "usePin": "Usar mi PIN",
       "notMe": "¿No eres {name}?"
@@ -1136,7 +1142,7 @@
       "failedSub": "Revísalo o escribe unas palabras."
     },
     "done": {
-      "top": "TODO",
+      "top": "¡TODO",
       "bottom": "LISTO!",
       "backIn": "Puedes volver a entrar",
       "backInFace": "Con Face ID o tu PIN",
@@ -1158,8 +1164,6 @@
       "noticesNone": "Nada nuevo",
       "sizes": "Mis tallas",
       "sizesNone": "Sin agregar",
-      "topsShort": "Arriba {size}",
-      "shoesShort": "Zapatos {size}",
       "language": "Idioma",
       "faceId": "Face ID",
       "faceOn": "Activado en este {device}. Al desactivarlo, también se desactiva en los dispositivos que comparten esta clave de acceso, por ejemplo mediante el Llavero de iCloud.",

@@ -131,6 +131,11 @@ async function family(browser: Browser, origin: string, status: "setup" | "drawn
   }, async giftDayAhead(days: number) {
     const giftDay = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
     await database.db.update(exchanges).set({giftDay}).where(eq(exchanges.id, exchangeId));
+  }, async wordyList() {
+    await database.db.insert(items).values(["Stainless steel insulated tumbler", "Extraordinarily comfortable slippers",
+      "Termo de acero inoxidable"].map((title, position) => ({familyId, ownerId: ids.Ana, kind: "note" as const, title, store: "Target",
+      price: "24.99", position})));
+    return `/lists/${ids.Ana}`;
   }, async longList() {
     await database.db.insert(items).values({familyId, ownerId: ids.Beto, kind: "note", title: longTitle, position: 0});
     return `/lists/${ids.Beto}`;
@@ -231,6 +236,8 @@ const screens: Screen[] = [
   {name: "my-list", who: "Christian", path: (f) => `/lists/${f.ids.Christian}`},
   {name: "empty-wishlist", who: "Beto", path: (f) => `/lists/${f.ids.Beto}`, then: async (page, t) => {
     await expect(page.getByRole("heading", {name: t.lists.emptyTitle, exact: true})).toBeVisible();
+    // sizes are part of a ready list, so an empty list still offers them
+    await expect(page.getByRole("link", {name: new RegExp(`^${t.lists.mySizes}`)})).toContainText(t.lists.sizesEmpty);
   }},
   {name: "loading-save", who: "Ana", path: (f) => f.loadingList(), then: async (page, t) => {
     await expect(page.getByRole("status").filter({hasText: t.lists.pictureComing.replace("{store}", "Target")})).toBeVisible();
@@ -690,6 +697,88 @@ for (const locale of ["en", "es"] as const) {
           await page.screenshot({path: test.info().outputPath(`${locale}-home-scrolled-${width}.png`)});
         } finally {
           await f.close();
+        }
+      });
+    }
+
+    // Item titles wrap between whole words and are never hyphenated, as WebKit would with hyphens: auto.
+    for (const width of [195, 390]) {
+      test(`item titles never hyphenate at ${width}px`, async () => {
+        const path = await drawn.wordyList();
+        for (const who of ["Ana", "Christian"] as const) {
+          const page = await drawn.open(who, {...largest, viewport: {width, height: width === 195 ? 422 : 844},
+            reducedMotion: "reduce", locale: locale === "en" ? "en-US" : "es-US"});
+          try {
+            await page.goto(`/${locale}${path}`);
+            const title = page.getByText("Stainless steel insulated tumbler", {exact: true}).first();
+            await expect(title).toBeVisible();
+            await settle(page);
+            const hyphens = await page.getByText(/^(Stainless|Extraordinarily|Termo)/).evaluateAll((elements) =>
+              elements.map((element) => {
+                const style = getComputedStyle(element);
+                return style.hyphens || style.getPropertyValue("-webkit-hyphens");
+              }));
+            expect(hyphens.length).toBeGreaterThanOrEqual(3);
+            for (const value of hyphens) expect(value).not.toBe("auto");
+            expect((await layoutProblems(page)).filter(({kind}) => kind === "mid-word")).toEqual([]);
+            await page.screenshot({path: test.info().outputPath(`${locale}-titles-${who}-${width}.png`), fullPage: true});
+          } finally {
+            await page.context().close();
+          }
+        }
+      });
+    }
+
+    // At the largest text size the countdown header is compact, so Home's first card starts on the first screen.
+    test("Home's first card shows on the first screen at the largest text size", async () => {
+      const page = await drawn.open("Christian", {...largest, reducedMotion: "reduce", locale: locale === "en" ? "en-US" : "es-US"});
+      try {
+        await drawn.giftDayAhead(21);
+        await page.goto(`/${locale}`);
+        await expect(page.locator("[data-home-header] [data-countdown]")).toBeVisible();
+        await settle(page);
+        const first = page.locator("main [data-variant='home'] > *").first();
+        const card = (await first.boundingBox())!;
+        const bar = (await page.locator(".fge-tabbar").boundingBox())!;
+        await page.screenshot({path: test.info().outputPath(`${locale}-home-first-screen.png`)});
+        expect(card.y + 48, "the first card shows above the tab bar").toBeLessThanOrEqual(bar.y);
+      } finally {
+        await page.context().close();
+      }
+    });
+
+    // Include a narrower phone at 200% so fixed tab padding cannot consume the Spanish labels' room.
+    // The active tab's white pill holds its whole word, on every tab, at the largest text size and on a phone.
+    for (const width of [185, 195, 390]) {
+      test(`the active tab's pill holds its word at ${width}px`, async () => {
+        const page = await drawn.open("Christian", {...largest, viewport: {width, height: width < 300 ? 422 : 844},
+          reducedMotion: "reduce", locale: locale === "en" ? "en-US" : "es-US"});
+        try {
+          for (const [tab, path] of [["home", "/"], ["list", `/lists/${drawn.ids.Christian}`], ["family", "/lists"]] as const) {
+            await page.goto(`/${locale}${path}`);
+            const bar = page.locator(".fge-tabbar");
+            await expect(bar.locator(`[data-tab="${tab}"]`)).toHaveAttribute("aria-current", "page");
+            await settle(page);
+            const fit = await bar.evaluate((element, active) => {
+              const pill = element.querySelector(".fge-tab-pill")!.getBoundingClientRect();
+              const frame = element.getBoundingClientRect();
+              return [...element.querySelectorAll<HTMLElement>("[data-tab]")].map((tab) => {
+                const label = tab.querySelector("span")!;
+                const words = label.getBoundingClientRect();
+                const box = tab.getBoundingClientRect();
+                return {
+                  tab: tab.dataset.tab, whole: label.scrollWidth <= label.clientWidth + 0.5,
+                  inTab: words.left >= box.left - 0.5 && words.right <= box.right + 0.5,
+                  inBar: box.left >= frame.left - 0.5 && box.right <= frame.right + 0.5,
+                  inPill: tab.dataset.tab !== active || (words.left >= pill.left - 0.5 && words.right <= pill.right + 0.5),
+                };
+              });
+            }, tab);
+            await bar.screenshot({path: test.info().outputPath(`${locale}-tab-${tab}-${width}.png`)});
+            for (const result of fit) expect(result, `${tab} tab active`).toEqual({tab: result.tab, whole: true, inTab: true, inBar: true, inPill: true});
+          }
+        } finally {
+          await page.context().close();
         }
       });
     }
