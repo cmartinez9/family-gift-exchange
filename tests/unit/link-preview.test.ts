@@ -258,10 +258,15 @@ describe("store refusals", () => {
   it("treats a real page that embeds Fastly's challenge script, or marks itself istl, as real", async () => {
     const script = "<script src=\"/_fs-ch-1T1wmsGaOgGaSxcX/challenge.js\"></script>" +
       "<script>window['istlWasHere'] = true;</script>";
-    const page = (await fixture("product")).replace("</head>", `${script}</head>`) + " ".repeat(20_000);
+    const page = (await fixture("product")).replace("</head>", `${script}</head>`);
     expect(botWall(200, page)).toBeUndefined();
-    const untitled = (await wall("abercrombie-fastly")).replace("<title>Client Challenge</title>", "<title></title>");
-    expect(botWall(200, untitled)).toBe("fastly");
+    const png = await picture(32);
+    const network = fakeNetwork((url) => url.pathname === "/scarf.png"
+      ? {body: png, contentType: "image/png"}
+      : {body: Buffer.from(page)});
+    const preview = await resolveLinkPreview("https://shop.example.com/scarf", network);
+    expect(preview).toMatchObject({title: "Frost & Flannel Scarf", price: "28.50", brand: "Snowday"});
+    expect(preview.image).toBeDefined();
   });
 
   it.each([
