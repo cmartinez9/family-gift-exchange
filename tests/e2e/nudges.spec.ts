@@ -358,7 +358,10 @@ test("bulk reminders keep the organizer response private with two, one, or no un
     expect(await response.text()).toMatch(/\n\d+:"unavailable"\n/);
     transcript.push({exchangeStatus: status, drawVersion, staleOrganizerAction: "unavailable"});
   }
-  await rows((db) => db.update(exchanges).set({status: "locked", drawVersion: 1}).where(eq(exchanges.id, state.exchangeId!)));
+  // a new exchange day, so the Spanish confirmation is the first one of the day
+  await rows((db) => db.update(exchanges).set({
+    status: "locked", drawVersion: 1, personNudgedOn: todayInExchangeCalendar(new Date(Date.now() - 86_400_000)),
+  }).where(eq(exchanges.id, state.exchangeId!)));
   await page.goto(whosIn.replace("/en/", "/es/"));
   await page.getByRole("button", {name: "Recordar que descubran a su persona", exact: true}).click();
   await expect(page.getByText("Avisos enviados", {exact: true})).toBeVisible();

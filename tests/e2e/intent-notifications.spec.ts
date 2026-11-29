@@ -305,8 +305,9 @@ test("question answers, dropout repair and roster redraw notify exactly affected
       await recipient.getByLabel(messages.draw.answerLabel).fill("Secret answer about green ribbons");
       await recipient.getByRole("button", {name: messages.draw.answerButton, exact: true}).click();
       await expect(recipient.getByText(messages.draw.answered, {exact: true})).toBeVisible();
-      expect((await f.notices()).map(row => [row.personId, row.template, row.language]))
-        .toEqual([[f.ids[index], "question-answered", locale]]);
+      // the person asked is told there is a question, in their own language; the asker is told it was answered
+      expect((await f.notices()).map(row => [row.personId, row.template, row.language]).sort())
+        .toEqual([[f.ids[index], "question-answered", locale], [f.ids[index + 1], "question-asked", (index + 1) % 2 ? "es" : "en"]].sort());
       await asker.goto(`/${locale}/notifications`);
       await expect(asker.getByRole("heading", {name: messages.notify.templates["question-answered"].title, exact: true})).toBeVisible();
       await expect(asker.getByText(messages.notify.templates["question-answered"].body, {exact: true})).toBeVisible();
