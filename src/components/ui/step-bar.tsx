@@ -89,7 +89,8 @@ export function StepBar({id, step, total, progress, name, waitingStep, done = fa
         })}
       </div>
       <p className="flex flex-wrap items-baseline gap-x-1.5 text-body text-snow-white" aria-live="polite">
-        <span className="font-extrabold whitespace-nowrap max-[299px]:whitespace-normal">{progress}</span>
+        {/* a flex item: it moves to its own line whole, and only wraps inside when longer than a line ("with Ana Maria Del Rio's help") */}
+        <span className="min-w-0 font-extrabold">{progress}</span>
         {name && !done && <><span aria-hidden="true">·</span><span>{name}</span></>}
       </p>
     </div>

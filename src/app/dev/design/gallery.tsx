@@ -56,7 +56,7 @@ const REVEAL_LABELS: RevealLabels = {
   ready: "Your person is ready", readyHint: "Press and hold the gift to pull the yarn.", holding: "Keep holding",
   holdingHint: "The gift is coming undone, row by row.", holdLonger: "Hold a little longer.", letGo: "Let go any time. Hold to keep pulling.",
   watching: "Keep watching", watchingHint: "The yarn is knitting a name.", tapToOpen: "Or tap here to open it",
-  gift: "The knitted gift. Press and hold to pull the yarn, or use the link below.", progress: "Unravelling",
+  gift: "The knitted gift. Press and hold to pull the yarn, or use the link above it.", progress: "Unravelling",
   lead: "You're giving to", onlyYou: "Only you can see this",
 };
 

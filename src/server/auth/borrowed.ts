@@ -43,3 +43,14 @@ export async function phoneOwnerName(tx: FamilyTransaction, viewer: Viewer) {
     .where(and(eq(sessions.familyId, viewer.familyId), eq(sessions.id, viewer.borrowed.lenderSessionId)));
   return owner?.name ?? null;
 }
+
+/**
+ * The phone owner's own language: the screens meant for them (whether they are helping, and their Home once
+ * the relative signs out) use it, even when the relative's key opened in another language.
+ */
+export async function phoneOwnerLanguage(tx: FamilyTransaction, viewer: Viewer) {
+  const ownerId = viewer.borrowed?.lenderPersonId ?? viewer.personId;
+  const [owner] = await tx.select({language: people.language}).from(people)
+    .where(and(eq(people.familyId, viewer.familyId), eq(people.id, ownerId)));
+  return owner?.language ?? null;
+}

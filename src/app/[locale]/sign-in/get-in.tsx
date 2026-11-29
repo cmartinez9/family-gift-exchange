@@ -205,6 +205,8 @@ export function KeyWelcome({familyId, value, typed, entry, sender, organizer, ot
   const [used, setUsed] = useState<AuthResult | null>(null);
   const [openingId] = useState(() => entry.openingId ?? crypto.randomUUID());
   const help = <AskForHelp organizer={organizer} asker={{familyId, personId: entry.personId}} />;
+  // only a first key starts onboarding; a replacement key just makes a new PIN, so it shows no steps
+  const steps = entry.first === false ? null : <WelcomeSteps step={1} />;
 
   // A cookie refresh can mark this key used before the action returns. Keep this opening's identity.
   const usedAt = used?.usedAt ?? entry.usedAt;
@@ -215,7 +217,7 @@ export function KeyWelcome({familyId, value, typed, entry, sender, organizer, ot
     const save = useKey.bind(null, familyId, value, typed, entry.preview ?? null, openingId);
     return (
       <Screen>
-        <MakePin top={<WelcomeSteps step={1} />} save={async (pin) => {
+        <MakePin top={steps ?? <div aria-hidden="true" className="h-6" />} save={async (pin) => {
           const result = await save({}, pinForm(pin));
           if (result.error === "usedKey") setUsed(result);
           return result;
@@ -227,7 +229,7 @@ export function KeyWelcome({familyId, value, typed, entry, sender, organizer, ot
   if (phase === "helper") {
     return (
       <Screen actions={help}>
-        <WelcomeSteps step={1} />
+        {steps}
         <div className="px-edge pt-8 pb-6">
           <HelpingKey name={entry.name} typed={typed} onHandOver={() => setPhase("pin")} onBack={() => setPhase("hello")} />
         </div>
@@ -252,7 +254,7 @@ export function KeyWelcome({familyId, value, typed, entry, sender, organizer, ot
         {help}
       </div>
     </>}>
-      <WelcomeSteps step={1} />
+      {steps}
       <Greeting top={t("hi")} bottom={t("name", {name: entry.name})} />
       <div className="pt-[22px]"><FairIsleBand kind="trees" cell={8.5} /></div>
       <PageTitle title={t("title")} lead={sender ? t("lead", {sender}) : t("leadAnon")} className="pt-5" />

@@ -8,7 +8,7 @@ import {GET as finishExpiredBorrowing} from "../../src/app/[locale]/welcome/borr
 import {requireViewer} from "../../src/server/auth";
 
 const server = vi.hoisted(() => ({findViewer: vi.fn(), touchSession: vi.fn(), mySizes: vi.fn(), welcomeAssignment: vi.fn(),
-  borrowedCookie: "borrowed" as string | undefined}));
+  phoneOwnerLanguage: vi.fn(), borrowedCookie: "borrowed" as string | undefined}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({cookies: async () => ({get: (name: string) =>
   name === "owner" ? {value: "owner"} : server.borrowedCookie ? {value: server.borrowedCookie} : undefined,
@@ -18,6 +18,7 @@ vi.mock("next-intl/server", () => ({getLocale: async () => "en"}));
 vi.mock("next/navigation", () => ({redirect: (url: string) => { throw new Error(`redirect:${url}`); }}));
 vi.mock("@/server/db/client", () => ({withFamily: (_family: string, action: (tx: unknown) => unknown) => action({})}));
 vi.mock("@/server/auth/account", () => ({mySizes: server.mySizes}));
+vi.mock("@/server/auth/borrowed", () => ({phoneOwnerLanguage: server.phoneOwnerLanguage}));
 vi.mock("../../src/app/[locale]/welcome/assignment", () => ({welcomeAssignment: server.welcomeAssignment}));
 vi.mock("@/server/auth/session", () => ({
   findViewer: server.findViewer, touchSession: server.touchSession,
@@ -35,6 +36,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   server.borrowedCookie = "borrowed";
   server.mySizes.mockResolvedValue({noClothes: false, sizes: {tops: "L"}});
+  server.phoneOwnerLanguage.mockResolvedValue("en");
 });
 
 it.each([false, true])("routes a borrowed viewer away from ordinary pages (hidden=%s)", async (hidden) => {
@@ -86,6 +88,13 @@ it("clears an expired borrowed cookie before returning Home", async () => {
   server.findViewer.mockResolvedValueOnce(owner).mockResolvedValueOnce(null);
   await expect(finishExpiredBorrowing()).rejects.toThrow(/^redirect:\/en$/);
   expect(server.borrowedCookie).toBeUndefined();
+});
+
+it("returns Home in the owner's own language, not the relative's", async () => {
+  server.findViewer.mockResolvedValueOnce(owner).mockResolvedValueOnce(null);
+  server.phoneOwnerLanguage.mockResolvedValueOnce("es");
+  await expect(finishExpiredBorrowing()).rejects.toThrow(/^redirect:\/es$/);
+  expect(server.phoneOwnerLanguage).toHaveBeenCalledWith(expect.anything(), owner);
 });
 
 it("preserves a live borrowed session if the cleanup route is opened", async () => {

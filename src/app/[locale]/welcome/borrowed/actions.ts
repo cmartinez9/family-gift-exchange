@@ -1,8 +1,9 @@
 "use server";
 
 import {revalidatePath} from "next/cache";
+import {getLocale} from "next-intl/server";
 import {getViewer, requireViewer} from "@/server/auth";
-import {hideBorrowedPerson, returnBorrowedPhone} from "@/server/auth/borrowed";
+import {hideBorrowedPerson, phoneOwnerLanguage, returnBorrowedPhone} from "@/server/auth/borrowed";
 import {clearBorrowedSession} from "@/server/auth/request";
 import {withFamily} from "@/server/db/client";
 import {DrawError, revealMyPerson} from "@/server/draw";
@@ -34,11 +35,15 @@ export async function hideOnBorrowedPhone(): Promise<{hidden: boolean}> {
 
 /**
  * "Sign Rosa out of this phone": ends the borrowed session and leaves the owner's. The caller then loads the
- * owner's Home afresh, so nothing of the relative's stays in memory.
+ * owner's Home afresh, in the owner's own language, so nothing of the relative's stays in memory.
  */
-export async function returnPhone() {
+export async function returnPhone(): Promise<{language: "en" | "es"}> {
   const viewer = await getViewer();
-  if (viewer?.borrowed) await withFamily(viewer.familyId, (tx) => returnBorrowedPhone(tx, viewer, new Date()));
+  const language = viewer && await withFamily(viewer.familyId, async (tx) => {
+    if (viewer.borrowed) await returnBorrowedPhone(tx, viewer, new Date());
+    return phoneOwnerLanguage(tx, viewer);
+  });
   await clearBorrowedSession();
   revalidatePath("/", "layout");
+  return {language: language || (await getLocale() === "es" ? "es" : "en")};
 }

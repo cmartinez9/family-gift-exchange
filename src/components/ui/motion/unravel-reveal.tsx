@@ -30,7 +30,7 @@ export type RevealLabels = {
   watchingHint: string;
   /** "Or tap here to open it" */
   tapToOpen: string;
-  /** The gift's label: "The knitted gift. Press and hold to pull the yarn, or use the link below." */
+  /** The gift's label: "The knitted gift. Press and hold to pull the yarn, or use the link above it." */
   gift: string;
   /** "Unravelling" — names the progress for screen readers. */
   progress: string;
@@ -542,6 +542,10 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
         aria-hidden={revealed}>
         <Title className="text-title">{title}</Title>
         <p className="text-lead" aria-live="polite">{hint}</p>
+        {/* right under the words, so it is on the first screen at every size, above any step's own buttons */}
+        {(phase === "ready" || phase === "holding" || phase === "short" || phase === "paused") && (
+          <TextButton className="-ml-3 self-start text-left" onClick={tapOpen}>{labels.tapToOpen}</TextButton>
+        )}
       </div>
 
       <button ref={gift} type="button" aria-label={labels.gift} className="fge-gift absolute left-1/2 -translate-x-1/2 p-0"
@@ -603,12 +607,6 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       <div data-reveal-band="" className="pointer-events-none absolute inset-x-0" style={{top: BAND_TOP, opacity: 0}}>
         {band}
       </div>
-
-      {(phase === "ready" || phase === "holding" || phase === "short" || phase === "paused") && (
-        <div className="absolute inset-x-0 bottom-[34px] flex justify-center">
-          <TextButton onClick={tapOpen}>{labels.tapToOpen}</TextButton>
-        </div>
-      )}
 
       <div data-reveal-next="" inert className="absolute inset-x-edge bottom-[34px] flex flex-col gap-1.5"
         style={{opacity: 0, pointerEvents: "none"}}>

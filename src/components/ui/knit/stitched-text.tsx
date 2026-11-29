@@ -57,3 +57,30 @@ export function StitchedText({
     </Tag>
   );
 }
+
+/**
+ * A person's name stitched big, to read at arm's length ("Hand this phone to ROSA"). A long name wraps between
+ * its words, never inside one, and a word wider than the column shrinks to fit it. A name with a letter the
+ * alphabet has not drawn yet is shown as the reveal shows one: heavy Rubik at the title size, wrapping between words.
+ */
+export function StitchedName({text, cell, knit = false, className}: {text: string; cell: number; knit?: boolean; className?: string}) {
+  const fit = "max-w-full [&>svg]:h-auto [&>svg]:max-w-full";
+  if (!canStitch(text)) {
+    return <span className={cn("block max-w-full text-center text-title font-extrabold uppercase", className)} data-stitched="fallback">{text}</span>;
+  }
+  const words = text.trim().split(/\s+/);
+  if (words.length === 1) return <StitchedText text={text} cell={cell} knit={knit} className={cn(fit, className)} />;
+  return (
+    <span className={cn("flex max-w-full flex-wrap items-end justify-center", className)} data-stitched-name=""
+      style={{columnGap: round(cell * 4), rowGap: round(cell * 1.5)}}>
+      <span className="sr-only">{text}</span>
+      {words.map((word, index) => (
+        <span key={index} aria-hidden="true" className="flex max-w-full">
+          <StitchedText text={word} cell={cell} knit={knit} delayMs={index * 120} className={fit} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const round = (value: number) => Math.round(value * 10) / 10;

@@ -5,7 +5,7 @@ import {useState, type ReactNode} from "react";
 import {Button, TextButton} from "@/components/ui/button";
 import {Card, Chevron, IconDisc, ListRow, Rows} from "@/components/ui/card";
 import {Icon, type IconName} from "@/components/ui/icon";
-import {StitchedText} from "@/components/ui/knit/stitched-text";
+import {StitchedName} from "@/components/ui/knit/stitched-text";
 import {haptic} from "@/components/ui/motion/haptic";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {toast} from "@/components/ui/toast";
@@ -72,7 +72,7 @@ export function HelpingKey({name, typed, lend = false, onHandOver, onBack}: {
           <h1 className="text-section">
             {t("handTitle")}<span className="sr-only"> {name}</span>
           </h1>
-          <StitchedText text={name} cell={10} knit className="max-w-full [&>svg]:h-auto [&>svg]:max-w-full" />
+          <StitchedName text={name} cell={10} knit />
         </div>
         <Card>
           {lend ? (

@@ -15,6 +15,7 @@ import {assignments, drawOpenings, drawRuleSnapshots} from "../../src/server/dra
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
 import {signInWithPin, typePin} from "../helpers/pin-pad";
+import {layoutProblems, settle} from "../helpers/largest-text";
 import {openPerson} from "../helpers/open-person";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
@@ -32,7 +33,12 @@ const words = (language: Language) => (language === "en" ? en : es);
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((out, [key, value]) => out.replaceAll(`{${key}}`, String(value)), text);
 
-async function family(browser: Browser, {drawn = true, recoveryBacklog = false} = {}) {
+async function family(browser: Browser, {drawn = true, recoveryBacklog = false, languages = {}, displayNames = {}}: {
+  drawn?: boolean; recoveryBacklog?: boolean;
+  /** Each person's own language (English unless given). */
+  languages?: Partial<Record<Name, Language>>;
+  displayNames?: Partial<Record<Name, string>>;
+} = {}) {
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   const familyId = randomUUID();
   const exchangeId = randomUUID();
@@ -45,8 +51,8 @@ async function family(browser: Browser, {drawn = true, recoveryBacklog = false} 
   const pinHash = await hashPin(process.env.E2E_AUTH_SECRET!, "4268");
   const joinedAt = new Date(Date.now() - 7 * 86_400_000);
   await database.db.insert(families).values({id: familyId, name: `Martinez family ${familyId.slice(0, 4)}`});
-  await database.db.insert(people).values(names.map((name) => ({familyId, id: ids[name], displayName: name,
-    role: name === "Christian" ? "organizer" as const : "member" as const})));
+  await database.db.insert(people).values(names.map((name) => ({familyId, id: ids[name], displayName: displayNames[name] ?? name,
+    language: languages[name] ?? "en", role: name === "Christian" ? "organizer" as const : "member" as const})));
   if (relatives.length) await database.db.insert(people).values(relatives.map((id, index) => ({
     familyId, id, displayName: `Relative ${index + 1}`, role: "member" as const,
   })));
@@ -166,17 +172,21 @@ async function shot(page: Page, name: string, checkAccessibility = true) {
   if (checkAccessibility) expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
 }
 
-/** Ana opens Rosa's key, chooses "Rosa is here with me", and Rosa makes her PIN: 9.1 and 9.2. */
-async function handOver(page: Page, key: string, language: Language, prefix?: string) {
+/**
+ * Ana opens Rosa's key, chooses "Rosa is here with me", and Rosa makes her PIN: 9.1 and 9.2. The key opens in
+ * Rosa's `language`; Ana reads the helping screens in her own (`owner`), and Rosa makes her PIN in hers.
+ */
+async function handOver(page: Page, key: string, language: Language, prefix?: string, owner: Language = language, rosa = "Rosa") {
   const t = words(language);
+  const o = words(owner);
   await page.goto(`/${language}/key/${key}`);
-  await expect(page.getByRole("heading", {name: fill(t.helping.keyTitle, {name: "Rosa"})})).toBeVisible();
+  await expect(page.getByRole("heading", {name: fill(o.helping.keyTitle, {name: rosa})})).toBeVisible();
   if (prefix) await shot(page, `${prefix}-9_1-helping-rosa`);
-  await page.getByRole("button", {name: new RegExp(`^${fill(t.helping.hereTitle, {name: "Rosa"})}`)}).click();
-  await expect(page.getByRole("heading", {name: `${t.helping.handTitle} Rosa`})).toBeVisible();
-  await expect(page.getByText(fill(t.borrowed.handFace, {name: "Rosa"}))).toBeVisible();
+  await page.getByRole("button", {name: new RegExp(`^${fill(o.helping.hereTitle, {name: rosa})}`)}).click();
+  await expect(page.getByRole("heading", {name: `${o.helping.handTitle} ${rosa}`})).toBeVisible();
+  await expect(page.getByText(fill(o.borrowed.handFace, {name: rosa}))).toBeVisible();
   if (prefix) await shot(page, `${prefix}-9_2-hand-to-rosa`);
-  await page.getByRole("button", {name: fill(t.helping.handReady, {name: "Rosa"})}).click();
+  await page.getByRole("button", {name: fill(o.helping.handReady, {name: rosa})}).click();
   await expect(page.getByRole("heading", {name: t.getIn.pin.makeTitle})).toBeVisible();
   await typePin(page, "5281");
   await expect(page.getByRole("heading", {name: t.getIn.pin.againTitle})).toBeVisible();
@@ -185,19 +195,21 @@ async function handOver(page: Page, key: string, language: Language, prefix?: st
 }
 
 for (const language of ["en", "es"] as const) {
-  test(`Rosa opens her own person on Ana's signed-in phone, hides it, and the phone goes back to Ana in ${language}`, async ({browser}) => {
+  // Ana uses English; Rosa's key opens in Rosa's language. Ana reads her own screens in English either way.
+  test(`Rosa opens her own person on Ana's signed-in phone, hides it, and the phone goes back to Ana, with Rosa in ${language}`, async ({browser}) => {
     test.setTimeout(120_000);
     const t = words(language);
     const prefix = language === "en" ? "f9" : "f13-es";
-    const f = await family(browser);
+    const f = await family(browser, {languages: {Rosa: language}});
     try {
       const ana = await f.signedIn("Ana");
       const page = ana.page;
       if (language === "es") await page.emulateMedia({reducedMotion: "reduce"});
       // Ana is at home when she opens the link Christian sent for Rosa.
-      await page.goto(`/${language}`);
+      await page.goto("/en");
       const before = await page.evaluate(() => history.length);
-      await handOver(page, await f.keyFor("Rosa"), language, prefix);
+      await handOver(page, await f.keyFor("Rosa"), language, prefix, "en");
+      // the helping screens were Ana's, in English; from her PIN on, the screens are Rosa's
 
       // 9.3: Rosa opens the gift; her person knits in on pine. Only she sees it.
       await expect(page.getByRole("heading", {name: t.draw.person.revealReady})).toBeVisible();
@@ -241,7 +253,9 @@ for (const language of ["en", "es"] as const) {
       expect(await page.evaluate(() => history.length)).toBe(before + 1);
 
       await page.getByRole("button", {name: fill(t.borrowed.signOut, {name: "Rosa"})}).click();
-      await expect(page).toHaveURL(new RegExp(`/${language}$`));
+      // the phone is Ana's again, in Ana's own language
+      await expect(page).toHaveURL(/\/en$/);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
       // Ana is still signed in, and Rosa's session on her phone is over
       const cookies = await page.context().cookies();
       expect(cookies.find(({name}) => name === "__Host-fge-session")?.value).toBe(ana.sessionCookie);
@@ -252,7 +266,7 @@ for (const language of ["en", "es"] as const) {
       expect(rosaSessions[0].revokedAt).not.toBeNull();
       // and Back never returns to Rosa's screens
       await page.goBack();
-      expect(new URL(page.url()).pathname).toBe(`/${language}`);
+      expect(new URL(page.url()).pathname).toBe("/en");
       await expect(page.getByRole("heading", {name: fill(t.borrowed.doneTitle, {name: "Rosa"})})).toHaveCount(0);
       await expect(page.getByText(fill(t.borrowed.hidden, {name: "Rosa"}))).toHaveCount(0);
       await page.goto(`/${language}/account`);
@@ -385,6 +399,124 @@ test("a replacement key, or a key for another family, is still refused on a sign
     await Promise.all([f.close(), other.close()]);
   }
 });
+
+// Long names on the hand-over lines wrap between words, as the reveal shows them: Rosa's name has letters the
+// knitted alphabet does not draw yet, so it is set in heavy type; Ana's is stitched one word at a time.
+for (const language of ["en", "es"] as const) {
+  test(`long names wrap between words when the phone changes hands in ${language}`, async ({browser}) => {
+    test.setTimeout(120_000);
+    const t = words(language);
+    const rosa = "Rosa María Villanueva de Ortega";
+    const ana = "Ana Maria Del Rio Cordero";
+    for (const options of [{...phone, viewport: {width: 430, height: 739}}, {...phone, viewport: {width: 320, height: 568}}, largest]) {
+      const width = options.viewport.width;
+      // Rosa's first key opens once, so each phone size is its own family
+      const f = await family(browser, {languages: {Ana: language, Rosa: language}, displayNames: {Rosa: rosa, Ana: ana}});
+      try {
+        const {page} = await f.signedIn("Ana", options);
+        await page.emulateMedia({reducedMotion: "reduce"});
+        await page.goto(`/${language}/key/${await f.keyFor("Rosa")}`);
+        await page.getByRole("button", {name: new RegExp(`^${fill(t.helping.hereTitle, {name: rosa})}`)}).click();
+        await expect(page.getByRole("heading", {name: `${t.helping.handTitle} ${rosa}`})).toBeVisible();
+        await settle(page);
+        expect((await layoutProblems(page, '[data-helping="hand"]')).filter(({kind}) => kind === "mid-word"), `Rosa's name at ${width}px`).toEqual([]);
+        await shot(page, `f16-${language}-${width}-hand-to-rosa`);
+        await page.getByRole("button", {name: fill(t.helping.handReady, {name: rosa})}).click();
+        await typePin(page, "5281");
+        await expect(page.getByRole("heading", {name: t.getIn.pin.againTitle})).toBeVisible();
+        await typePin(page, "5281");
+        await page.getByRole("button", {name: t.draw.person.revealTap}).click();
+        await page.getByRole("button", {name: fill(t.borrowed.hide, {person: "Beto"})}).click();
+        await expect(page.getByRole("heading", {name: `${t.borrowed.backTitle} ${ana}`})).toBeVisible();
+        await settle(page);
+        // each of Ana's stitched words stays whole on one line, inside the screen, and big enough to read
+        const stitched = await page.locator("[data-stitched-name] svg").evaluateAll((svgs) => svgs.map((svg) => {
+          const box = svg.getBoundingClientRect();
+          return {left: box.left, right: box.right, height: box.height};
+        }));
+        expect(stitched).toHaveLength(ana.split(" ").length);
+        for (const word of stitched) {
+          expect(word.left).toBeGreaterThanOrEqual(0);
+          expect(word.right).toBeLessThanOrEqual(width);
+          expect(word.height).toBeGreaterThanOrEqual(width < 300 ? 20 : 40);
+        }
+        await shot(page, `f16-${language}-${width}-hand-back-to-ana`);
+        await page.getByRole("button", {name: fill(t.borrowed.ownerHas, {owner: ana})}).click();
+        await expect(page).toHaveURL(new RegExp(`/${language}/welcome/sizes(?:\\?.*)?$`));
+        await page.goto(`/${language}/welcome/done`);
+        await page.getByRole("button", {name: fill(t.borrowed.signOut, {name: rosa})}).click();
+        await expect(page).toHaveURL(new RegExp(`/${language}$`));
+      } finally {
+        await f.close();
+      }
+    }
+  });
+}
+
+// The mirror of the English owner above: Ana uses Spanish, and Rosa's key opens in English.
+test("an owner who uses Spanish is asked in Spanish and gets their Home back in Spanish", async ({browser}) => {
+  test.setTimeout(120_000);
+  const f = await family(browser, {languages: {Ana: "es"}});
+  try {
+    const {page} = await f.signedIn("Ana");
+    await page.emulateMedia({reducedMotion: "reduce"});
+    const key = await f.keyFor("Rosa");
+    // Back on the helping screen leaves the key alone and returns to Ana's Home, in Spanish
+    await page.goto(`/en/key/${key}`);
+    await expect(page.getByRole("heading", {name: fill(es.helping.keyTitle, {name: "Rosa"})})).toBeVisible();
+    await expect(page.locator("[data-helping]").locator("xpath=ancestor-or-self::*[@lang][1]")).toHaveAttribute("lang", "es");
+    await page.getByRole("button", {name: es.auth.back, exact: true}).click();
+    await expect(page).toHaveURL(/\/es$/);
+
+    await handOver(page, key, "en", undefined, "es");
+    await page.getByRole("button", {name: en.draw.person.revealTap}).click();
+    await page.getByRole("button", {name: fill(en.borrowed.hide, {person: "Beto"})}).click();
+    await page.getByRole("button", {name: fill(en.borrowed.ownerHas, {owner: "Ana"})}).click();
+    await expect(page).toHaveURL(/\/en\/welcome\/sizes(?:\?.*)?$/);
+    await page.goto("/en/welcome/done");
+    await page.getByRole("button", {name: fill(en.borrowed.signOut, {name: "Rosa"})}).click();
+    await expect(page).toHaveURL(/\/es$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  } finally {
+    await f.close();
+  }
+});
+
+for (const owner of ["en", "es"] as const) {
+  test(`an expired borrowed sign-in restores the ${owner} owner's language before reveal and after hand-back`, async ({browser}) => {
+    test.setTimeout(120_000);
+    const language = owner === "en" ? "es" : "en";
+    const t = words(language);
+    for (const hidden of [false, true]) {
+      const f = await family(browser, {languages: {Ana: owner, Rosa: language}});
+      try {
+        const ana = await f.signedIn("Ana");
+        const {page} = ana;
+        await page.emulateMedia({reducedMotion: "reduce"});
+        await handOver(page, await f.keyFor("Rosa"), language, undefined, owner);
+        if (hidden) {
+          await page.getByRole("button", {name: t.draw.person.revealTap}).click();
+          await page.getByRole("button", {name: fill(t.borrowed.hide, {person: "Beto"})}).click();
+          await page.getByRole("button", {name: fill(t.borrowed.ownerHas, {owner: "Ana"})}).click();
+          await expect(page).toHaveURL(new RegExp(`/${language}/welcome/sizes(?:\\?.*)?$`));
+          await expect(page.getByRole("button", {name: t.getIn.sizes.next, exact: true})).toBeVisible();
+        }
+        await f.expireRosa();
+        if (hidden) await page.getByRole("button", {name: t.getIn.sizes.next, exact: true}).click();
+        else await page.getByRole("button", {name: t.draw.person.revealTap}).click();
+        await expect(page).toHaveURL(new RegExp(`/${owner}$`));
+        await expect(page.locator("html")).toHaveAttribute("lang", owner);
+        const cookies = await page.context().cookies();
+        expect(cookies.find(({name}) => name === "__Host-fge-session")?.value).toBe(ana.sessionCookie);
+        expect(cookies.find(({name}) => name === "__Host-fge-borrowed")).toBeUndefined();
+        if (!hidden) expect(await f.seen("Rosa")).toBeNull();
+        await shot(page, `expired-${owner}-owner-home-${hidden ? "after-hand-back" : "before-reveal"}`);
+        await page.goto(`/${owner}/account`);
+        await expect(page.getByRole("heading", {name: "Ana", exact: true})).toBeVisible();
+      } finally { await f.close(); }
+    }
+  });
+}
 
 test("the borrowed-phone screens reflow at the largest text size", async ({browser}) => {
   test.setTimeout(120_000);

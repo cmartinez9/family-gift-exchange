@@ -35,7 +35,7 @@ async function fixture(origin: string, reset = false) {
       }));
       key = requireIssuedKey(await tx((t) => issueKey(t, viewer, member.id, "reset", pepper, new Date())));
     }
-    return {familyId, key: `${origin}/en/key/${familyId}~${key.token}`};
+    return {familyId, code: key.code, key: `${origin}/en/key/${familyId}~${key.token}`};
   } finally { await close(); }
 }
 
@@ -176,13 +176,66 @@ for (const [pin, language] of [["1987", "en"], ["1225", "es"]] as const) {
   });
 }
 
-test("replacement key saves a date PIN and signs back in", async ({page, baseURL}) => {
-  const f = await fixture(new URL(baseURL!).origin, true);
+for (const language of ["en", "es"] as const) {
+  test(`replacement key shows no onboarding steps, saves a date PIN and signs back in in ${language}`, async ({page, baseURL}) => {
+    const f = await fixture(new URL(baseURL!).origin, true);
+    const t = words(language).getIn;
+    // Marta joined long ago: her new key only replaces the PIN, so there is no "Step 1 of 4" to show her
+    const progress = page.getByText(t.steps.progress.replace("{step}", "1").replace("{total}", "4"));
+    try {
+      await page.goto(f.key.replace("/en/key/", `/${language}/key/`));
+      await expect(page.getByRole("heading", {name: t.hello.title, exact: true})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await page.getByRole("button", {name: t.hello.yes, exact: true}).click();
+      await expect(page.getByRole("heading", {name: t.pin.makeTitle, exact: true})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await shot(page, `replacement-key-pin-${language}`);
+      await saveAndReturn(page, f.familyId, "2512", language);
+    } finally { await remove(f.familyId); }
+  });
+}
+
+test("a first key still shows onboarding's first step", async ({page, baseURL}) => {
+  const f = await fixture(new URL(baseURL!).origin);
   try {
     await begin(page, f.key, "en");
-    await saveAndReturn(page, f.familyId, "2512", "en");
+    await expect(page.getByText(en.getIn.steps.progress.replace("{step}", "1").replace("{total}", "4"))).toBeVisible();
   } finally { await remove(f.familyId); }
 });
+
+for (const language of ["en", "es"] as const) {
+  test(`a typed replacement code keeps onboarding hidden through helping and PIN confirmation in ${language}`, async ({page, baseURL}) => {
+    const f = await fixture(new URL(baseURL!).origin, true);
+    const t = words(language);
+    const progress = page.getByText(t.getIn.steps.progress.replace("{step}", "1").replace("{total}", "4"));
+    try {
+      await page.goto(`/${language}/sign-in?family=${f.familyId}&join=1`);
+      await page.getByLabel(t.auth.keyCode).fill(f.code);
+      await page.getByRole("button", {name: t.auth.checkCode, exact: true}).click();
+      await expect(page.getByRole("heading", {name: t.getIn.hello.title, exact: true})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await page.getByRole("button", {name: t.getIn.hello.helping.replace("{name}", "Marta"), exact: true}).click();
+      await expect(page.getByRole("heading", {name: t.helping.keyTitle.replace("{name}", "Marta")})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await page.getByRole("button", {name: new RegExp(`^${t.helping.hereTitle.replace("{name}", "Marta")}`)}).click();
+      await expect(page.getByRole("heading", {name: `${t.helping.handTitle} Marta`})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await shot(page, `replacement-code-helper-${language}`);
+      await page.getByRole("button", {name: t.helping.handReady.replace("{name}", "Marta"), exact: true}).click();
+      await expect(page.getByRole("heading", {name: t.getIn.pin.makeTitle, exact: true})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await typePin(page, "2512");
+      await expect(page.getByRole("heading", {name: t.getIn.pin.againTitle, exact: true})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await shot(page, `replacement-code-confirm-${language}`);
+      await typePin(page, "2512");
+      await expect(page.getByRole("heading", {name: t.getIn.face.title, exact: true})).toBeVisible();
+      await signOut(page, language);
+      await signInWithPin(page, f.familyId, "Marta", "2512", language);
+      await expect(page.getByRole("heading", {name: "Marta", exact: true})).toBeVisible();
+    } finally { await remove(f.familyId); }
+  });
+}
 
 test("Face ID account recovery saves a year PIN and signs back in", async ({page, browserName}) => {
   test.skip(browserName !== "chromium", "Chromium provides a virtual platform authenticator");

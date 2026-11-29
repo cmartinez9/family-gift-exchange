@@ -1,5 +1,5 @@
 import type {Metadata} from "next";
-import {getLocale, getTranslations} from "next-intl/server";
+import {getLocale, getMessages, getTranslations} from "next-intl/server";
 import {Avatar} from "@/components/ui/avatar";
 import {ButtonLink} from "@/components/ui/button";
 import {Card, NoteTrack, stackRow, stackWords} from "@/components/ui/card";
@@ -10,6 +10,7 @@ import {Screen} from "@/components/ui/screen";
 import {getViewer} from "@/server/auth";
 import {activePerson, inspectKey, parseLinkKey} from "@/server/auth/access";
 import {keySender, organizerContacts} from "@/server/auth/account";
+import {phoneOwnerLanguage} from "@/server/auth/borrowed";
 import {PREVIEW_SIZE, previewPieces} from "@/server/auth/key-preview-svg";
 import {appOrigin, currentDeviceKind} from "@/server/auth/request";
 import {withFamily} from "@/server/db/client";
@@ -44,6 +45,11 @@ export async function generateMetadata({params}: {params: Promise<{locale: strin
   };
 }
 
+/** What the owner's helping screen reads: the choices, the hand-over, the step bar and the help link. */
+function helperMessages({helping, borrowed, auth, getIn, ui}: Awaited<ReturnType<typeof getMessages>>) {
+  return {helping, borrowed, auth, getIn, ui};
+}
+
 export default async function KeyPage({params}: {params: Promise<{key: string}>}) {
   const t = await getTranslations("getIn.other");
   const auth = await getTranslations("auth");
@@ -75,8 +81,12 @@ export default async function KeyPage({params}: {params: Promise<{key: string}>}
   const help = <SignInHelp familyId={key.familyId} personId={entry.personId} />;
   const other = viewer && (viewer.familyId !== key.familyId || viewer.personId !== entry.personId);
   if (other && viewer.familyId === key.familyId && !viewer.borrowed && entry.available && entry.first) {
-    // helping on a borrowed phone (9.1, 9.2): the relative signs in beside the owner, who stays signed in
-    return <KeyOnBorrowedPhone familyId={key.familyId} value={key.token} personId={entry.personId} name={entry.name} organizer={organizer} />;
+    // helping on a borrowed phone (9.1, 9.2): the relative signs in beside the owner, who stays signed in.
+    // The key opens in the relative's language; the owner is asked whether they are helping in their own.
+    const ownerLanguage = await withFamily(viewer.familyId, (tx) => phoneOwnerLanguage(tx, viewer));
+    const owner = ownerLanguage && ownerLanguage !== locale ? {locale: ownerLanguage, messages: helperMessages(await getMessages({locale: ownerLanguage}))} : undefined;
+    return <KeyOnBorrowedPhone familyId={key.familyId} value={key.token} personId={entry.personId} name={entry.name} organizer={organizer}
+      owner={owner} />;
   }
   if (other) {
     // A forwarded key keeps the current sign-in. A used key still generates a notice for its owner.
