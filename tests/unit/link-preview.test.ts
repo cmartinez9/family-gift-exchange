@@ -3,19 +3,23 @@ import {PassThrough} from "node:stream";
 import {brotliCompressSync, gzipSync} from "node:zlib";
 import fc from "fast-check";
 import sharp from "sharp";
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {linkPreviewFromUrl, resolveLinkPreview} from "../../src/server/lists/link-preview";
 import {
-  MAX_PAGE_BYTES, MAX_PREVIEW_BYTES, readBody, type PreviewNetwork, type PreviewResponse,
+  fetchPreview, MAX_PAGE_BYTES, MAX_PREVIEW_BYTES, readBody, type PreviewNetwork, type PreviewResponse,
 } from "../../src/server/lists/link-preview/http";
 import {botWall, readProductMetadata} from "../../src/server/lists/link-preview/metadata";
-import {cleanLink, parseLink} from "../../src/server/lists/link-preview/url";
+import {cleanLink, cleanPageLink, parseLink, safeStoredLink} from "../../src/server/lists/link-preview/url";
 
 vi.mock("server-only", () => ({}));
 
 beforeEach(() => {
   // Each preview logs one diagnostic line; keep test output quiet.
   vi.spyOn(console, "info").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const fixture = (name: string) => readFile(new URL(`./fixtures/link-preview/${name}.html`, import.meta.url), "utf8");
@@ -342,10 +346,15 @@ describe("public store pictures", () => {
       ? {body: jpeg, contentType: "image/jpeg"}
       : {body: robot});
     const preview = await resolveLinkPreview("https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B/ref=sr_1_1?qid=1&th=1", network);
-    expect(preview).toMatchObject({title: "Wool Scarf", url: "https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B?th=1"});
+    expect(preview).toMatchObject({
+      title: "Wool Scarf", url: "https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B/ref=sr_1_1?qid=1&th=1",
+    });
     expect(preview.title).not.toMatch(/amazon\.com|robot/i);
     expect((await sharp(preview.image).metadata()).format).toBe("webp");
     expect(network.request.mock.calls.at(-1)?.[0].href).toBe("https://m.media-amazon.com/images/P/B0CHWRXH8B.01.L.jpg");
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "www.amazon.com", outcome: "bot wall", picture: "store-image",
+    }));
   });
 
   it("drops Amazon's 1×1 answer for an unknown ASIN", async () => {
@@ -412,27 +421,182 @@ describe("reading responses", () => {
     });
     await expect(readBody(stream(Buffer.from("hello")), "zstd", 10)).rejects.toThrow("Unsupported content encoding");
   });
+});
 
-  it("logs which store and source answered, without the product link", async () => {
+describe("preview diagnostics", () => {
+  it("logs only the host, outcome and successfully copied picture's source", async () => {
     const html = Buffer.from(await fixture("walmart-product"));
-    await resolveLinkPreview("https://www.walmart.com/ip/Secret-Gift/5689919121", fakeNetwork(() => ({body: html})));
-    const line = vi.mocked(console.info).mock.calls.at(-1)?.join(" ") ?? "";
-    expect(line).toContain("\"store\":\"Walmart\"");
-    expect(line).toContain("\"wall\":\"none\"");
-    expect(line).not.toMatch(/Secret|5689919121/);
+    const jpeg = await picture(40, 40, "jpeg");
+    const network = fakeNetwork((url) => url.hostname === "i5.walmartimages.com"
+      ? {body: jpeg, contentType: "image/jpeg"}
+      : {body: html});
+    await resolveLinkPreview("https://www.walmart.com/ip/Secret-Gift/5689919121?private=secret#private", network);
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "www.walmart.com", outcome: "filled", picture: "store-page",
+    }));
+  });
+
+  it.each([
+    [200, "<title>Robot Check</title>", "bot wall"],
+    [403, "", "bot wall"],
+    [429, "", "bot wall"],
+    [503, "", "HTTP 503"],
+    [404, "", "HTTP 404"],
+    [200, "<!doctype html><html><body></body></html>".padEnd(100), "no metadata"],
+  ])("logs only approved fields for status %s", async (status, body, outcome) => {
+    await resolveLinkPreview("https://shop.example.com/private-gift?token=secret", fakeNetwork(() => ({
+      status, body: Buffer.from(body),
+    })));
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "shop.example.com", outcome, picture: "none",
+    }));
+  });
+
+  it("reports a timeout when the page never answers", async () => {
+    const overall = new AbortController();
+    const page = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(overall.signal).mockReturnValueOnce(page.signal);
+    const network = fakeNetwork();
+    network.lookup.mockReturnValueOnce(new Promise(() => {}));
+    const preview = resolveLinkPreview("https://shop.example.com/private-gift?token=secret", network);
+    page.abort(new DOMException("Timed out", "TimeoutError"));
+    await preview;
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "shop.example.com", outcome: "timeout", picture: "none",
+    }));
+  });
+
+  it("does not report a page timeout when its picture takes the remaining time", async () => {
+    const overall = new AbortController();
+    const page = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(overall.signal).mockReturnValueOnce(page.signal);
+    const html = Buffer.from(await fixture("product"));
+    const png = await picture(40);
+    const network = fakeNetwork((url) => {
+      if (url.pathname !== "/scarf.png") return {body: html};
+      page.abort(new DOMException("Timed out", "TimeoutError"));
+      return {body: png, contentType: "image/png"};
+    });
+    await resolveLinkPreview("https://shop.example.com/gift", network);
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "shop.example.com", outcome: "filled", picture: "json-ld",
+    }));
+  });
+
+  it("does not report a picture source when the image could not be copied", async () => {
+    const html = Buffer.from(await fixture("product"));
+    const network = fakeNetwork((url) => url.pathname === "/scarf.png" ? {status: 404} : {body: html});
+    await resolveLinkPreview("https://shop.example.com/gift", network);
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "shop.example.com", outcome: "filled", picture: "none",
+    }));
   });
 });
 
 describe("store link clean-up", () => {
-  it("drops a store's own tracking and keeps the choices that pick a product", () => {
-    expect(cleanLink(new URL(
+  it("drops a supported store's tracking only from its page request", () => {
+    expect(cleanPageLink(new URL(
       "https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B/ref=sr_1_3?crid=2X&keywords=scarf&qid=17&sr=8-3&th=1&psc=1",
-    ))).toBe("https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B?th=1&psc=1");
-    expect(cleanLink(new URL(
+    )).href).toBe("https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B?th=1&psc=1");
+    expect(cleanPageLink(new URL(
       "https://www.walmart.com/ip/Fuzzy-Blanket/12345?athbdg=L1600&athcpid=12345&from=/search&selectedSellerId=0",
-    ))).toBe("https://www.walmart.com/ip/Fuzzy-Blanket/12345?selectedSellerId=0");
-    expect(cleanLink(new URL("https://shop.example.com/gift/ref=home?sr=2&gbraid=x"))).toBe(
-      "https://shop.example.com/gift/ref=home?sr=2",
-    );
+    )).href).toBe("https://www.walmart.com/ip/Fuzzy-Blanket/12345?selectedSellerId=0");
+  });
+
+  it.each([
+    ["amazon.com", ["pd_rd_w", "pf_rd_p", "content-id", "sp_csd", "qid", "sr", "keywords", "crid", "sprefix",
+      "dib", "dib_tag", "_encoding", "spia", "social_share", "starsleft", "skiptwisterog", "linkid"]],
+    ["walmart.com", ["athbdg", "athcpid", "adsredirect", "from", "sid", "wmlspartner", "affiliates_ad_id",
+      "campaign_id", "sourceid", "veh", "wl13", "clickid", "classtype", "athena", "wmlsclickid"]],
+  ])("scopes %s placement keys to page requests on that store", (host, keys) => {
+    const input = new URL(`https://${host}/gift?variant=blue&selectedSellerId=0&gbraid=keep`);
+    for (const key of keys) input.searchParams.set(key.toUpperCase(), "tracking");
+    expect(cleanPageLink(input).href).toBe(`https://${host}/gift?variant=blue&selectedSellerId=0&gbraid=keep`);
+    expect(cleanLink(input)).toBe(input.href);
+    input.hostname = `${host}.example.com`;
+    expect(cleanPageLink(input).href).toBe(input.href);
+  });
+
+  it.each([
+    [
+      "amazon-product",
+      "https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B/ref=sr_1_3?crid=2X&qid=17&th=1&psc=1&gbraid=x",
+      "https://www.amazon.com/Wool-Scarf/dp/B0CHWRXH8B?th=1&psc=1&gbraid=x",
+    ],
+    [
+      "walmart-product",
+      "https://www.walmart.com/ip/Fuzzy-Blanket/12345?athbdg=L1600&from=%2Fsearch&selectedSellerId=0&gbraid=x",
+      "https://www.walmart.com/ip/Fuzzy-Blanket/12345?selectedSellerId=0&gbraid=x",
+    ],
+  ])("preserves v2 saved links while reading %s through a cleaned request", async (name, saved, fetched) => {
+    const input = `${saved.replace("from=%2Fsearch", "from=/search")}&UTM_source=share&tag=affiliate`;
+    const html = Buffer.from(await fixture(name));
+    const png = await picture(40);
+    const network = fakeNetwork((url) => {
+      if (url.href === fetched) return {body: html};
+      if (["m.media-amazon.com", "i5.walmartimages.com"].includes(url.hostname)) {
+        return {body: png, contentType: "image/png"};
+      }
+      return {status: 404};
+    });
+    expect(cleanLink(new URL(input))).toBe(saved);
+    expect(safeStoredLink(input)).toBe(saved);
+    await expect(linkPreviewFromUrl(input, network)).resolves.toMatchObject({url: saved});
+    const preview = await resolveLinkPreview(input, network);
+    expect(preview).toMatchObject({url: saved, brand: "Apple"});
+    expect(preview.image).toBeDefined();
+    expect(network.request.mock.calls[0][0].href).toBe(fetched);
+  });
+
+  it.each([
+    "https://shop.example.com/gift/ref=home?sr=2&gbraid=x",
+    "https://www.target.com/p/gift/-/A-12345?clkid=x&lnk=y&afid=z&cpng=c&adgroup=a&tcid=t&content_id=i",
+  ])("leaves unsupported cleanup out of %s", async (input) => {
+    const network = fakeNetwork();
+    await expect(resolveLinkPreview(input, network)).resolves.toMatchObject({url: input});
+    expect(network.request.mock.calls[0][0].href).toBe(input);
+  });
+
+  it("cleans redirect destinations for fetching while retaining their saved address", async () => {
+    const target = "https://www.amazon.com/dp/B0CHWRXH8B/ref=share?sr=2&th=1&tag=affiliate";
+    const network = fakeNetwork((url) => url.hostname === "a.co"
+      ? {status: 302, location: target}
+      : {status: 403});
+    await expect(resolveLinkPreview("https://a.co/gift", network)).resolves.toMatchObject({
+      url: target.replace("&tag=affiliate", ""),
+    });
+    expect(network.request.mock.calls[1][0].href).toBe("https://www.amazon.com/dp/B0CHWRXH8B?th=1");
+  });
+
+  it("resolves a relative redirect against the address actually fetched", async () => {
+    const network = fakeNetwork((url) => url.pathname === "/dp/B0CHWRXH8B"
+      ? {status: 302, location: "next?sr=2&th=1"}
+      : {status: 503});
+    await expect(resolveLinkPreview("https://www.amazon.com/dp/B0CHWRXH8B/ref=share", network)).resolves.toMatchObject({
+      url: "https://www.amazon.com/dp/next?sr=2&th=1",
+    });
+    expect(network.request.mock.calls.map(([url]) => url.href)).toEqual([
+      "https://www.amazon.com/dp/B0CHWRXH8B", "https://www.amazon.com/dp/next?th=1",
+    ]);
+  });
+
+  it("resolves relative pictures against the cleaned page address", async () => {
+    const html = Buffer.from((await fixture("product")).replace("/scarf.png", "scarf.png"));
+    const png = await picture(40);
+    const network = fakeNetwork((url) => url.pathname === "/dp/scarf.png"
+      ? {body: png, contentType: "image/png"}
+      : {body: html});
+    const saved = "https://www.amazon.com/dp/B0CHWRXH8B/ref=share?sr=2";
+    const preview = await resolveLinkPreview(saved, network);
+    expect(preview.url).toBe(saved);
+    expect(preview.image).toBeDefined();
+    expect(network.request.mock.calls.map(([url]) => url.pathname)).toEqual(["/dp/B0CHWRXH8B", "/dp/scarf.png"]);
+  });
+
+  it("does not alter a picture's path or signed query on a supported store", async () => {
+    const input = "https://www.amazon.com/images/ref=signed?sr=2&tag=signature&utm_source=signature";
+    const network = fakeNetwork();
+    await fetchPreview(new URL(input), AbortSignal.timeout(1000), "image", network);
+    expect(network.request.mock.calls[0][0].href).toBe(input);
   });
 });

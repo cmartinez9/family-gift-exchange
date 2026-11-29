@@ -5,7 +5,7 @@ import {request as requestHttps} from "node:https";
 import {isIP} from "node:net";
 import type {Readable} from "node:stream";
 import {createBrotliDecompress, createGunzip, createInflate} from "node:zlib";
-import {isPublicAddress, LinkError, relatedLink, urlHostname} from "./url";
+import {cleanPageLink, isPublicAddress, LinkError, relatedLink, urlHostname} from "./url";
 
 /** The most image bytes copied; a larger image is dropped. */
 export const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
@@ -177,11 +177,8 @@ export async function checkLinkHost(url: URL, signal: AbortSignal, network = def
 }
 
 export type PreviewFetch = {
-  /** The last address requested. */
   url: URL;
-  /** The address that redirected to `url`, when there was one. */
   previous?: URL;
-  hops: number;
   response?: PreviewResponse;
 };
 
@@ -195,22 +192,23 @@ export async function fetchPreview(
   let url = initial;
   let previous: URL | undefined;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const requestUrl = kind === "page" ? cleanPageLink(url) : url;
     let response;
     try {
-      const address = await checkedAddress(url, signal, network);
-      response = await beforeAbort(signal, () => network.request(url, address, signal, kind));
+      const address = await checkedAddress(requestUrl, signal, network);
+      response = await beforeAbort(signal, () => network.request(requestUrl, address, signal, kind));
     } catch (error) {
       if (error instanceof LinkError) throw error;
-      return {url, previous, hops: hop};
+      return {url, previous};
     }
     if (!redirectStatuses.has(response.status) || !response.location) {
-      return {url, previous, hops: hop, response: kind === "page" ? cutPage(response) : wholeImage(response)};
+      return {url, previous, response: kind === "page" ? cutPage(response) : wholeImage(response)};
     }
-    if (hop === MAX_REDIRECTS) return {url, previous, hops: hop};
+    if (hop === MAX_REDIRECTS) return {url, previous};
     previous = url;
-    url = relatedLink(response.location, url);
+    url = relatedLink(response.location, requestUrl);
   }
-  return {url, previous, hops: MAX_REDIRECTS};
+  return {url, previous};
 }
 
 function cutPage(response: PreviewResponse): PreviewResponse {

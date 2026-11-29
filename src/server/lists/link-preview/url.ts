@@ -4,14 +4,10 @@ const MAX_URL_LENGTH = 2048;
 const trackingKeys = new Set([
   "fbclid", "gclid", "dclid", "msclkid", "igshid", "mc_cid", "mc_eid", "srsltid",
   "ref", "ref_", "tag", "linkcode", "ascsubtag", "camp", "creative", "creativeasin",
-  "gbraid", "wbraid", "gad_source", "gad_campaignid", "yclid", "ttclid", "twclid", "li_fat_id", "mkt_tok",
-  "_hsenc", "_hsmi", "irclickid", "irgwc", "cjevent", "epik",
 ]);
-// Search and placement parameters a store adds to its own links; dropped only on that store's links.
 const storeTrackingKeys: [string, RegExp][] = [
   ["amazon.com", /^(?:pd_rd_\w+|pf_rd_\w+|content-id|sp_csd|qid|sr|keywords|crid|sprefix|dib|dib_tag|_encoding|spia|social_share|starsleft|skiptwisterog|linkid)$/i],
   ["walmart.com", /^(?:ath\w+|adsredirect|from|sid|wmlspartner|affiliates_ad_id|campaign_id|sourceid|veh|wl13|clickid|classtype|athena|wmlsclickid)$/i],
-  ["target.com", /^(?:clkid|lnk|afid|cpng|adgroup|tcid|content_id)$/i],
 ];
 
 export class LinkError extends Error {
@@ -89,16 +85,24 @@ export function relatedLink(input: string, parent: URL) {
 
 export function cleanLink(input: URL) {
   const url = new URL(input);
-  const host = urlHostname(url);
-  const storeKeys = storeTrackingKeys.find(([domain]) => host === domain || host.endsWith(`.${domain}`))?.[1];
   for (const key of Array.from(url.searchParams.keys())) {
-    if (key.toLowerCase().startsWith("utm_") || trackingKeys.has(key.toLowerCase()) || storeKeys?.test(key)) {
+    if (key.toLowerCase().startsWith("utm_") || trackingKeys.has(key.toLowerCase())) {
       url.searchParams.delete(key);
     }
   }
-  // Amazon appends a `/ref=…` path segment recording where the link was clicked.
-  if (storeKeys && host.endsWith("amazon.com")) url.pathname = url.pathname.replace(/\/ref=[^/]*$/i, "");
   return url.href;
+}
+
+export function cleanPageLink(input: URL) {
+  const host = urlHostname(input);
+  const store = storeTrackingKeys.find(([domain]) => host === domain || host.endsWith(`.${domain}`));
+  const url = new URL(store ? cleanLink(input) : input.href);
+  if (!store) return url;
+  for (const key of Array.from(url.searchParams.keys())) {
+    if (store[1].test(key)) url.searchParams.delete(key);
+  }
+  if (store[0] === "amazon.com") url.pathname = url.pathname.replace(/\/ref=[^/]*$/i, "");
+  return url;
 }
 
 export function safeStoredLink(value: string | null) {

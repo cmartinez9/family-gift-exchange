@@ -6,7 +6,7 @@ import {checkLinkHost, fetchPreview, type PreviewNetwork} from "./http";
 import {botWall, readProductMetadata} from "./metadata";
 import {storeFor} from "./store";
 import {storeImageFor, type StoreImage} from "./store-pages";
-import {cleanLink, parseLink, relatedLink, urlHostname} from "./url";
+import {cleanLink, cleanPageLink, parseLink, relatedLink, urlHostname} from "./url";
 
 export {LinkError} from "./url";
 
@@ -56,39 +56,36 @@ async function copyImage(
 }
 
 export async function resolveLinkPreview(input: string, network?: PreviewNetwork): Promise<LinkPreview> {
-  const started = Date.now();
   const {url, sharedTitle} = parseLink(input);
   const signal = AbortSignal.timeout(PREVIEW_MS);
-  const page = await fetchPreview(url, AbortSignal.any([signal, AbortSignal.timeout(PAGE_MS)]), "page", network);
+  const pageSignal = AbortSignal.any([signal, AbortSignal.timeout(PAGE_MS)]);
+  const page = await fetchPreview(url, pageSignal, "page", network);
   const response = page.response;
   const html = response?.body.toString("utf8") ?? "";
   const wall = response ? botWall(response.status, html) : undefined;
+  const pageOutcome = wall ? "bot wall" : response && response.status !== 200 ? `HTTP ${response.status}` :
+    pageSignal.aborted ? "timeout" : undefined;
   // A store that refuses by redirecting to its robot check (Walmart's /blocked) keeps the product's own link.
   const landed = wall && page.previous && site(page.previous) === site(page.url) ? page.previous : page.url;
+  const pageUrl = cleanPageLink(landed);
   const store = storeFor(landed);
   const readable = response?.status === 200 && html.length >= 100 && !wall &&
     (!response.contentType || /(?:html|xhtml)/i.test(response.contentType));
-  const metadata = readable ? readProductMetadata(html, landed) : undefined;
-  let image = await copyImage(metadata?.image, landed, signal, network, {minSide: 16});
+  const metadata = readable ? readProductMetadata(html, pageUrl) : undefined;
+  let image = await copyImage(metadata?.image, pageUrl, signal, network, {minSide: 16});
   let picture: string | undefined = image ? metadata?.imageSource : undefined;
   const storeImage = image ? undefined : storeImageFor(store);
   if (storeImage) {
-    image = await copyImage(storeImage.url, landed, signal, network, storeImage);
+    image = await copyImage(storeImage.url, pageUrl, signal, network, storeImage);
     if (image) picture = "store-image";
   }
   const favicon = !image && store.icon === "store"
-    ? await copyImage(metadata?.icon, landed, signal, network)
+    ? await copyImage(metadata?.icon, pageUrl, signal, network)
     : undefined;
   console.info("Link preview", JSON.stringify({
-    store: store.icon === "store" ? "other" : store.name,
-    status: response?.status ?? "none",
-    kb: Math.round((response?.body.length ?? 0) / 1024),
-    truncated: response?.truncated ?? false,
-    hops: page.hops,
-    wall: wall ?? "none",
-    title: metadata?.title ? "page" : "link",
+    host: urlHostname(landed),
+    outcome: pageOutcome ?? (metadata?.title || metadata?.price || metadata?.brand || image ? "filled" : "no metadata"),
     picture: picture ?? "none",
-    ms: Date.now() - started,
   }));
   return {
     url: cleanLink(landed),
