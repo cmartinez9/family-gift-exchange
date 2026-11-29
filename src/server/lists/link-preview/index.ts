@@ -74,7 +74,7 @@ export async function resolveLinkPreview(input: string, network?: PreviewNetwork
   const metadata = readable ? readProductMetadata(html, pageUrl) : undefined;
   let image = await copyImage(metadata?.image, pageUrl, signal, network, {minSide: 16});
   let picture: string | undefined = image ? metadata?.imageSource : undefined;
-  const storeImage = image ? undefined : storeImageFor(store);
+  const storeImage = image ? undefined : storeImageFor(store, landed);
   if (storeImage) {
     image = await copyImage(storeImage.url, pageUrl, signal, network, storeImage);
     if (image) picture = "store-image";

@@ -57,6 +57,11 @@ export function storeFor(url: URL) {
     const product = /\/product\/([^/]+?)-(\d+)(?:\/|$)/i.exec(page);
     return {name: "LEGO", icon: "lego", title: words(product?.[1]), productId: product?.[2]};
   }
+  if (on("uniqlo.com")) {
+    // A product code such as E422992-000 holds the six-digit product number; the link has no name in it.
+    const product = /\/products\/[a-z]?(\d{6})-\d{3}(?:\/|$)/i.exec(page);
+    return {name: "UNIQLO", icon: "uniqlo", title: "", productId: product?.[1]};
+  }
   const lastWord = slug.findLast((part) => /[a-z]/i.test(part) && part !== "index")
     ?.replace(/\.(?:html?|aspx?|php)$/i, "");
   // A store's product number at the end of a longer name (Abercrombie's …-graphic-tee-60575380) is not part of it.
