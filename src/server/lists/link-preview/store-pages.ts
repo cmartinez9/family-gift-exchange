@@ -76,9 +76,16 @@ export function storePageMetadata(page: URL, parts: PageParts): StoreFields {
 /** A store's public product picture can remain available even when its page image cannot be copied. */
 export type StoreImage = {url: string; minSide: number; type?: RegExp};
 
-export function storeImageFor(store: {icon: string; productId?: string}): StoreImage | undefined {
+export function storeImageFor(store: {icon: string; productId?: string}, page: URL): StoreImage | undefined {
   const id = store.productId;
   if (!id) return;
+  const color = page.searchParams.get("colorDisplayCode") ?? "00";
+  if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && /^\d{2}$/.test(color) && /^\/us\//i.test(page.pathname)) {
+    return {
+      url: `https://image.uniqlo.com/UQ/ST3/us/imagesgoods/${id}/item/usgoods_${color}_${id}_3x4.jpg`,
+      minSide: 40, type: /^image\/jpe?g\b/i,
+    };
+  }
   // Amazon's image server answers a product's main picture by ASIN; an unknown ASIN gets a 1×1 GIF.
   if (store.icon === "amazon" && /^[A-Z\d]{10}$/.test(id)) {
     return {url: `https://m.media-amazon.com/images/P/${id}.01.L.jpg`, minSide: 40};

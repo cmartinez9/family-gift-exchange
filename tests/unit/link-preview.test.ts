@@ -196,6 +196,19 @@ describe("saving a link before its page loads", () => {
     expect(network.request).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["Nordstrom Cashmere Crewneck Sweater https://www.nordstrom.com/s/8129141", "Nordstrom Cashmere Crewneck Sweater"],
+    ["Crew Neck T-Shirt\n\nhttps://www.uniqlo.com/us/en/products/E422992-000/00?colorDisplayCode=09", "Crew Neck T-Shirt"],
+    ["https://www.abercrombie.com/shop/us/p/63392327 100% Cotton Crew Sweater", "100% Cotton Crew Sweater"],
+    ["Check out Fuzzy Blanket at Walmart:\nhttps://www.walmart.com/ip/12345\nShared from the app", "Check out Fuzzy Blanket at Walmart: Shared from the app"],
+  ])("names the item from everything a store's Share button gives: %j", async (shared, title) => {
+    const network = fakeNetwork();
+    expect(parseLink(shared).sharedTitle.replace(/\s+/g, " ")).toBe(title);
+    await expect(linkPreviewFromUrl(shared, network)).resolves.toMatchObject({title});
+    // The same name stays when the store then refuses its page.
+    await expect(resolveLinkPreview(shared, network)).resolves.toMatchObject({title, image: undefined});
+  });
+
   it("keeps the same address rules as the page fetch", async () => {
     const network = fakeNetwork();
     for (const input of ["http://localhost/a", "http://10.0.0.1", "javascript:alert(1)"]) {
@@ -463,6 +476,79 @@ describe("public store pictures", () => {
     expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
       host: "www.bestbuy.com", outcome: "timeout", picture: "store-image",
     }));
+  });
+
+  it("fetches UNIQLO's picture by product number and the link's color, and refuses an unknown one", async () => {
+    const jpeg = await picture(300, 400, "jpeg");
+    const network = fakeNetwork((url) => {
+      if (url.hostname !== "image.uniqlo.com") return {status: 403};
+      return url.pathname === "/UQ/ST3/us/imagesgoods/422992/item/usgoods_09_422992_3x4.jpg"
+        ? {body: jpeg, contentType: "image/jpeg"}
+        : {status: 404, body: Buffer.from("<html>Not Found</html>"), contentType: "text/html; charset=UTF-8"};
+    });
+    const found = await resolveLinkPreview(
+      "https://www.uniqlo.com/us/en/products/E422992-000/00?colorDisplayCode=09&sizeDisplayCode=003", network,
+    );
+    expect(found).toMatchObject({
+      store: "UNIQLO", icon: "uniqlo", productId: "422992", title: null,
+      url: "https://www.uniqlo.com/us/en/products/E422992-000/00?colorDisplayCode=09&sizeDisplayCode=003",
+    });
+    expect((await sharp(found.image).metadata()).format).toBe("webp");
+    expect(network.request.mock.calls.at(-1)?.[0].href)
+      .toBe("https://image.uniqlo.com/UQ/ST3/us/imagesgoods/422992/item/usgoods_09_422992_3x4.jpg");
+    expect(console.info).toHaveBeenLastCalledWith("Link preview", JSON.stringify({
+      host: "www.uniqlo.com", outcome: "bot wall", picture: "store-image",
+    }));
+    const missing = await resolveLinkPreview("https://www.uniqlo.com/us/en/products/E999999-000/00?colorDisplayCode=09", network);
+    expect(missing.image).toBeUndefined();
+    expect(network.request.mock.calls.at(-1)?.[0].pathname).toBe("/UQ/ST3/us/imagesgoods/999999/item/usgoods_09_999999_3x4.jpg");
+  });
+
+  it.each([
+    {status: 200, format: "jpeg", width: 40, accepted: true},
+    {status: 404, format: "jpeg", width: 40, accepted: false},
+    {status: 201, format: "jpeg", width: 40, accepted: false},
+    {status: 200, format: "jpeg", width: 39, accepted: false},
+    {status: 200, format: "png", width: 300, accepted: false},
+  ] as const)("checks UNIQLO's default-color picture ($status, $format, $width pixels)", async ({status, format, width, accepted}) => {
+    const body = await picture(width, 400, format);
+    const network = fakeNetwork((url) => url.hostname === "image.uniqlo.com"
+      ? {status, body, contentType: `image/${format}`}
+      : {status: 403});
+    const preview = await resolveLinkPreview("https://www.uniqlo.com/us/en/products/E422992-000/00", network);
+    expect(preview).toMatchObject({store: "UNIQLO", productId: "422992"});
+    expect(network.request).toHaveBeenCalledTimes(2);
+    expect(network.request.mock.calls[1][0].href)
+      .toBe("https://image.uniqlo.com/UQ/ST3/us/imagesgoods/422992/item/usgoods_00_422992_3x4.jpg");
+    if (accepted) {
+      expect(preview.image).toBeDefined();
+      expect((await sharp(preview.image).metadata()).format).toBe("webp");
+    } else {
+      expect(preview.image).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ["outside the US store", "https://www.uniqlo.com/uk/en/products/E422992-000/00?colorDisplayCode=09"],
+    ["with a color that is not a code", "https://www.uniqlo.com/us/en/products/E422992-000/00?colorDisplayCode=../09"],
+  ])("asks for no UNIQLO picture for a link %s", async (_case, link) => {
+    const network = fakeNetwork(() => ({status: 403}));
+    const preview = await resolveLinkPreview(link, network);
+    expect(preview).toMatchObject({store: "UNIQLO", productId: "422992", image: undefined});
+    expect(network.request).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies UNIQLO's page picture and name when the page answers", async () => {
+    const html = Buffer.from(await fixture("uniqlo-product"));
+    const jpeg = await picture(300, 400, "jpeg");
+    const network = fakeNetwork((url) => url.hostname === "image.uniqlo.com"
+      ? {body: jpeg, contentType: "image/jpeg"}
+      : {body: html});
+    const preview = await resolveLinkPreview("https://www.uniqlo.com/us/en/products/E422992-000/00?colorDisplayCode=00", network);
+    expect(preview).toMatchObject({store: "UNIQLO", title: "Crew Neck T-Shirt", price: "19.90", brand: "UNIQLO"});
+    expect(preview.image).toBeDefined();
+    expect(network.request).toHaveBeenCalledTimes(2);
+    expect(network.request.mock.calls[1][0].pathname).toBe("/UQ/ST3/us/imagesgoods/422992/sub/usgoods_422992_sub3_3x4.jpg");
   });
 
   it("asks for no public picture once the page gave one, or for a store without one", async () => {

@@ -446,6 +446,7 @@ function PasteLink({ownerId, personOpened, submit, pending, error, focus, onYour
               field.current?.focus();
             }} />}
           </div>
+          {!link && <p className="text-body">{t("tip")}</p>}
           {loading && (
             <Card size="item" aria-busy="true" className="fge-drop">
               <div className={cn("flex items-center gap-3.5", stackRow)}>

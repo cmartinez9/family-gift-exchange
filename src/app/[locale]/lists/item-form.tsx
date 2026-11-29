@@ -58,6 +58,22 @@ function newItemKind(kind: ItemKind, editing: boolean, form: FormData): ItemKind
 }
 
 /**
+ * Reads a copied picture when the person asks for it. iPhone Safari shows its own Paste bubble first. Null
+ * when the clipboard holds no picture, or the browser can't read it or the person declines.
+ */
+async function copiedPicture() {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((entry) => entry.startsWith("image/"));
+      if (type) return new File([await item.getType(type)], `pasted.${type.slice(6).replace(/\W.*$/, "") || "png"}`, {type});
+    }
+  } catch {
+    // An unsupported browser, a refused permission or a dismissed Paste bubble: the same help applies.
+  }
+  return null;
+}
+
+/**
  * `page` is a pushed page that returns to the list; `sheet` sits in the edit sheet over the list, saves
  * without leaving it, and offers to take the thing off the list. `alternative` sits under an empty link
  * field: the quieter way to write the thing in yourself.
@@ -90,6 +106,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   const [loading, setLoading] = useState(false);
   const [priceEdited, setPriceEdited] = useState(false);
   const requestId = useRef(0);
+  const photoRequestId = useRef(0);
   const previewRequest = useRef<AbortController | null>(null);
   const requested = useRef(initial?.url ?? "");
   const touchedTitle = useRef(Boolean(initial?.title));
@@ -161,40 +178,64 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
     dispatch(form);
   }
 
+  /** A chosen or pasted photo goes through the same preparation, limits and upload. */
+  async function takePhoto(source: File | null | undefined | "clipboard", onInvalid?: () => void) {
+    const id = ++photoRequestId.current;
+    setPhotoError(undefined);
+    setPreparing(true);
+    try {
+      const file = source === "clipboard" ? await copiedPicture() : source;
+      if (id !== photoRequestId.current) return;
+      if (source === "clipboard") {
+        if (!file) {
+          setPhotoError("no-pasted-photo");
+          return;
+        }
+        if (photoInput.current) photoInput.current.value = "";
+      }
+      setUpload(null);
+      if (!file) return;
+      const prepared = await preparePhoto(file);
+      if (id !== photoRequestId.current) return;
+      setUpload({file: prepared, url: URL.createObjectURL(prepared)});
+      haptic("light");
+    } catch {
+      if (id !== photoRequestId.current) return;
+      setPhotoError("invalid-photo");
+      onInvalid?.();
+    } finally {
+      if (id === photoRequestId.current) setPreparing(false);
+    }
+  }
+
+  const pill = cn("fge-press relative inline-flex min-h-12 max-w-full cursor-pointer items-center gap-2.5 rounded-pill bg-[var(--track,var(--card-track))] px-[18px] py-2 text-body-strong",
+    preparing && "opacity-60");
   // A note being edited keeps no photo; a new one written in yourself may add one.
   const photoRow = (kind !== "note" || !initial) && (
     <div className="flex flex-col gap-2">
-      {/* at the largest text size the photo button drops under the picture */}
+      {/* at the largest text size the photo buttons drop under the picture */}
       <div className="flex items-center gap-4 max-[299px]:flex-col max-[299px]:items-start max-[299px]:gap-3">
         {displayPhoto ? <ItemPicture src={displayPhoto} /> : <NoPicture camera={false} />}
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
           {store && <p className="text-body font-semibold text-[var(--fg-muted)]">{t("fromStore", {store})}</p>}
-          <label className={cn("fge-press relative inline-flex min-h-12 max-w-full cursor-pointer items-center gap-2.5 rounded-pill bg-[var(--track,var(--card-track))] px-[18px] py-2 text-body-strong",
-            "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-[var(--focus,var(--color-ink))]",
-            preparing && "opacity-60")}>
+          <label className={cn(pill,
+            "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-[var(--focus,var(--color-ink))]")}>
             <Icon name="camera" size={22} strokeWidth={2.3} />
             <span>{displayPhoto ? t("replacePhoto") : t("photo")}</span>
             <input className="absolute inset-0 cursor-pointer rounded-pill opacity-0" name="photo" type="file" accept="image/*" ref={photoInput} disabled={preparing}
-              onChange={async (event) => {
+              onChange={(event) => {
                 const input = event.currentTarget;
-                const file = input.files?.[0];
-                setUpload(null);
-                setPhotoError(undefined);
-                if (!file) return;
-                setPreparing(true);
-                try {
-                  const prepared = await preparePhoto(file);
-                  setUpload({file: prepared, url: URL.createObjectURL(prepared)});
-                  haptic("light");
-                } catch {
-                  setPhotoError("invalid-photo");
+                return takePhoto(input.files?.[0], () => {
                   input.value = "";
-                } finally {
-                  setPreparing(false);
-                }
+                });
               }}
             />
           </label>
+          <button type="button" className={cn(pill, "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[var(--focus,var(--color-ink))]")}
+            disabled={preparing} onClick={() => void takePhoto("clipboard")}>
+            <Icon name="copy" size={22} strokeWidth={2.3} />
+            <span>{t("pastePhoto")}</span>
+          </button>
         </div>
       </div>
       {preparing && <p role="status" className="text-body text-[var(--fg-muted)]">{t("preparingPhoto")}</p>}
