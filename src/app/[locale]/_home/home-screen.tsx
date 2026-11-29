@@ -17,6 +17,7 @@ import {getGettingList} from "@/server/lists/claims";
 import {listNotifications} from "@/server/messages/inbox";
 import {daysUntilInExchangeCalendar} from "@/server/messages/calendar";
 import {tabHrefs} from "../lists/tabs";
+import {HomeHeader} from "./home-header";
 import {InstallCard} from "./install-card";
 import {OfflineNotice} from "./offline-notice";
 
@@ -56,12 +57,12 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
       <HomeTop season={season} you={<YouButton href="/account" name={me?.name ?? "?"} label={t("you")}
         newLabel={t("somethingNew")} hasNew={unread.length > 0} />} />
       {days !== null && days >= 0 && (
-        <>
+        <HomeHeader>
           <div className="pt-2">
             <Countdown days={days} unit={t("daysTo", {count: days})} line={line || undefined} today={t("today")} knit />
           </div>
           <div className="pt-4"><FairIsleBand kind="zig" cell={4.6} /></div>
-        </>
+        </HomeHeader>
       )}
       <KnitIn variant="home" className="flex flex-col gap-card-gap px-edge pt-4 pb-6">
         {exchange && assignment && !recipientId && (

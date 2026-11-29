@@ -210,10 +210,14 @@
     background: var(--color-sweater-red);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* the app is the page: scrolling past either end stops there instead of dragging the whole screen */
+    overscroll-behavior-y: none;
   }
 
   /* The app shell: one phone column on the sweater-red ground, clear of the notch and the home indicator */
   body {
+    display: flex;
+    flex-direction: column;
     min-height: 100dvh;
     max-width: 480px;
     margin-inline: auto;
@@ -227,15 +231,16 @@
     overflow-wrap: anywhere;
   }
 
-  /* a tab root keeps its content clear of the floating tab bar, from the first paint */
+  /* A tab root keeps its content clear of the floating tab bar, from the first paint. */
   body:has([data-screen="tab"]) {
-    padding-bottom: calc(var(--space-tab-bar-clearance) + var(--safe-bottom));
+    --tab-bar-room: var(--space-tab-bar-clearance);
+    padding-bottom: calc(var(--tab-bar-room) + var(--safe-bottom));
   }
 
   /* at the largest text size the tabs stack, so the bar is taller */
   @media (max-width: 299px) {
     body:has([data-screen="tab"]) {
-      padding-bottom: calc(var(--space-tab-bar-clearance) + 16px + var(--safe-bottom));
+      --tab-bar-room: calc(var(--space-tab-bar-clearance) + 16px);
     }
   }
 
@@ -259,6 +264,13 @@
   /* focus and scrolling keep things clear of the floating tab bar */
   html:has([data-screen="tab"]) {
     scroll-padding-bottom: calc(var(--space-tab-bar-clearance) + var(--safe-bottom));
+  }
+
+  /* and clear of Home's sticky countdown header, while it stays put (home-header.tsx) */
+  @media (min-width: 300px) and (min-height: 480px) {
+    html:has([data-home-header]) {
+      scroll-padding-top: calc(var(--home-header-height, 0px) + var(--safe-top));
+    }
   }
 
   /* and clear of a screen's own bottom actions */

@@ -82,9 +82,9 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
   }, [href, router]);
 
   return (
-    <div className="relative">
+    <div className="relative flex flex-1 flex-col">
       <div ref={under} aria-hidden="true" className="fixed inset-0 bg-sweater-red" style={{display: "none", filter: "brightness(.8)"}} />
-      <div ref={page} className="relative" style={{touchAction: "pan-y"}} data-edge-swipe="">{children}</div>
+      <div ref={page} className="relative flex flex-1 flex-col" style={{touchAction: "pan-y"}} data-edge-swipe="">{children}</div>
     </div>
   );
 }
