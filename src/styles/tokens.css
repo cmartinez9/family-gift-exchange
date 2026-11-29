@@ -216,6 +216,8 @@
 
   /* The app shell: one phone column on the sweater-red ground, clear of the notch and the home indicator */
   body {
+    display: flex;
+    flex-direction: column;
     min-height: 100dvh;
     max-width: 480px;
     margin-inline: auto;
@@ -229,10 +231,7 @@
     overflow-wrap: anywhere;
   }
 
-  /*
-   * A tab root keeps its content clear of the floating tab bar, from the first paint. The screen gives the
-   * same room back (screen.tsx), so a tab whose content fits the phone does not scroll at all.
-   */
+  /* A tab root keeps its content clear of the floating tab bar, from the first paint. */
   body:has([data-screen="tab"]) {
     --tab-bar-room: var(--space-tab-bar-clearance);
     padding-bottom: calc(var(--tab-bar-room) + var(--safe-bottom));

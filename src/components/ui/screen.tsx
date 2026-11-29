@@ -32,7 +32,7 @@ export function Screen({ground = "red", tab, tabHrefs, back, actions, children, 
 }) {
   const page = (
     <main aria-label={label} data-ground={ground} data-screen={tab ? "tab" : back ? "push" : "root"}
-      className={cn("fge-screen relative flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-var(--tab-bar-room,0px))] flex-col text-snow-white",
+      className={cn("fge-screen relative flex flex-1 flex-col text-snow-white",
         ground === "pine" ? "bg-pine" : "bg-sweater-red", className)}>
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
       <div className="flex flex-1 flex-col">{children}</div>
