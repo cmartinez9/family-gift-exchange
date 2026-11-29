@@ -214,6 +214,42 @@ test.describe("the design gallery", () => {
     await expect(page.getByRole("heading", {level: 1, name: "The design system"})).toBeVisible();
   });
 
+  test("long recipient names fit the pass and its open control still works on narrow phones", async ({page}, info) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({reducedMotion: "reduce"});
+    for (const width of [195, 300, 320, 390, 412]) {
+      await page.setViewportSize({width, height: 844});
+      await open(page);
+      await page.evaluate(() => document.fonts.ready);
+      const pass = page.locator("[data-pass]").filter({hasText: "WILHELMINA"});
+      await pass.scrollIntoViewIfNeeded();
+      const layout = await pass.evaluate((element) => {
+        const card = element.getBoundingClientRect();
+        const name = element.querySelector("[data-stitched] > svg")!.getBoundingClientRect();
+        const disc = element.querySelector(".size-12")!.getBoundingClientRect();
+        const rect = (box: DOMRect) => ({left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width});
+        return {card: rect(card), name: rect(name), disc: rect(disc),
+          viewport: document.documentElement.clientWidth, width: element.clientWidth, content: element.scrollWidth};
+      });
+      await info.attach(`pass-layout-${width}`, {body: JSON.stringify(layout, null, 2), contentType: "application/json"});
+      await pass.screenshot({path: info.outputPath(`long-name-pass-${width}.png`)});
+      expect(layout.content).toBeLessThanOrEqual(layout.width);
+      expect(layout.card.left).toBeGreaterThanOrEqual(0);
+      expect(layout.card.right).toBeLessThanOrEqual(layout.viewport);
+      expect(layout.name.left).toBeGreaterThanOrEqual(layout.card.left);
+      expect(layout.name.right).toBeLessThanOrEqual(layout.card.right);
+      expect(layout.disc.width).toBe(48);
+      expect(layout.disc.right).toBeLessThanOrEqual(layout.card.right);
+      if (width >= 300) expect(layout.name.right).toBeLessThan(layout.disc.left);
+      else expect(layout.name.bottom).toBeLessThanOrEqual(layout.disc.top);
+      // Use the visible chevron, rather than forcing a click through an overlapping name.
+      await pass.locator(".size-12").tap();
+      await expect(page).toHaveURL(/\/dev\/design\/push$/);
+      await expect(page.getByRole("heading", {name: "A pushed page"})).toBeVisible();
+      await page.goto("about:blank");
+    }
+  });
+
   for (const width of [320, 390]) {
     test(`keeps the gallery within a ${width}px phone viewport`, async ({page}) => {
       await page.setViewportSize({width, height: 844});

@@ -40,8 +40,7 @@ async function setBudget(page: Page, value: string) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(page.viewportSize()!.width);
   await field.fill(value);
-  // Submit from the field: mobile Chromium can stall hit-testing the button after scrolling.
-  await field.press("Enter");
+  await page.getByRole("button", {name: en.lists.saveBudget}).click();
   await expect(page.getByRole("status").filter({hasText: en.lists.saved})).toBeVisible();
 }
 
