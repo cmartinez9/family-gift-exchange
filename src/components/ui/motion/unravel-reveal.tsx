@@ -128,14 +128,7 @@ function strandPath(p0: Point, p1: Point, p2: Point, p3: Point, crimp: number, p
 }
 
 /**
- * The reveal: press and hold the knitted gift. Holding pulls the yarn — one whole gift per 2.5s of holding.
- * The yarn end runs along the top row, stitch by stitch, and turns down to the next, back and forth the way
- * the gift was knitted; each stitch it reaches is pulled up into the strand. Letting go keeps pulled
- * stitches pulled and lets the strand go slack. Then the yarn end glides to the needle and knits the name,
- * one stitch every 7.5ms, and the ground turns pine.
- *
- * Every hold has a tap path ("Or tap here to open it", 1800ms) and works from the keyboard (Space or
- * Enter held down). Reduced motion: the gift opens at once.
+ * Reveal choreography and input behavior: design/DESIGN.md#motion.
  */
 export function UnravelReveal({name: given, labels, next, onStart, onRevealed, titleAs: Title = "h1"}: {
   /**
