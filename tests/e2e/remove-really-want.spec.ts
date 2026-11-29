@@ -100,7 +100,7 @@ for (const locale of ["en", "es"] as const) {
     try {
       const page = await f.device(0);
       for (const kind of ["note", "link", "photo"] as const) {
-        await page.goto(`/${locale}/lists/${f.ownerId}/items/new?kind=${kind}`);
+        await page.goto(`/${locale}/lists/${f.ownerId}/items/new?kind=${kind === "photo" ? "note" : kind}`);
         await expect(page.getByLabel(lists.title, {exact: true})).toBeVisible();
         await noItemPreference(page);
         await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -165,12 +165,14 @@ for (const locale of ["en", "es"] as const) {
     try {
       const page = await f.device(0);
       await page.goto(`/${locale}/welcome/list`);
+      await page.getByRole("button", {name: getIn.paste.yourself, exact: true}).click();
       await expect(page.getByLabel(getIn.add.what)).toBeVisible();
       await noItemPreference(page);
       await page.getByLabel(getIn.add.what).fill("Welcome coffee gift");
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
       await expect(page).toHaveURL(/\/welcome\/done/);
       await page.goto(`/${locale}/welcome/list`);
+      await page.getByRole("button", {name: getIn.paste.yourself, exact: true}).click();
       await page.getByRole("button", {name: getIn.add.photo, exact: true}).click();
       const buffer = await sharp({create: {width: 80, height: 80, channels: 3, background: "#a9cabe"}}).png().toBuffer();
       await page.locator('input[type="file"]').setInputFiles({name: "welcome.png", mimeType: "image/png", buffer});
@@ -180,7 +182,6 @@ for (const locale of ["en", "es"] as const) {
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
       await expect(page).toHaveURL(/\/welcome\/done/);
       await page.goto(`/${locale}/welcome/list`);
-      await page.getByRole("button", {name: getIn.add.paste, exact: true}).click();
       await page.getByLabel(getIn.paste.field).fill("https://gifts.invalid/winter/welcome-scarf");
       await expect(page.getByRole("textbox", {name: getIn.paste.noteField, exact: true})).toBeVisible();
       await page.getByRole("textbox", {name: getIn.paste.noteField, exact: true}).fill("A green scarf");
