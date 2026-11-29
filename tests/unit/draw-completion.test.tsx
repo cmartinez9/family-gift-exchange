@@ -6,13 +6,13 @@ import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import en from "../../messages/en.json";
 import {renderServerTree} from "../helpers/render-server";
 
-const {organizerExchange, drawFeasibility, readiness, listFamilyWishlists, viewer} = vi.hoisted(() => ({
-  organizerExchange: vi.fn(), drawFeasibility: vi.fn(), readiness: vi.fn(), listFamilyWishlists: vi.fn(),
+const {organizerExchange, drawFeasibility, readiness, listFamilyWishlists, organizerNudgeNeeds, viewer} = vi.hoisted(() => ({
+  organizerExchange: vi.fn(), drawFeasibility: vi.fn(), readiness: vi.fn(), listFamilyWishlists: vi.fn(), organizerNudgeNeeds: vi.fn(),
   viewer: {familyId: "family", personId: "organizer", actingAs: "organizer", isOrganizer: true, sessionId: "session"},
 }));
 vi.mock("next-intl/server", async () => {
   const {createTranslator} = await import("next-intl");
-  return {getFormatter: async () => ({}),
+  return {getFormatter: async () => ({list: (values: string[]) => values.join(", ")}),
     getTranslations: async (namespace: keyof typeof en) => createTranslator({locale: "en", messages: en, namespace})};
 });
 vi.mock("next/navigation", () => ({notFound: () => { throw new Error("not found"); }}));
@@ -21,7 +21,10 @@ vi.mock("@/server/auth/families", () => ({readiness}));
 vi.mock("@/server/db/client", () => ({withFamily: async (_id: string, action: (tx: object) => unknown) => action({})}));
 vi.mock("@/server/draw", () => ({organizerExchange, drawFeasibility, DrawError: class extends Error {}}));
 vi.mock("@/server/lists", () => ({listFamilyWishlists}));
-vi.mock("@/server/messages", () => ({nudgedToday: async () => []}));
+vi.mock("@/server/messages", async () => {
+  const {needsNudge} = await import("../../src/server/messages/nudge-needs");
+  return {nudgedToday: async () => [], organizerNudgeNeeds, needsNudge};
+});
 vi.mock("../../src/app/[locale]/exchanges/nudge-actions", () => ({nudgePerson: vi.fn(), remindUnopenedPeople: vi.fn()}));
 vi.mock("../../src/app/[locale]/exchanges/actions", () => ({manage: vi.fn(), saveRosterAndContinue: vi.fn()}));
 vi.mock("../../src/app/[locale]/family/actions", () => ({addNames: vi.fn()}));
@@ -42,6 +45,9 @@ beforeEach(() => {
   drawFeasibility.mockReset().mockResolvedValue({possible: true, blocker: null, fewestChoices: 3, limitedChoices: 0});
   readiness.mockReset().mockResolvedValue({members: ["organizer", "Alex", "Sam", "Rosa", "Leo"].map((id) => ({id, name: id})), sent: []});
   listFamilyWishlists.mockReset().mockResolvedValue([]);
+  organizerNudgeNeeds.mockReset().mockResolvedValue(new Map(["organizer", "Alex", "Sam", "Rosa", "Leo"].map((id) => [
+    id, {list: id !== "Alex", sizes: id === "Alex" ? [] : ["tops", "bottoms", "shoes"]},
+  ])));
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -150,4 +156,32 @@ it.each(["drawn", "locked"] as const)("keeps the same list nudge controls in a %
   expect(bulk).toHaveLength(1);
   expect([...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent).sort())
     .toEqual(["Nudge Sam", "Nudge Rosa", "Nudge Leo", en.draw.season.remindUnopened].sort());
+});
+
+it("shows each person's sizes status and offers Nudge for missing sizes as well as empty lists", async () => {
+  listFamilyWishlists.mockResolvedValue([
+    {id: "Alex", itemCount: 2, ready: true}, {id: "Sam", itemCount: 1, ready: false}, {id: "Rosa", itemCount: 3, ready: true},
+  ]);
+  organizerNudgeNeeds.mockResolvedValue(new Map([
+    ["organizer", {list: true, sizes: ["tops", "bottoms", "shoes"]}],
+    ["Alex", {list: false, sizes: []}],
+    ["Sam", {list: false, sizes: ["bottoms", "shoes"]}],
+    ["Rosa", {list: false, sizes: []}],
+    ["Leo", {list: true, sizes: ["tops", "bottoms", "shoes"]}],
+  ]));
+  await render("drawn", 1, true, PeoplePage);
+  expect(organizerNudgeNeeds).toHaveBeenCalledWith(viewer, "exchange");
+  const row = (name: string) => [...container.querySelectorAll("li")].find((item) => item.textContent?.includes(name))!;
+  expect(row("Alex").textContent).toContain(en.draw.season.sizesDone);
+  expect(row("Alex").querySelector("button")).toBeNull();
+  expect(row("Rosa").textContent).toContain(en.draw.season.sizesDone);
+  expect(row("Rosa").querySelector("button")).toBeNull();
+  expect(row("Sam").textContent).toContain("Sizes needed: bottoms, shoes");
+  expect(row("Sam").textContent).toContain("1 thing so far");
+  expect(row("Sam").querySelector("button")?.getAttribute("aria-label")).toBe("Nudge Sam");
+  expect(row("Leo").textContent).toContain(en.draw.season.sizesNone);
+  expect(row("Leo").querySelector("button")?.getAttribute("aria-label")).toBe("Nudge Leo");
+  // the organizer sees their own sizes status but can never nudge themself
+  expect(row("Organizer").textContent).toContain(en.draw.season.sizesNone);
+  expect(row("Organizer").querySelector("button")).toBeNull();
 });

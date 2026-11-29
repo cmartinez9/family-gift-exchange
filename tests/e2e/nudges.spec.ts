@@ -1,7 +1,8 @@
 import {mkdirSync, writeFileSync} from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Browser, type BrowserContext, type Page} from "@playwright/test";
-import {and, eq} from "drizzle-orm";
+import {and, eq, inArray} from "drizzle-orm";
+import en from "../../messages/en.json" with {type: "json"};
 import {hashPin} from "../../src/server/auth/pin";
 import {pinCredentials} from "../../src/server/auth/schema";
 import {createSession, digest, secret} from "../../src/server/auth/session";
@@ -62,8 +63,9 @@ async function rows<T>(read: (db: ReturnType<typeof database>["db"]) => Promise<
   }
 }
 
+const nudgeTemplates = ["list-nudge", "sizes-nudge", "list-sizes-nudge"];
 const nudgeNotices = (personId?: string) => rows((db) => db.select().from(outbox).where(and(
-  eq(outbox.familyId, state.familyId!), eq(outbox.template, "list-nudge"), personId ? eq(outbox.personId, personId) : undefined,
+  eq(outbox.familyId, state.familyId!), inArray(outbox.template, nudgeTemplates), personId ? eq(outbox.personId, personId) : undefined,
 )));
 
 test.afterAll(async () => {
@@ -143,6 +145,11 @@ test("an organizer nudges Beto from Who's in, once a day, without naming anyone"
   await expect(row("Tito").getByText("Rosa filled it in")).toBeVisible();
   await expect(row("Beto").getByText("No list yet")).toBeVisible();
   await expect(row("Leo").getByText("Not started")).toBeVisible();
+  // sizes show only as done or missing, never the sizes themselves
+  await expect(row("Tito").getByText("Sizes done")).toBeVisible();
+  await expect(row("Beto").getByText("Sizes needed: bottoms and shoes")).toBeVisible();
+  await expect(row("Beto").getByText("M", {exact: true})).toHaveCount(0);
+  await expect(row("Leo").getByText("No sizes yet")).toBeVisible();
   await expect(page.getByRole("button", {name: /^Nudge /})).toHaveCount(2);
   await expect(row("Leo").getByRole("button", {name: "Nudge Leo", exact: true})).toBeVisible();
   await expect(page.getByText("A nudge is a notice on their phone. It never says who has them.")).toBeVisible();
@@ -157,7 +164,8 @@ test("an organizer nudges Beto from Who's in, once a day, without naming anyone"
   await shot(page, "f8-8_3-whos-in-nudged");
 
   const sent = await nudgeNotices();
-  expect(sent).toMatchObject([{personId: state.ids.Beto, language: "es", requesterName: null}]);
+  // Beto has no list and is missing sizes, so the notice asks for both
+  expect(sent).toMatchObject([{personId: state.ids.Beto, language: "es", template: "list-sizes-nudge", requesterName: null}]);
   expect(sent[0].dedupeKey).toMatch(new RegExp(`^list-nudge:${state.exchangeId}:\\d{4}-\\d{2}-\\d{2}$`));
   // the button stays done today, and a second press cannot send another
   await page.reload();
@@ -180,7 +188,7 @@ test("an organizer nudges Beto from Who's in, once a day, without naming anyone"
 
 test("a giver who finds an empty list sees the nudge line, and the daily job sends it later", async ({browser, baseURL, request}) => {
   // start the day over, so the nudge that goes out is the one from this visit
-  await rows((db) => db.delete(outbox).where(and(eq(outbox.familyId, state.familyId!), eq(outbox.template, "list-nudge"))));
+  await rows((db) => db.delete(outbox).where(and(eq(outbox.familyId, state.familyId!), inArray(outbox.template, nudgeTemplates))));
   await rows((db) => db.delete(listNudges).where(eq(listNudges.familyId, state.familyId!)));
   // find whoever gives to Beto; Beto's list is empty and he has a phone
   let giver: Page | undefined;
@@ -406,4 +414,154 @@ test("Not started nudges persist until joining and refresh on an open organizer 
     storedPreviousDay: yesterday, acceptedOn: today, previousDayRemoved: true, noticeVisibleAfterJoining: true,
     mountedPageHonoredServerNudged: true, mountedPageHonoredServerReady: true, clientMidnightReleasedCompletion: true,
   }, null, 2));
+});
+
+test("sizes status and targeted nudges follow saved profiles and list contents", async ({browser, baseURL}) => {
+  const page = await memberPage(browser, baseURL!, "Christian");
+  const family = state.familyId!;
+  const whosIn = `/en/exchanges/${state.exchangeId}/manage/people`;
+  const row = (name: string) => page.getByRole("listitem").filter({has: page.getByText(name, {exact: true})});
+  await rows(async (db) => {
+    await db.delete(outbox).where(and(eq(outbox.familyId, family), inArray(outbox.template, nudgeTemplates)));
+    await db.delete(listNudges).where(eq(listNudges.familyId, family));
+    await db.delete(sizes).where(and(eq(sizes.familyId, family), inArray(sizes.personId, [state.ids.Rosa, state.ids.Ana, state.ids.Tito, state.ids.Christian])));
+    // Optional sizes alone do not complete the main sizes; neither do they hide the missing status.
+    await db.insert(sizes).values([["ring", "6"], ["hat", "M"]].map(([kind, value]) => ({familyId: family, personId: state.ids.Rosa, kind, value})));
+    // Waist and inseam are an alternative to the bottoms chip. No optional sizes are required.
+    await db.insert(sizes).values([["tops", "L"], ["waist", "32"], ["length", "30"], ["shoeSystem", "eu"], ["shoes", "38"]]
+      .map(([kind, value]) => ({familyId: family, personId: state.ids.Ana, kind, value})));
+    await db.delete(items).where(and(eq(items.familyId, family), eq(items.ownerId, state.ids.Ana)));
+    await db.update(people).set({noClothes: true}).where(and(eq(people.familyId, family), eq(people.id, state.ids.Tito)));
+  });
+  await page.goto(whosIn);
+  await expect(row("Rosa").getByText("2 things so far", {exact: true})).toBeVisible();
+  await expect(row("Rosa").getByText("No sizes yet")).toBeVisible();
+  await expect(row("Ana").getByText("No list yet")).toBeVisible();
+  await expect(row("Ana").getByText("Sizes done")).toBeVisible();
+  await expect(row("Tito").getByText("Sizes done")).toBeVisible();
+  await expect(row("Tito").getByRole("button", {name: "Nudge Tito"})).toHaveCount(0);
+  await expect(row("Christian").getByText("No sizes yet")).toBeVisible();
+  await expect(row("Christian").getByRole("button", {name: "Nudge Christian"})).toHaveCount(0);
+  await shot(page, "sizes-status-mixed-en");
+  await row("Rosa").screenshot({path: `${DIR}/sizes-optional-only-row.png`});
+  await row("Ana").screenshot({path: `${DIR}/sizes-done-empty-list-row.png`});
+  await row("Tito").screenshot({path: `${DIR}/sizes-no-clothes-helper-row.png`});
+  await page.goto(whosIn.replace("/en/", "/es/"));
+  await expect(row("Rosa").getByText("Sin tallas todavía")).toBeVisible();
+  await expect(row("Ana").getByText("Tallas listas")).toBeVisible();
+  await expect(row("Beto").getByText("Faltan tallas: parte de abajo y zapatos")).toBeVisible();
+  await shot(page, "sizes-status-mixed-es");
+  await page.goto(whosIn);
+
+  // Each notice asks for exactly what is missing and has no requester identity.
+  await row("Rosa").getByRole("button", {name: "Nudge Rosa", exact: true}).click();
+  await expect(row("Rosa").getByText("Nudged", {exact: true})).toBeVisible();
+  await row("Ana").getByRole("button", {name: "Nudge Ana", exact: true}).click();
+  await expect(row("Ana").getByText("Nudged", {exact: true})).toBeVisible();
+  expect(await nudgeNotices(state.ids.Rosa)).toMatchObject([{template: "sizes-nudge", language: "en", requesterName: null}]);
+  expect(await nudgeNotices(state.ids.Ana)).toMatchObject([{template: "list-nudge", language: "en", requesterName: null}]);
+  const rosa = await memberPage(browser, baseURL!, "Rosa");
+  await rosa.goto("/en/notifications");
+  await expect(rosa.getByRole("heading", {name: "Your sizes are missing", exact: true})).toBeVisible();
+  await expect(rosa.getByText(en.notify.templates["sizes-nudge"].body, {exact: true})).toBeVisible();
+  await shot(rosa, "sizes-only-notice-en");
+  const ana = await memberPage(browser, baseURL!, "Ana");
+  await ana.goto("/en/notifications");
+  await expect(ana.getByText(en.notify.templates["list-nudge"].body, {exact: true})).toBeVisible();
+  await shot(ana, "list-only-notice-en");
+
+  // Adding an actual list item must leave the sizes-only nudge available.
+  const beto = await memberPage(browser, baseURL!, "Beto");
+  await beto.goto(`/en/lists/${state.ids.Beto}/items/new?kind=note`);
+  await beto.getByLabel(en.lists.title).fill("Winter puzzle");
+  await beto.getByRole("button", {name: en.lists.saveItem, exact: true}).click();
+  await expect(beto.getByRole("article", {name: "Winter puzzle"})).toBeVisible();
+  await page.reload();
+  await expect(row("Beto").getByText("1 thing so far", {exact: true})).toBeVisible();
+  await expect(row("Beto").getByText("Sizes needed: bottoms and shoes")).toBeVisible();
+  await row("Beto").screenshot({path: `${DIR}/sizes-missing-with-list-row.png`});
+  await row("Beto").getByRole("button", {name: "Nudge Beto", exact: true}).click();
+  await expect(row("Beto").getByText("Nudged", {exact: true})).toBeVisible();
+  await beto.goto("/es/notifications");
+  await expect(beto.getByRole("heading", {name: "Faltan tus tallas", exact: true})).toBeVisible();
+  await shot(beto, "sizes-only-notice-es");
+
+  // Save only waist first: inseam and the shoe system must still be requested.
+  await beto.goto(`/en/lists/${state.ids.Beto}/profile`);
+  await beto.getByRole("button", {name: en.lists.waistAndLength, exact: true}).click();
+  async function saveField(label: string, value: string) {
+    const response = beto.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
+    await beto.getByLabel(label, {exact: true}).fill(value);
+    await beto.getByLabel(label, {exact: true}).blur();
+    expect((await response).ok()).toBe(true);
+  }
+  await saveField(en.lists.size.waist, "32");
+  await page.reload();
+  await expect(row("Beto").getByText("Sizes needed: bottoms and shoes")).toBeVisible();
+  await saveField(en.lists.size.length, "30");
+  await page.reload();
+  await expect(row("Beto").getByText("Sizes needed: shoes")).toBeVisible();
+  const shoeSave = beto.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
+  await beto.getByRole("combobox", {name: en.lists.size.shoeSystem, exact: true}).selectOption("us-men");
+  expect((await shoeSave).ok()).toBe(true);
+  await page.reload();
+  await expect(row("Beto").getByText("List ready", {exact: true})).toBeVisible();
+  await expect(row("Beto").getByText("Sizes done")).toBeVisible();
+  await expect(row("Beto").getByRole("button", {name: "Nudge Beto"})).toHaveCount(0);
+  await shot(page, "sizes-completed-by-profile");
+  await row("Beto").screenshot({path: `${DIR}/sizes-completed-profile-row.png`});
+
+  // A chip is also a complete bottoms answer, and clearing a shoe size makes sizes incomplete again.
+  const bottomsSave = beto.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
+  await beto.getByRole("group", {name: en.lists.size.bottoms, exact: true}).getByText("M", {exact: true}).click();
+  expect((await bottomsSave).ok()).toBe(true);
+  await saveField(en.lists.size.waist, "");
+  await saveField(en.lists.size.length, "");
+  await page.reload();
+  await expect(row("Beto").getByText("Sizes done")).toBeVisible();
+  await saveField(en.lists.size.shoes, "");
+  await page.reload();
+  await expect(row("Beto").getByText("Sizes needed: shoes")).toBeVisible();
+  await expect(row("Beto").getByText("Nudged", {exact: true})).toBeVisible();
+  expect(await nudgeNotices(state.ids.Beto)).toHaveLength(1);
+  const noClothesSave = beto.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
+  await beto.getByRole("switch", {name: "No clothes, please", exact: true}).click();
+  expect((await noClothesSave).ok()).toBe(true);
+  await page.reload();
+  await expect(row("Beto").getByText("Sizes done")).toBeVisible();
+  await expect(row("Beto").getByText("List ready", {exact: true})).toBeVisible();
+  await shot(page, "sizes-no-clothes-complete");
+  await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
+  await shot(page, "sizes-status-largest-text");
+  await page.evaluate(() => { document.documentElement.style.removeProperty("zoom"); });
+
+  writeFileSync(`${DIR}/targeted-nudge-deliveries.json`, JSON.stringify((await nudgeNotices()).map(({personId, template, language, status, requesterName, dedupeKey}) => ({
+    recipient: Object.keys(state.ids).find((name) => state.ids[name] === personId), template, language, status, requesterName, dedupeKey,
+  })), null, 2));
+
+  // Replay the real server action to try bypassing the UI's completed and authorization guards.
+  const transcript: Array<{attempt: string; result: string}> = [];
+  async function replay(actor: Page, name: string, expected: string, attempt: string) {
+    const response = await actor.request.post(whosIn, {
+      headers: {"next-action": state.listAction!, origin: baseURL!, "content-type": "text/plain;charset=UTF-8"},
+      data: JSON.stringify([state.exchangeId, state.ids[name]]),
+    });
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toMatch(new RegExp(`\\n\\d+:"${expected}"\\n`));
+    transcript.push({attempt, result: expected});
+  }
+  const before = (await nudgeNotices()).length;
+  await replay(page, "Rosa", "already", "Duplicate same-day sizes nudge");
+  await replay(page, "Beto", "unavailable", "Stale nudge after profile completion");
+  await replay(page, "Christian", "unavailable", "Organizer nudges themself");
+  await replay(rosa, "Leo", "forbidden", "Member invokes organizer action");
+  await rosa.goto(whosIn);
+  await expect(rosa.getByRole("heading", {name: "Who’s in", exact: true})).toHaveCount(0);
+  await expect(rosa.getByRole("button", {name: /^Nudge /})).toHaveCount(0);
+  await rows((db) => db.update(people).set({removedAt: new Date()}).where(and(eq(people.familyId, family), eq(people.id, state.ids.Leo))));
+  await replay(page, "Leo", "unavailable", "Nudge a removed participant");
+  await rows((db) => db.update(exchanges).set({status: "closed"}).where(eq(exchanges.id, state.exchangeId!)));
+  await replay(page, "Ana", "unavailable", "Nudge after exchange closes");
+  expect(await nudgeNotices()).toHaveLength(before);
+  writeFileSync(`${DIR}/sizes-nudge-action-guards.json`, JSON.stringify({attempts: transcript, noticeCountBefore: before, noticeCountAfter: (await nudgeNotices()).length}, null, 2));
 });

@@ -235,7 +235,8 @@ test("nonparticipating organizer draws, members retain schedules in both languag
       await expect(mp.getByRole("dialog")).toBeVisible();
       await mp.getByLabel("Your anonymous question").fill(question);
       await mp.getByRole("button", {name: "Send my question", exact: true}).click();
-      await expect(mp.getByText(question, {exact: true})).toBeVisible();
+      // The quoted card appears after the asynchronous send completes.
+      await expect(mp.getByText(`“${question}”`, {exact: true})).toBeVisible({timeout: 30_000});
       await expect(mp.getByRole("dialog")).toBeHidden();
     }
     await capture(mp, info, "second-anonymous-question-sent");

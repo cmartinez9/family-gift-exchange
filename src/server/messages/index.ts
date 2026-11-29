@@ -6,7 +6,8 @@ import {enqueueMessages, type Message} from "./queue";
 
 export type {Message} from "./queue";
 export {drawEvents, listEvents, requestPinReset};
-export {noteEmptyListViewed, nudgedToday, nudgeList, nudgeUnopened, type NudgeResult} from "./nudges";
+export {noteEmptyListViewed, nudgedToday, nudgeList, nudgeUnopened, organizerNudgeNeeds, type NudgeResult} from "./nudges";
+export {needsNudge, type NudgeNeeds} from "./nudge-needs";
 
 export const notify = {drawEvents, listEvents, requestPinReset};
 

@@ -465,6 +465,14 @@
         "title": "Your wishlist is waiting",
         "body": "Add a gift idea or two so your family knows what you’d like."
       },
+      "sizes-nudge": {
+        "title": "Your sizes are missing",
+        "body": "Add your clothes and shoe sizes so your family can find something that fits. If you’d rather not get clothes, you can say so there."
+      },
+      "list-sizes-nudge": {
+        "title": "Your wishlist is waiting",
+        "body": "Add a gift idea or two, and your clothes and shoe sizes, so your family knows what you’d like and what fits."
+      },
       "person-nudge": {
         "title": "Your person is waiting",
         "body": "Open the app to see your person for this exchange."
@@ -849,6 +857,14 @@
       "readyLists": "Ready lists",
       "listReady": "List ready",
       "listNotReady": "List not ready yet",
+      "sizesDone": "Sizes done",
+      "sizesNone": "No sizes yet",
+      "sizesNeeded": "Sizes needed: {kinds}",
+      "sizeKinds": {
+        "tops": "tops",
+        "bottoms": "bottoms",
+        "shoes": "shoes"
+      },
       "litCaption": "A lit snowflake is a ready list: {ready} of {total}.",
       "whosIn": "Who’s in",
       "whosInHint": "Keys and lists",
