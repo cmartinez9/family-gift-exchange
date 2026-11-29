@@ -79,10 +79,8 @@ export type StoreImage = {url: string; minSide: number; type?: RegExp};
 export function storeImageFor(store: {icon: string; productId?: string}, page: URL): StoreImage | undefined {
   const id = store.productId;
   if (!id) return;
-  // UNIQLO US names each color's picture by product number and the link's two-digit color code; an
-  // unknown product or color gets a 404 page, never a placeholder picture.
-  const color = page.searchParams.get("colorDisplayCode");
-  if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && /^\d{2}$/.test(color ?? "") && /^\/us\//i.test(page.pathname)) {
+  const color = page.searchParams.get("colorDisplayCode") ?? "00";
+  if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && /^\d{2}$/.test(color) && /^\/us\//i.test(page.pathname)) {
     return {
       url: `https://image.uniqlo.com/UQ/ST3/us/imagesgoods/${id}/item/usgoods_${color}_${id}_3x4.jpg`,
       minSide: 40, type: /^image\/jpe?g\b/i,

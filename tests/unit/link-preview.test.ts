@@ -505,7 +505,30 @@ describe("public store pictures", () => {
   });
 
   it.each([
-    ["without a color", "https://www.uniqlo.com/us/en/products/E422992-000/00"],
+    {status: 200, format: "jpeg", width: 40, accepted: true},
+    {status: 404, format: "jpeg", width: 40, accepted: false},
+    {status: 201, format: "jpeg", width: 40, accepted: false},
+    {status: 200, format: "jpeg", width: 39, accepted: false},
+    {status: 200, format: "png", width: 300, accepted: false},
+  ] as const)("checks UNIQLO's default-color picture ($status, $format, $width pixels)", async ({status, format, width, accepted}) => {
+    const body = await picture(width, 400, format);
+    const network = fakeNetwork((url) => url.hostname === "image.uniqlo.com"
+      ? {status, body, contentType: `image/${format}`}
+      : {status: 403});
+    const preview = await resolveLinkPreview("https://www.uniqlo.com/us/en/products/E422992-000/00", network);
+    expect(preview).toMatchObject({store: "UNIQLO", productId: "422992"});
+    expect(network.request).toHaveBeenCalledTimes(2);
+    expect(network.request.mock.calls[1][0].href)
+      .toBe("https://image.uniqlo.com/UQ/ST3/us/imagesgoods/422992/item/usgoods_00_422992_3x4.jpg");
+    if (accepted) {
+      expect(preview.image).toBeDefined();
+      expect((await sharp(preview.image).metadata()).format).toBe("webp");
+    } else {
+      expect(preview.image).toBeUndefined();
+    }
+  });
+
+  it.each([
     ["outside the US store", "https://www.uniqlo.com/uk/en/products/E422992-000/00?colorDisplayCode=09"],
     ["with a color that is not a code", "https://www.uniqlo.com/us/en/products/E422992-000/00?colorDisplayCode=../09"],
   ])("asks for no UNIQLO picture for a link %s", async (_case, link) => {
