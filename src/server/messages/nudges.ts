@@ -151,7 +151,7 @@ export async function organizerNudgeNeeds(viewer: NudgeViewer, exchangeId: strin
   });
 }
 
-/** Only explicit per-person list requests may affect row state; private reminder targets and visits would expose opening activity. */
+/** Only explicit per-person organizer requests may affect row state; private reminder targets and visits would expose opening activity. */
 export async function nudgedToday(viewer: NudgeViewer, exchangeId: string, now = new Date()) {
   if (!uuid.test(exchangeId)) return [];
   return withFamily(viewer.familyId, async (tx) => {
