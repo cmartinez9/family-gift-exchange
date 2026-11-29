@@ -61,7 +61,7 @@ export function TabBar({items, active, label}: {items: readonly TabItem[]; activ
               setPressed(item.key);
             }}
             className={cn("fge-tab relative flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-[28px] text-tab",
-              "max-[299px]:h-[72px] max-[299px]:min-w-fit max-[299px]:flex-auto max-[299px]:flex-col max-[299px]:gap-0.5 max-[299px]:rounded-[36px] max-[299px]:px-1.5",
+              "max-[299px]:h-[72px] max-[299px]:min-w-fit max-[299px]:flex-auto max-[299px]:flex-col max-[299px]:gap-0.5 max-[299px]:rounded-[36px]",
               on ? "font-bold text-ink" : "text-snow-white")}>
             <Icon name={item.icon} size={22} strokeWidth={2.3} />
             <span className="truncate max-[299px]:overflow-visible max-[299px]:text-[14px] max-[299px]:leading-[18px]">{item.label}</span>

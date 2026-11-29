@@ -740,10 +740,11 @@ for (const locale of ["en", "es"] as const) {
       }
     });
 
+    // Include a narrower phone at 200% so fixed tab padding cannot consume the Spanish labels' room.
     // The active tab's white pill holds its whole word, on every tab, at the largest text size and on a phone.
-    for (const width of [195, 390]) {
+    for (const width of [185, 195, 390]) {
       test(`the active tab's pill holds its word at ${width}px`, async () => {
-        const page = await drawn.open("Christian", {...largest, viewport: {width, height: width === 195 ? 422 : 844},
+        const page = await drawn.open("Christian", {...largest, viewport: {width, height: width < 300 ? 422 : 844},
           reducedMotion: "reduce", locale: locale === "en" ? "en-US" : "es-US"});
         try {
           for (const [tab, path] of [["home", "/"], ["list", `/lists/${drawn.ids.Christian}`], ["family", "/lists"]] as const) {
