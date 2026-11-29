@@ -62,7 +62,7 @@ export function ParticipationRows({exchangeId, version, people}: {exchangeId: st
           ) : (
             <div className="flex flex-col gap-3">
               <Bullet icon="shuffle">{t("season.joinGets", {name: person.displayName})}</Bullet>
-              <Bullet icon="eye">{t("season.joinOthers")}</Bullet>
+              <Bullet icon="eye">{t("season.joinOthers", {name: person.displayName})}</Bullet>
               <Bullet icon="home">{t("season.joinHouse", {name: person.displayName})}</Bullet>
             </div>
           )}
