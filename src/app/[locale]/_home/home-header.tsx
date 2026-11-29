@@ -14,10 +14,23 @@ export function HomeHeader({children}: {children: ReactNode}) {
     const element = header.current;
     if (!element) return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() => root.style.setProperty("--home-header-height", `${element.offsetHeight}px`));
+    const measure = () => {
+      const shell = getComputedStyle(document.body);
+      const clearance = parseFloat(shell.paddingTop) + parseFloat(shell.paddingBottom);
+      const height = element.offsetHeight;
+      const scrollAway = height + clearance > window.innerHeight / 2;
+      element.style.position = scrollAway ? "static" : "";
+      if (scrollAway) root.style.removeProperty("--home-header-height");
+      else root.style.setProperty("--home-header-height", `${height}px`);
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
+    window.addEventListener("resize", measure);
+    measure();
     return () => {
       observer.disconnect();
+      window.removeEventListener("resize", measure);
+      element.style.removeProperty("position");
       root.style.removeProperty("--home-header-height");
     };
   }, []);
