@@ -117,6 +117,47 @@ it("requires a personal key, stores hashes, and redeems a link or its code only 
   expect((await tx(f.familyId, (t) => signInFamily(t, f.familyId)))?.names).toHaveLength(2);
 });
 
+it("shows the same unused key when a Send row is reopened, and notifies its owner once", async () => {
+  // the QA repro: Send, Mark as sent, then tap Send on the same row again several times
+  const f = await fixture();
+  const notices = () => tx(f.familyId, (t) => t.select({kind: authEvents.kind}).from(authEvents)
+    .where(and(eq(authEvents.familyId, f.familyId), eq(authEvents.personId, f.personId))));
+  const first = requireIssuedKey(await f.issue());
+  expect(first).toMatchObject({reused: false, sent: false});
+  await expect(tx(f.familyId, (t) => markKeySent(t, f.viewer, first.id!, now))).resolves.toBe(true);
+  for (let reopen = 0; reopen < 5; reopen++) {
+    const again = requireIssuedKey(await f.issue("share", new Date(now.getTime() + reopen * 60_000)));
+    expect(again).toMatchObject({id: first.id, token: first.token, code: first.code, reused: true, sent: true});
+    await expect(tx(f.familyId, (t) => markKeySent(t, f.viewer, again.id!, now))).resolves.toBe(true);
+  }
+  expect(await tx(f.familyId, (t) => t.select().from(personalKeys).where(eq(personalKeys.personId, f.personId)))).toHaveLength(1);
+  expect((await notices()).map(({kind}) => kind).sort()).toEqual(["keyPrepared", "keySent"]);
+
+  // another sign-in of the same organizer, or another kind of key, gets its own key
+  const otherPhone = (await tx(f.familyId, (t) => signInWithPin(t, f.familyId, f.viewer.personId, pin, pepper, makeDevice(), now))).session!;
+  const otherViewer = (await resolve(otherPhone.cookie))!;
+  const fromOtherPhone = requireIssuedKey(await tx(f.familyId, (t) => issueKey(t, otherViewer, f.personId, "share", pepper, now)));
+  expect(fromOtherPhone).toMatchObject({reused: false});
+  expect(fromOtherPhone.id).not.toBe(first.id);
+  const card = requireIssuedKey(await f.issue("print"));
+  expect(card.id).not.toBe(first.id);
+  expect(requireIssuedKey(await f.issue("print")).id).toBe(card.id);
+
+  // a replacement is made only when asked for, and retires the key it replaces
+  const replacement = requireIssuedKey(await tx(f.familyId, (t) => issueKey(t, f.viewer, f.personId, "share", pepper, now, true)));
+  expect(replacement).toMatchObject({reused: false, sent: false});
+  expect(replacement.id).not.toBe(first.id);
+  await expect(f.redeem(first.token!, makeDevice())).resolves.toEqual({error: "unavailable"});
+  expect(requireIssuedKey(await f.issue()).id).toBe(replacement.id);
+  expect((await notices()).filter(({kind}) => kind === "keyPrepared")).toHaveLength(4);
+
+  // once the key is used the person has joined, and a PIN reset always makes a new key
+  expect((await f.redeem(replacement.token!, makeDevice())).session).toBeDefined();
+  const reset = requireIssuedKey(await f.issue("reset"));
+  expect(reset.id).not.toBe(replacement.id);
+  expect(requireIssuedKey(await f.issue("reset")).id).not.toBe(reset.id);
+});
+
 it("expires a displayed QR and throttles typed-code guesses independently of device cookies", async () => {
   const f = await fixture();
   const qr = requireIssuedKey(await f.issue("qr"));

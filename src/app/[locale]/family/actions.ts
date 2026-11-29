@@ -75,21 +75,28 @@ export async function updateCoOrganizer(_: AuthResult, data: FormData): Promise<
 }
 
 export type Prepared = AuthResult & {
-  key?: {id: string; url: string; familyAddress: string; code: string; message: string; qr?: string; expiresAt: string};
+  key?: {
+    id: string; kind: KeyKind; url: string; familyAddress: string; code: string; message: string; qr?: string; expiresAt: string;
+    /** The same unused key as before, shown again without telling its owner anything new. */
+    reused: boolean;
+  };
 };
 
-export async function prepareKey(personId: string, kind: KeyKind): Promise<Prepared> {
-  if (!uuidPattern.test(personId) || !["share", "qr", "print", "reset"].includes(kind)) return {error: "unavailable"};
+/** Shows the person's still-unused key again, or prepares one. `replace` asks for a new key and retires the old one. */
+export async function prepareKey(personId: string, kind: KeyKind, replace = false): Promise<Prepared> {
+  if (!uuidPattern.test(personId) || !["share", "qr", "print", "reset"].includes(kind) || typeof replace !== "boolean") {
+    return {error: "unavailable"};
+  }
   const viewer = await requireViewer();
   const origin = appOrigin();
-  const result = await withFamily(viewer.familyId, (tx) => issueKey(tx, viewer, personId, kind, authenticatorSecret(), new Date()));
+  const result = await withFamily(viewer.familyId, (tx) => issueKey(tx, viewer, personId, kind, authenticatorSecret(), new Date(), replace));
   if ("error" in result && result.error) return {error: result.error};
   const url = new URL(`/${result.language}/key/${viewer.familyId}~${result.token}`, origin).href;
   const familyAddress = new URL(`/${result.language}/sign-in?family=${viewer.familyId}`, origin).href;
   const t = await getTranslations({locale: result.language, namespace: "auth"});
   const message = t(kind === "reset" ? "resetMessage" : "keyMessage", {name: result.name, url});
   return {key: {
-    id: result.id, url, familyAddress, code: result.code, message, expiresAt: result.expiresAt.toISOString(),
+    id: result.id, kind, reused: result.reused, url, familyAddress, code: result.code, message, expiresAt: result.expiresAt.toISOString(),
     qr: kind === "qr" || kind === "print" ? await QRCode.toDataURL(url, {width: 320, margin: 4}) : undefined,
   }};
 }

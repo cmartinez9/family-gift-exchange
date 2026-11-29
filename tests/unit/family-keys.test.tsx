@@ -5,6 +5,7 @@ import {NextIntlClientProvider} from "next-intl";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {Link} from "@/i18n/navigation";
 import en from "../../messages/en.json";
+import es from "../../messages/es.json";
 import type {Prepared} from "../../src/app/[locale]/family/actions";
 
 const {prepareKey, sentKey} = vi.hoisted(() => ({prepareKey: vi.fn(), sentKey: vi.fn()}));
@@ -23,7 +24,7 @@ let root: Root;
 
 function key(id: string): Prepared {
   return {key: {id, url: `https://example.com/key/${id}`, familyAddress: `https://example.com/en/sign-in?family=${id}`,
-    code: "ABC234", message: "Your key", qr: `data:image/png;base64,${id}`, expiresAt: "2026-12-30T00:00:00Z"}};
+    code: "ABC234", message: "Your key", qr: `data:image/png;base64,${id}`, expiresAt: "2026-12-30T00:00:00Z", kind: "share", reused: false}};
 }
 
 function button(text: string, within: ParentNode = container) {
@@ -34,8 +35,8 @@ function printButton() {
   return container.querySelector<HTMLButtonElement>("section > div:last-child button")!;
 }
 
-async function render(currentPeople = people) {
-  await act(async () => root.render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+async function render(currentPeople = people, language: "en" | "es" = "en") {
+  await act(async () => root.render(<NextIntlClientProvider locale={language} messages={language === "es" ? es : en} timeZone="UTC">
     <Link href="/family">Family</Link>
     <KeysList people={currentPeople} helped={[]} />
     <input aria-label="Family sign-in address" readOnly value="https://example.com/sign-in?family=family" />
@@ -115,7 +116,7 @@ it.each(["qr", "print"] as const)("prints one row's %s key through the printable
   expect(button("Send", row)).toBeDefined();
   await act(async () => button("Send", row).click());
   await act(async () => button(kind === "qr" ? en.auth.showQr : "Print a card", row).click());
-  expect(prepareKey).toHaveBeenLastCalledWith("alex", kind);
+  expect(prepareKey).toHaveBeenLastCalledWith("alex", kind, false);
   expect(row.textContent).toContain(printable.key!.message);
   expect(row.textContent).toContain(printable.key!.code);
   expect(row.textContent).toContain(printable.key!.familyAddress);
@@ -161,13 +162,33 @@ it("prepares a replacement after a cached invitation is redeemed and marked sent
   expect(button("Reset and send a new key", row).disabled).toBe(false);
   expect(prepareKey).toHaveBeenCalledOnce();
   await act(async () => button("Reset and send a new key", row).click());
-  expect(prepareKey).toHaveBeenLastCalledWith("alex", "reset");
+  expect(prepareKey).toHaveBeenLastCalledWith("alex", "reset", false);
   expect(row.textContent).toContain("Replacement key");
   expect(row.textContent).toContain(replacement.key!.code);
   expect(row.querySelector("img")).toBeNull();
   sentKey.mockResolvedValueOnce({success: "sent"});
   await act(async () => button(en.auth.markSent, row).click());
   expect(sentKey).toHaveBeenLastCalledWith("replacement");
+});
+
+it.each(["en", "es"] as const)("says a reopened key is the same one and makes a new key only when asked, in %s", async (language) => {
+  const messages = language === "es" ? es : en;
+  await render(people, language);
+  const reopened = key("invitation");
+  reopened.key!.reused = true;
+  reopened.key!.qr = undefined;
+  const replacement = key("replacement");
+  replacement.key!.qr = undefined;
+  prepareKey.mockResolvedValueOnce(reopened).mockResolvedValueOnce(replacement);
+  const row = container.querySelector<HTMLLIElement>("#member-alex")!;
+  await act(async () => button(messages.auth.prepareKey, row).click());
+  expect(prepareKey).toHaveBeenLastCalledWith("alex", "share", false);
+  expect(row.textContent).toContain(messages.draw.keys.sameKey.replace("{name}", "Alex"));
+  expect(row.textContent).toContain(messages.draw.keys.replaceHint);
+  await act(async () => button(messages.draw.keys.replaceKey, row).click());
+  expect(prepareKey).toHaveBeenLastCalledWith("alex", "share", true);
+  expect(row.textContent).not.toContain(messages.draw.keys.sameKey.replace("{name}", "Alex"));
+  expect(button(messages.draw.keys.replaceKey, row)).toBeUndefined();
 });
 
 it.each([
@@ -206,7 +227,7 @@ it("keeps the displayed QR with its person when they join, then prepares the nex
   expect(dialog.querySelector("img")?.getAttribute("src")).toBe(key("alex").key!.qr);
   expect(prepareKey).toHaveBeenCalledOnce();
   await act(async () => button(en.draw.keys.nextPerson, dialog).click());
-  expect(prepareKey).toHaveBeenLastCalledWith("sam", "qr");
+  expect(prepareKey).toHaveBeenLastCalledWith("sam", "qr", false);
   expect(dialog.querySelector("h2")?.textContent).toBe(en.draw.keys.qrTitle.replace("{name}", "Sam"));
   expect(dialog.querySelector("img")?.getAttribute("src")).toBe(key("sam").key!.qr);
   expect(dialog.querySelector('[aria-busy="true"]')).toBeNull();

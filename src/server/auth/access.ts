@@ -1,10 +1,10 @@
-import {randomInt, randomUUID} from "node:crypto";
-import {and, count, eq, gt, isNull, ne, sql} from "drizzle-orm";
+import {createHmac, randomUUID} from "node:crypto";
+import {and, count, desc, eq, gt, isNotNull, isNull, ne, sql} from "drizzle-orm";
 import type {FamilyTransaction} from "../db/database";
 import {families, people, participants} from "../db/schema";
 import type {Viewer} from "./index";
 import {authEvents, authLimits, passkeys, personalKeys, pinCredentials, pinResetRequests, sessions} from "./schema";
-import {createSession, digest, revalidateViewer, secret, seasonSeconds, uuidPattern} from "./session";
+import {createSession, digest, revalidateViewer, seasonSeconds, uuidPattern} from "./session";
 import {clearedAttempts, day, failedAttempt, hashPin, keyedHash, pinProblem, verifyPin} from "./pin";
 import {validCodePreview} from "./code-preview";
 import {organizerContacts, peopleWithFaceId} from "./account";
@@ -21,9 +21,34 @@ type SessionKeyOpening = KeyOpening & {pepper: string};
 
 class InvalidKeyOpening extends Error {}
 
-export function makeCode() {
-  return Array.from({length: 6}, () => codeAlphabet[randomInt(codeAlphabet.length)]).join("");
+/**
+ * A key's link token and card code are derived from its random id with the server's pepper, so the
+ * same unused key can be shown again when its Send row is reopened, without storing either value.
+ * Only their hashes are stored. This adds no exposure: anyone holding both the database and the
+ * pepper could already recover an unused key's six-character code from its keyed hash.
+ */
+function keyMaterial(pepper: string, purpose: string, familyId: string, keyId: string, attempt = 0) {
+  return createHmac("sha256", pepper).update(purpose).update("\0").update(`${familyId}.${keyId}.${attempt}`).digest();
 }
+
+export function keyToken(pepper: string, familyId: string, keyId: string) {
+  return keyMaterial(pepper, "key-token", familyId, keyId).toString("base64url");
+}
+
+/** Six characters from the code alphabet, by rejection sampling so every character is equally likely. */
+export function keyCode(pepper: string, familyId: string, keyId: string, attempt: number) {
+  const limit = 256 - (256 % codeAlphabet.length);
+  let code = "";
+  for (let round = 0; code.length < 6; round++) {
+    for (const byte of keyMaterial(pepper, `key-code.${round}`, familyId, keyId, attempt)) {
+      if (byte < limit) code += codeAlphabet[byte % codeAlphabet.length];
+      if (code.length === 6) break;
+    }
+  }
+  return code;
+}
+
+const codeAttempts = 5;
 
 export function parseLinkKey(value: string) {
   const [familyId, token, extra] = value.split("~");
@@ -112,8 +137,13 @@ export async function describeKey(tx: FamilyTransaction, key: typeof personalKey
   };
 }
 
+/**
+ * Prepares a person's key. Reopening their Send row shows the same still-unused key again, with no
+ * new key and no new notice to them, unless `replace` asks for a new one (which retires the old one).
+ * A PIN reset always prepares a new key.
+ */
 export async function issueKey(
-  tx: FamilyTransaction, viewer: Viewer, personId: string, kind: KeyKind, pepper: string, now: Date,
+  tx: FamilyTransaction, viewer: Viewer, personId: string, kind: KeyKind, pepper: string, now: Date, replace = false,
 ) {
   const {familyId} = viewer;
   await lockFamily(tx, familyId);
@@ -121,7 +151,7 @@ export async function issueKey(
   const person = await activePerson(tx, familyId, personId);
   if (!person || person.helperId || (viewer.personId === personId && kind !== "reset")) return {error: "unavailable"} as const;
   if (person.role === "organizer" && person.needsNewKey) return {error: "operatorRecovery"} as const;
-  return prepareKey(tx, familyId, person, viewer.personId, viewer.sessionId, kind, pepper, now);
+  return prepareKey(tx, familyId, person, viewer.personId, viewer.sessionId, kind, pepper, now, replace);
 }
 
 export async function issueOrganizerKey(tx: FamilyTransaction, familyId: string, pepper: string, now: Date) {
@@ -133,38 +163,77 @@ export async function issueOrganizerKey(tx: FamilyTransaction, familyId: string,
   return prepareKey(tx, familyId, organizer, organizer.id, null, "reset", pepper, now);
 }
 
+function keyLifetime(kind: KeyKind) {
+  return kind === "qr" ? 10 * 60_000 : kind === "reset" ? 7 * day : seasonSeconds * 1000;
+}
+
+/**
+ * The latest unused key of this kind for the person that this same sign-in prepared, when it is still
+ * good for at least half its life. Only the same session's keys come back, so a key prepared from a
+ * sign-in later reported as not theirs is never handed out again from another one.
+ */
+async function reusableKey(
+  tx: FamilyTransaction, familyId: string, personId: string, issuedBy: string, issuedBySessionId: string, kind: KeyKind,
+  pepper: string, now: Date,
+) {
+  const [key] = await tx.select().from(personalKeys).where(and(
+    eq(personalKeys.familyId, familyId), eq(personalKeys.personId, personId), eq(personalKeys.issuedBy, issuedBy),
+    eq(personalKeys.issuedBySessionId, issuedBySessionId),
+    eq(personalKeys.kind, kind), isNull(personalKeys.usedAt), isNull(personalKeys.revokedAt),
+    gt(personalKeys.expiresAt, new Date(now.getTime() + keyLifetime(kind) / 2)),
+  )).orderBy(desc(personalKeys.createdAt)).limit(1);
+  if (!key) return null;
+  const token = keyToken(pepper, familyId, key.id);
+  // keys made before tokens were derived cannot be shown again
+  if (digest(token) !== key.tokenHash) return null;
+  for (let attempt = 0; attempt < codeAttempts; attempt++) {
+    const code = keyCode(pepper, familyId, key.id, attempt);
+    if (keyedHash(pepper, "key-code", `${familyId}.${code}`) === key.codeHash) {
+      return {id: key.id, token, code, expiresAt: key.expiresAt, sent: key.sentAt !== null};
+    }
+  }
+  return null;
+}
+
 async function prepareKey(
   tx: FamilyTransaction, familyId: string, person: typeof people.$inferSelect, issuedBy: string, issuedBySessionId: string | null,
-  kind: KeyKind, pepper: string, now: Date,
+  kind: KeyKind, pepper: string, now: Date, replace = false,
 ) {
   const personId = person.id;
   const joined = await credential(tx, familyId, personId);
   if (Boolean(joined) !== (kind === "reset")) return {error: "unavailable"} as const;
+  if (kind !== "reset" && !replace && issuedBySessionId) {
+    const existing = await reusableKey(tx, familyId, personId, issuedBy, issuedBySessionId, kind, pepper, now);
+    if (existing) {
+      const {id, token, code, expiresAt, sent} = existing;
+      return {id, token, code, name: person.displayName, language: person.language, expiresAt, sent, reused: true};
+    }
+  }
 
   const [request] = kind === "reset" ? await tx.select({id: pinResetRequests.id}).from(pinResetRequests)
     .where(and(eq(pinResetRequests.familyId, familyId), eq(pinResetRequests.personId, personId),
       isNull(pinResetRequests.answeredAt))).limit(1) : [];
   const id = randomUUID();
-  const token = secret();
-  const ttl = kind === "qr" ? 10 * 60_000 : kind === "reset" ? 7 * day : seasonSeconds * 1000;
-  const expiresAt = new Date(now.getTime() + ttl);
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = makeCode();
+  const token = keyToken(pepper, familyId, id);
+  const expiresAt = new Date(now.getTime() + keyLifetime(kind));
+  for (let attempt = 0; attempt < codeAttempts; attempt++) {
+    const code = keyCode(pepper, familyId, id, attempt);
     const [inserted] = await tx.insert(personalKeys).values({
       familyId, id, personId, issuedBy, issuedBySessionId, tokenHash: digest(token),
       codeHash: keyedHash(pepper, "key-code", `${familyId}.${code}`), kind, createdAt: now, expiresAt,
     }).onConflictDoNothing().returning({id: personalKeys.id});
     if (!inserted) continue;
-    if (kind === "reset") {
+    // a reset, or an asked-for replacement, retires the unused keys of its kind it replaces
+    if (kind === "reset" || replace) {
       await tx.update(personalKeys).set({revokedAt: now}).where(and(
         eq(personalKeys.familyId, familyId), eq(personalKeys.personId, personId),
-        eq(personalKeys.kind, "reset"), isNull(personalKeys.usedAt), isNull(personalKeys.revokedAt),
+        eq(personalKeys.kind, kind), isNull(personalKeys.usedAt), isNull(personalKeys.revokedAt),
         ne(personalKeys.id, id),
       ));
     }
     const event = kind === "reset" ? (request ? "resetPrepared" : "resetPreparedWithoutRequest") : "keyPrepared";
     await tx.insert(authEvents).values({familyId, personId, keyId: id, kind: event, at: now});
-    return {id, token, code, name: person.displayName, language: person.language, expiresAt};
+    return {id, token, code, name: person.displayName, language: person.language, expiresAt, sent: false, reused: false};
   }
   throw new Error("Could not allocate a unique key code");
 }
@@ -176,7 +245,14 @@ export async function markKeySent(tx: FamilyTransaction, viewer: Viewer, keyId: 
     eq(personalKeys.familyId, viewer.familyId), eq(personalKeys.id, keyId), eq(personalKeys.issuedBy, viewer.personId),
     isNull(personalKeys.sentAt), isNull(personalKeys.revokedAt),
   )).returning({personId: personalKeys.personId, kind: personalKeys.kind});
-  if (!key) return false;
+  if (!key) {
+    // sending a reopened key again is fine, and tells its owner nothing new
+    const [sent] = await tx.select({id: personalKeys.id}).from(personalKeys).where(and(
+      eq(personalKeys.familyId, viewer.familyId), eq(personalKeys.id, keyId), eq(personalKeys.issuedBy, viewer.personId),
+      isNotNull(personalKeys.sentAt), isNull(personalKeys.revokedAt),
+    ));
+    return Boolean(sent);
+  }
   const {familyId} = viewer;
   await tx.insert(authEvents).values({
     familyId, personId: key.personId, keyId, kind: key.kind === "reset" ? "resetSent" : "keySent", at: now,
