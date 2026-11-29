@@ -99,6 +99,97 @@ it.each(["link", "photo"] as const)("pastes a copied picture as the %s item's ph
   expect((photo as File).name).toBe("pasted.png");
 });
 
+it.each(["picture", "empty", "denied"] as const)("disables saving and photo controls during a pending %s clipboard read", async (result) => {
+  const read = clipboardHolds();
+  const clipboard = Promise.withResolvers<Awaited<ReturnType<typeof read>>>();
+  const photo = Promise.withResolvers<Blob>();
+  read.mockReturnValueOnce(clipboard.promise);
+  await render(<ItemForm ownerId={ownerId} kind="link" initial={{
+    id: randomUUID(), title: "Scarf", note: null, price: null, url: "https://shop.example.com/scarf",
+  }} />);
+  const save = button(en.lists.saveItem);
+  const choose = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const pastePicture = button(en.lists.pastePhoto);
+  expect(save.disabled).toBe(false);
+  await act(async () => pastePicture.click());
+  expect(save.disabled).toBe(true);
+  expect(choose.disabled).toBe(true);
+  expect(pastePicture.disabled).toBe(true);
+  await act(async () => save.click());
+  expect(saveItem).not.toHaveBeenCalled();
+
+  await act(async () => {
+    if (result === "denied") clipboard.reject(new DOMException("", "NotAllowedError"));
+    else clipboard.resolve(result === "picture" ? [{types: ["image/png"], getType: () => photo.promise}] : []);
+  });
+  if (result === "picture") {
+    expect(save.disabled).toBe(true);
+    expect(choose.disabled).toBe(true);
+    expect(pastePicture.disabled).toBe(true);
+    await act(async () => photo.resolve(copiedPhoto()));
+    expect(picture()).toBe("blob:pasted");
+    expect((await savedForm()).get("photo")).toBeInstanceOf(File);
+  } else {
+    expect(alert()).toBe(en.lists.feedback["no-pasted-photo"]);
+  }
+  expect(save.disabled).toBe(false);
+  expect(choose.disabled).toBe(false);
+  expect(pastePicture.disabled).toBe(false);
+});
+
+it.each(["prepared", "invalid"] as const)("keeps saving disabled until a pasted photo is %s", async (result) => {
+  const decoding = Promise.withResolvers<void>();
+  vi.stubGlobal("Image", class {
+    src = "";
+    naturalWidth = 1600;
+    naturalHeight = 1200;
+    decode = () => decoding.promise;
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({drawImage: vi.fn()} as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => callback(new Blob([png], {type: "image/jpeg"})));
+  clipboardHolds({types: ["image/png"], data: {"image/png": new Blob([new Uint8Array(3_000_001)], {type: "image/png"})}});
+  await render(<ItemForm ownerId={ownerId} kind="link" />);
+  await act(async () => button(en.lists.pastePhoto).click());
+  expect(button(en.lists.saveItem).disabled).toBe(true);
+  expect(container.querySelector<HTMLInputElement>('input[type="file"]')!.disabled).toBe(true);
+  expect(button(en.lists.pastePhoto).disabled).toBe(true);
+  await act(async () => {
+    if (result === "prepared") decoding.resolve();
+    else decoding.reject(new Error("Could not decode photo"));
+  });
+  expect(button(en.lists.saveItem).disabled).toBe(false);
+  expect(container.querySelector<HTMLInputElement>('input[type="file"]')!.disabled).toBe(false);
+  expect(button(en.lists.pastePhoto).disabled).toBe(false);
+  expect(picture()).toBe(result === "prepared" ? "blob:pasted" : undefined);
+  expect(alert()).toBe(result === "invalid" ? en.lists.feedback["invalid-photo"] : undefined);
+});
+
+it.each(["picture", "empty", "denied"] as const)("ignores a stale %s clipboard read after a newer photo choice", async (result) => {
+  const read = clipboardHolds();
+  const clipboard = Promise.withResolvers<Awaited<ReturnType<typeof read>>>();
+  read.mockReturnValueOnce(clipboard.promise);
+  vi.mocked(URL.createObjectURL).mockImplementation((file) => `blob:${(file as File).name}`);
+  await render(<ItemForm ownerId={ownerId} kind="link" initial={{
+    id: randomUUID(), title: "Scarf", note: null, price: null, url: "https://shop.example.com/scarf",
+  }} />);
+  await act(async () => button(en.lists.pastePhoto).click());
+  const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const newer = new File([png], "newer.png", {type: "image/png"});
+  Object.defineProperty(input, "files", {value: [newer]});
+  await act(async () => input.dispatchEvent(new Event("change", {bubbles: true})));
+  expect(picture()).toBe("blob:newer.png");
+  await act(async () => {
+    if (result === "denied") clipboard.reject(new DOMException("", "NotAllowedError"));
+    else clipboard.resolve(result === "picture" ? [{types: ["image/png"], getType: async () => copiedPhoto()}] : []);
+  });
+  expect(picture()).toBe("blob:newer.png");
+  expect(alert()).toBeUndefined();
+  expect(button(en.lists.saveItem).disabled).toBe(false);
+  expect(URL.createObjectURL).toHaveBeenCalledOnce();
+  const photo = (await savedForm()).get("photo") as File;
+  expect(photo.name).toBe("newer.png");
+});
+
 it("says how to copy a picture when the clipboard holds none", async () => {
   clipboardHolds({types: ["text/plain"], data: {"text/plain": new Blob(["https://shop.example.com/scarf"])}});
   await render(<ItemForm ownerId={ownerId} kind="link" />);

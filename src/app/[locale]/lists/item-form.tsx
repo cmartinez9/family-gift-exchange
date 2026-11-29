@@ -111,6 +111,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   const [loading, setLoading] = useState(false);
   const [priceEdited, setPriceEdited] = useState(false);
   const requestId = useRef(0);
+  const photoRequestId = useRef(0);
   const previewRequest = useRef<AbortController | null>(null);
   const requested = useRef(initial?.url ?? "");
   const touchedTitle = useRef(Boolean(initial?.title));
@@ -183,31 +184,33 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   }
 
   /** A chosen or pasted photo goes through the same preparation, limits and upload. */
-  async function takePhoto(file: File | null | undefined, onInvalid?: () => void) {
-    setUpload(null);
+  async function takePhoto(source: File | null | undefined | "clipboard", onInvalid?: () => void) {
+    const id = ++photoRequestId.current;
     setPhotoError(undefined);
-    if (!file) return;
     setPreparing(true);
     try {
+      const file = source === "clipboard" ? await copiedPicture() : source;
+      if (id !== photoRequestId.current) return;
+      if (source === "clipboard") {
+        if (!file) {
+          setPhotoError("no-pasted-photo");
+          return;
+        }
+        if (photoInput.current) photoInput.current.value = "";
+      }
+      setUpload(null);
+      if (!file) return;
       const prepared = await preparePhoto(file);
+      if (id !== photoRequestId.current) return;
       setUpload({file: prepared, url: URL.createObjectURL(prepared)});
       haptic("light");
     } catch {
+      if (id !== photoRequestId.current) return;
       setPhotoError("invalid-photo");
       onInvalid?.();
     } finally {
-      setPreparing(false);
+      if (id === photoRequestId.current) setPreparing(false);
     }
-  }
-
-  async function pastePhoto() {
-    const file = await copiedPicture();
-    if (!file) {
-      setPhotoError("no-pasted-photo");
-      return;
-    }
-    if (photoInput.current) photoInput.current.value = "";
-    await takePhoto(file);
   }
 
   const pill = cn("fge-press relative inline-flex min-h-12 max-w-full cursor-pointer items-center gap-2.5 rounded-pill bg-[var(--track,var(--card-track))] px-[18px] py-2 text-body-strong",
@@ -234,7 +237,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
             />
           </label>
           <button type="button" className={cn(pill, "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[var(--focus,var(--color-ink))]")}
-            disabled={preparing} onClick={() => void pastePhoto()}>
+            disabled={preparing} onClick={() => void takePhoto("clipboard")}>
             <Icon name="copy" size={22} strokeWidth={2.3} />
             <span>{t("pastePhoto")}</span>
           </button>
