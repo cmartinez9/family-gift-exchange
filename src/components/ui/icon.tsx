@@ -48,7 +48,7 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 export const ICON_NAMES = Object.keys(ICONS) as IconName[];
 
-/** A line icon. It always sits next to a word, except the 48px back, close and heart discs, which carry a label. */
+/** A line icon. It always sits next to a word, except the 48px back and close discs, which carry a label. */
 export function Icon({name, size = 24, strokeWidth = 2.2, className, style}: {
   name: IconName; size?: number; strokeWidth?: number; className?: string; style?: CSSProperties;
 }) {
@@ -56,16 +56,5 @@ export function Icon({name, size = 24, strokeWidth = 2.2, className, style}: {
     <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={cn("block shrink-0", className)} style={style}
       data-icon={name} dangerouslySetInnerHTML={{__html: ICONS[name]}} />
-  );
-}
-
-/** The heart: filled red when you really want something. */
-export function Heart({on, size = 22, className}: {on: boolean; size?: number; className?: string}) {
-  return (
-    <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" className={cn("block shrink-0", className)}>
-      <path d="M12 20s-7.6-4.7-7.6-10A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 7.6 2.5c0 5.3-7.6 10-7.6 10z"
-        style={{fill: on ? "var(--color-sweater-red)" : "none", stroke: on ? "var(--color-sweater-red)" : "currentColor"}}
-        strokeWidth={2.2} strokeLinejoin="round" />
-    </svg>
   );
 }

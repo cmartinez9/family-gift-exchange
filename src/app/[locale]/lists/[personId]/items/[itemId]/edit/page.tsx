@@ -31,7 +31,7 @@ export default async function EditItemPage({params}: {params: Promise<{personId:
       <div className="flex flex-col gap-4 px-edge pt-5 pb-8">
         <Card>
           <ItemForm ownerId={list.owner.id} kind={item.kind} initial={{
-            id: item.id, title: item.title, note: item.note, price: item.price, starred: item.starred, url: item.url,
+            id: item.id, title: item.title, note: item.note, price: item.price, url: item.url,
             store: item.store, photo: item.hasPhoto ? photoPath(locale, item.id, item.updatedAt) : undefined,
           }} />
         </Card>

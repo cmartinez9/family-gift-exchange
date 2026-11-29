@@ -115,7 +115,7 @@ it("refreshes an open recipient's list on a route refresh while keeping new assi
   const empty = en.draw.person.emptyTitle.replace("{name}", "Alex");
   expect(container.textContent).toContain(empty);
   readPersonList.mockResolvedValue({sizes: "Tops M", likes: "Hiking", items: [
-    {id: "scarf", title: "Blue scarf", store: null, price: null, photo: null, note: null, starred: false},
+    {id: "scarf", title: "Blue scarf", store: null, price: null, photo: null, note: null},
   ]});
   await renderPage();
   expect(container.textContent).toContain("Blue scarf");

@@ -763,7 +763,7 @@ it.each(["returned", "transport"])("preserves a written title after a %s save fa
   ]);
 });
 
-it.each(["returned", "transport"])("preserves the link note and preference when retrying a %s save failure", async (failure) => {
+it.each(["returned", "transport"])("preserves the link note when retrying a %s save failure", async (failure) => {
   vi.useFakeTimers();
   if (failure === "transport") welcome.addFirstThing.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   previews.mockResolvedValue(preview);
@@ -772,7 +772,6 @@ it.each(["returned", "transport"])("preserves the link note and preference when 
   await editLink("https://shop.example/gift");
   await advance(500);
   await editField('input[name="note"]', "Blue, size M");
-  await click(en.getIn.paste.want);
   for (let attempt = 0; attempt < 2; attempt++) {
     await act(async () => { container.querySelector("form")!.requestSubmit(); });
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(en.getIn.add.failed);
@@ -780,10 +779,10 @@ it.each(["returned", "transport"])("preserves the link note and preference when 
   }
   expect(welcome.addFirstThing.mock.calls.map((call) => {
     const form = call[2] as FormData;
-    return [call[0], form.get("link"), form.get("note"), form.get("starred")];
+    return [call[0], form.get("link"), form.get("note")];
   })).toEqual([
-    ["person", "https://shop.example/gift", "Blue, size M", "on"],
-    ["person", "https://shop.example/gift", "Blue, size M", "on"],
+    ["person", "https://shop.example/gift", "Blue, size M"],
+    ["person", "https://shop.example/gift", "Blue, size M"],
   ]);
 });
 
@@ -796,7 +795,6 @@ it.each(["before", "during"])("submits the note when saving %s a replacement pre
   await editLink("https://shop.example/gift");
   await advance(500);
   await editField('input[name="note"]', "Blue, size M");
-  await click(en.getIn.paste.want);
   await editLink("https://shop.example/replacement");
   expect(container.querySelector('input[name="note"]')).toBeNull();
   if (timing === "during") await advance(500);
@@ -806,7 +804,6 @@ it.each(["before", "during"])("submits the note when saving %s a replacement pre
     const form = welcome.addFirstThing.mock.calls[attempt][2] as FormData;
     expect(form.get("link")).toBe("https://shop.example/replacement");
     expect(form.getAll("note")).toEqual(["Blue, size M"]);
-    expect(form.get("starred")).toBe("on");
   }
   await act(async () => response.resolve(preview));
   expect(container.querySelector('input[name="note"]')).toBeNull();

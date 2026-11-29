@@ -97,26 +97,19 @@ for (const language of ["en", "es"] as const) {
       await page.getByLabel(lists.title).fill("Winter puzzle");
       await page.getByRole("textbox", {name: lists.note, exact: true}).fill("Any pattern");
       await page.getByLabel(lists.price).fill("12,50");
-      await page.getByLabel(lists.star, {exact: true}).check();
       await page.getByRole("button", {name: lists.saveItem}).click();
       await expect(page.getByRole("status").filter({hasText: lists.added})).toBeVisible();
 
       const card = page.getByRole("article", {name: "Winter puzzle"});
       await expect(card.getByText("Any pattern")).toBeVisible();
-      await expect(card.getByRole("button", {name: lists.star})).toHaveAttribute("aria-pressed", "true");
       await card.getByRole("link", {name: lists.editNamedItem.replace("{title}", "Winter puzzle")}).click();
       const sheet = page.getByRole("dialog", {name: lists.editItem});
       await sheet.getByRole("textbox", {name: lists.note, exact: true}).fill("500 pieces preferred");
       await sheet.getByRole("button", {name: lists.saveItem}).click();
       await expect(sheet).toBeHidden();
       await expect(card.getByText("500 pieces preferred")).toBeVisible();
-      // the heart saves on its own
-      const starSave = page.waitForResponse((response) => response.request().method() === "POST");
-      await card.getByRole("button", {name: lists.star}).click();
-      await expect(card.getByRole("button", {name: lists.star})).toHaveAttribute("aria-pressed", "false");
-      expect((await starSave).ok()).toBe(true);
       await page.reload();
-      await expect(card.getByRole("button", {name: lists.star})).toHaveAttribute("aria-pressed", "false");
+      await expect(card.getByText("500 pieces preferred")).toBeVisible();
 
       await page.getByRole("link", {name: new RegExp(lists.mySizes)}).click();
       const saved = page.getByRole("status").filter({hasText: lists.saved});

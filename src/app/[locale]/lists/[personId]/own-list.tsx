@@ -1,11 +1,11 @@
 "use client";
 
-import {useOptimistic, useState, useTransition} from "react";
+import {useState, useTransition} from "react";
 import {useFormatter, useLocale, useTranslations} from "next-intl";
 import {Button, ButtonLink, TextButton} from "@/components/ui/button";
 import {Card, Chevron, IconDisc, ListRow, Rows} from "@/components/ui/card";
 import {EmptyBlock, LoadingBlock} from "@/components/ui/blocks";
-import {HeartToggle, ItemCard} from "@/components/ui/item-card";
+import {ItemCard} from "@/components/ui/item-card";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {haptic} from "@/components/ui/motion/haptic";
 import {AppLink} from "@/components/ui/navigation";
@@ -13,7 +13,7 @@ import {Link, useRouter} from "@/i18n/navigation";
 import {Sheet} from "@/components/ui/sheet";
 import {toast} from "@/components/ui/toast";
 import type {ItemKind} from "@/server/lists/validation";
-import {itemCommand, setItemStar} from "../actions";
+import {itemCommand} from "../actions";
 import {ItemForm} from "../item-form";
 import {runListAction} from "../client-action";
 import {ItemThumb, missesPicture, type ListItemView} from "../item-view";
@@ -28,7 +28,7 @@ const ADD_OPTIONS = [
 
 /**
  * Your own list (or the list of someone you help): words first, one big "Add something", your sizes, then
- * each thing with its heart. Tapping a thing opens it in a sheet over the list. Taking something off has
+ * each thing. Tapping a thing opens it in a sheet over the list. Taking something off has
  * Undo instead of a confirm: it disappears at once.
  */
 export function OwnList({ownerId, items, sizes, closeLabel}: {
@@ -46,12 +46,10 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
   const [editing, setEditing] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const hidden = usePendingRemovals(ownerId, items);
-  const [optimisticItems, setStar] = useOptimistic(items, (current, change: {id: string; starred: boolean}) =>
-    current.map((item) => item.id === change.id ? {...item, starred: change.starred} : item));
   const [, startTransition] = useTransition();
 
-  const shown = optimisticItems.filter((item) => !hidden.has(item.id));
-  const editingItem = optimisticItems.find((item) => item.id === editing);
+  const shown = items.filter((item) => !hidden.has(item.id));
+  const editingItem = items.find((item) => item.id === editing);
   const goldId = shown.find(missesPicture)?.id;
   const editHref = (itemId: string) => `/lists/${ownerId}/items/${itemId}/edit`;
   const open = (itemId: string) => {
@@ -63,17 +61,6 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
     setEditing(null);
     haptic("soft");
     removeWithUndo(locale, ownerId, item.id, t("tookOff", {title: item.title}), (error) => t(`feedback.${error}`), router.refresh);
-  };
-
-  const star = (item: ListItemView, on: boolean) => {
-    haptic("tick");
-    startTransition(async () => {
-      setStar({id: item.id, starred: on});
-      const result = await runListAction(() => setItemStar(ownerId, item.id, on));
-      if (result.error) {
-        toast({message: t(`feedback.${result.error}`), icon: "alert"});
-      }
-    });
   };
 
   const command = (item: ListItemView, name: "up" | "down" | "refresh") => {
@@ -129,7 +116,6 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
         <KnitIn as="ul" className="flex flex-col gap-card-gap">
           {shown.map((item) => {
             const gold = item.id === goldId;
-            const starred = item.starred;
             if (item.pictureComing) {
               // Saved at once; the store's page is still loading (4.4). It turns into the item when it lands.
               return (
@@ -157,7 +143,6 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
                   )}
                   store={item.store ?? undefined}
                   price={item.price !== null ? format.number(Number(item.price), {style: "currency", currency: "USD"}) : undefined}
-                  heart={<span className="relative z-[1]"><HeartToggle on={starred} label={t("star")} onToggle={() => star(item, !starred)} /></span>}
                   note={item.note ? <span className="whitespace-pre-wrap break-words">{item.note}</span> : undefined}
                   after={gold ? (
                     <div className="relative z-[1] flex flex-col items-start">

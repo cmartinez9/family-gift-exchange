@@ -75,7 +75,7 @@ export async function saveItem(
     const input = {
       title: stringField(form, "title"), note: stringField(form, "note"),
       price: itemId || form.get("priceEdited") === "true" ? price : price || undefined,
-      starred: form.get("starred") === "on", link, upload: await uploadedPhoto(form),
+      link, upload: await uploadedPhoto(form),
     };
     if (itemId) await editListItem(viewer, ownerId, itemId, input, services);
     else await addListItem(viewer, ownerId, {kind, ...input}, services);
@@ -102,17 +102,6 @@ async function returnToList(ownerId: string, done?: "added" | "saved"): Promise<
   redirect(`/${locale}/lists/${ownerId.toLowerCase()}${done ? `?done=${done}` : ""}`);
 }
 
-/** The heart on your own item: "Really want this". */
-export async function setItemStar(ownerId: string, itemId: string, starred: boolean): Promise<FormState> {
-  const viewer = await requireViewer();
-  try {
-    await editListItem(viewer, ownerId, itemId, {starred});
-  } catch (error) {
-    return {error: feedback(error)};
-  }
-  await refreshLists();
-  return {status: "saved"};
-}
 
 export async function removeItem(ownerId: string, itemId: string): Promise<FormState> {
   const viewer = await requireViewer();

@@ -60,7 +60,7 @@ async function family(browser: Browser, origin: string, status: "setup" | "drawn
       recipientSealed: sealText(key, {familyId, exchangeId, giverId, version: 1, field: "assignment"}, next.get(giverId)!)})));
   }
   const gifts = [
-    {ownerId: ids.Rosa, title: "Cast-iron skillet, 12 inch", store: "Target", price: "34.99", starred: true, note: "The black one, please"},
+    {ownerId: ids.Rosa, title: "Cast-iron skillet, 12 inch", store: "Target", price: "34.99", note: "The black one, please"},
     {ownerId: ids.Rosa, title: "Wool socks", store: "REI", price: "18.00"},
     {ownerId: ids.Christian, title: "Noise-cancelling headphones", store: "Best Buy", price: "79.99"},
     {ownerId: ids.Christian, title: "A good mystery novel", note: "Anything by Tana French"},
@@ -427,12 +427,7 @@ const screens: Screen[] = [
     await page.getByRole("button", {name: t.getIn.add.paste, exact: true}).click();
     await page.getByLabel(t.getIn.paste.field, {exact: true}).fill("https://www.target.com/p/wool-socks/-/A-12345");
     await expect(page.getByRole("heading", {name: "Wool socks", exact: true})).toBeVisible();
-    const want = page.getByRole("button", {name: t.getIn.paste.want, exact: true});
-    await expect(want).toHaveAttribute("aria-pressed", "false");
     expect(await layoutProblems(page)).toEqual([]);
-    await want.click();
-    await expect(want).toHaveAttribute("aria-pressed", "true");
-    await expect(want).toHaveText(t.getIn.paste.want);
   }},
   {name: "welcome-done", who: "Christian", path: () => "/welcome/done"},
   {name: "setup-home-hyphenated-season", who: "Christian", family: "setup", path: () => "/"},

@@ -158,13 +158,13 @@ for (const language of ["en", "es"] as const) {
         .filter(({template}) => template === "claimed-item-changed").length).toBe(2);
       await notices("claimed item deleted", "claimed-item-changed", [guests[1]]);
 
-      const managementResponses: Promise<string>[] = [];
-      page.on("response", (response) => {
-        const url = new URL(response.url());
-        if (response.ok() && url.pathname.includes("/exchanges/") &&
-            (url.pathname.endsWith("/manage") || url.pathname.includes("/preview/"))) {
-          managementResponses.push(response.text());
-        }
+      const managementResponses: string[] = [];
+      await page.route((url) => url.pathname.includes("/exchanges/") &&
+        (url.pathname.endsWith("/manage") || url.pathname.includes("/preview/")), async (route) => {
+        // Buffer the real payload before the browser can navigate away and discard it.
+        const response = await route.fetch({maxRedirects: 0});
+        if (response.ok()) managementResponses.push(await response.text());
+        await route.fulfill({response});
       });
       const [exchange] = await runForFamily(db, familyId, (tx) => tx.select({id: exchanges.id}).from(exchanges));
       const manageUrl = new URL(path(`/exchanges/${exchange.id}/manage`), page.url()).href;
@@ -279,7 +279,8 @@ for (const language of ["en", "es"] as const) {
       await page.getByRole("combobox", {name: draw.personLabel, exact: true}).selectOption({label: giver});
       await page.getByRole("button", {name: draw.previewButton}).click();
       await expect(page.getByText(draw.hiddenInPreview, {exact: true})).toHaveCount(2);
-      for (const response of await Promise.all(managementResponses)) {
+      expect(managementResponses.length).toBeGreaterThan(0);
+      for (const response of managementResponses) {
         const payload = response.replaceAll('\\"', '"');
         expect(/"(?:pairs?|assignments?|recipient(?:Id|Name|Sealed)|giver(?:Id|Name)|personName|askerId)"\s*:/i.test(payload)).toBe(false);
         expect(payload.includes(question)).toBe(false);

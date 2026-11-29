@@ -82,7 +82,7 @@ export function TextLink({className, children, ...rest}: ComponentProps<typeof A
 }
 
 /**
- * The 48px discs that carry no word: back, close, heart. They always have a label for screen readers.
+ * The 48px discs that carry no word: back, close. They always have a label for screen readers.
  * ground: 16% white on the red or pine ground. track: the card's or sheet's track tone. ink: ink.
  */
 export type DiscTone = "ground" | "track" | "ink" | "white";

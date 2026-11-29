@@ -98,25 +98,19 @@ test("keeps a pending removal hidden across tabs, Undo preserves it, and an offl
   } finally { await page.context().setOffline(false).catch(() => {}); await cleanup(fixture); }
 });
 
-test("reconciles heart edits and displays a replacement photo without reloading the list", async ({page}) => {
+test("displays a replacement photo without reloading the list", async ({page}) => {
   const fixture = await setup(page);
   const photo = (background: string) => sharp({create: {width: 100, height: 100, channels: 3, background}}).png().toBuffer();
   try {
     await database(fixture.familyId, (tx) => tx.update(items).set({kind: "photo"}).where(eq(items.id, fixture.itemId)).execute());
     await page.goto(fixture.path);
-    const heart = card(page).getByRole("button", {name: lists.star});
-    await savedPost(page, () => heart.click());
-    await expect(heart).toHaveAttribute("aria-pressed", "true");
     let sheet = await edit(page);
-    await sheet.getByLabel(lists.star, {exact: true}).uncheck();
     await sheet.getByLabel(lists.photo, {exact: true}).setInputFiles({name: "red.png", mimeType: "image/png", buffer: await photo("#f00000")});
     await sheet.getByRole("button", {name: lists.saveItem}).click();
     await expect(sheet).toBeHidden();
-    await expect(heart).toHaveAttribute("aria-pressed", "false");
     const image = card(page).locator("img");
     const original = await image.getAttribute("src");
     sheet = await edit(page);
-    await expect(sheet.getByLabel(lists.star, {exact: true})).not.toBeChecked();
     await sheet.getByLabel(lists.replacePhoto, {exact: true}).setInputFiles({name: "green.png", mimeType: "image/png", buffer: await photo("#00e000")});
     await sheet.getByRole("button", {name: lists.saveItem}).click();
     await expect(sheet).toBeHidden();
@@ -127,7 +121,7 @@ test("reconciles heart edits and displays a replacement photo without reloading 
     expect(pixels[1]).toBeGreaterThan(pixels[0] + 100);
     await page.waitForTimeout(2000);
     // Full-page mobile capture resizes the viewport and can move the fixed tab pill during capture.
-    await shot(page, "replacement-photo-and-unstarred-heart", false);
+    await shot(page, "replacement-photo", false);
     const barGeometry = await page.getByRole("navigation", {name: ui.tabs.label}).evaluate((bar) => {
       const active = bar.querySelector('[aria-current="page"]')!.getBoundingClientRect();
       const pill = bar.querySelector(".fge-tab-pill")!.getBoundingClientRect();
@@ -137,11 +131,11 @@ test("reconciles heart edits and displays a replacement photo without reloading 
     expect(Math.abs(barGeometry.active.left - barGeometry.pill.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(barGeometry.active.width - barGeometry.pill.width)).toBeLessThanOrEqual(1);
     await page.reload();
-    await expect(heart).toHaveAttribute("aria-pressed", "false");
+    await expect(card(page).locator("img")).toHaveAttribute("src", url!);
   } finally { await cleanup(fixture); }
 });
 
-test("recovers offline heart, order, item draft, preview, budget and size saves and permits retry", async ({page}) => {
+test("recovers offline order, item draft, preview, budget and size saves and permits retry", async ({page}) => {
   test.setTimeout(120_000);
   const fixture = await setup(page);
   // A reserved domain exercises the supported metadata fallback without a live retailer dependency.
@@ -152,11 +146,7 @@ test("recovers offline heart, order, item draft, preview, budget and size saves 
       url: productUrl, store: "shop.invalid", preview: {title: "Motor driver"}, position: 2,
     }).execute());
     await page.goto(fixture.path);
-    const heart = card(page).getByRole("button", {name: lists.star});
     await page.context().setOffline(true);
-    await heart.click();
-    await errorToast(page);
-    await expect(heart).toHaveAttribute("aria-pressed", "false");
     let sheet = await edit(page);
     await sheet.getByRole("button", {name: lists.moveDown}).click();
     await errorToast(page);
@@ -175,8 +165,6 @@ test("recovers offline heart, order, item draft, preview, budget and size saves 
     await sheet.getByRole("button", {name: lists.saveItem}).click();
     await expect(sheet).toBeHidden();
     await expect(card(page).getByText("Keep my draft")).toBeVisible();
-    await savedPost(page, () => heart.click());
-    await expect(heart).toHaveAttribute("aria-pressed", "true");
 
     await savedPost(page, async () => (await edit(page)).getByRole("button", {name: lists.moveDown}).click());
     await expect(page.getByRole("article").first()).toHaveAttribute("aria-label", "Winter book");
@@ -391,7 +379,9 @@ for (const operation of ["edit", "claim", "undo", "budget", "acting-profile"] as
       } else if (operation === "budget") {
         await page.getByRole("button", {name: lists.saveBudget}).click();
       } else {
-        await card(page).getByRole("button", {name: lists.star}).click();
+        const sheet = await edit(page);
+        await sheet.getByRole("textbox", {name: lists.note, exact: true}).fill("Queued note");
+        await sheet.getByRole("button", {name: lists.saveItem}).click();
       }
       // A real app request has resolved its viewer and is waiting on the locked family row.
       await expect.poll(async () => {
@@ -411,11 +401,11 @@ for (const operation of ["edit", "claim", "undo", "budget", "acting-profile"] as
       await test.info().attach("denied-action-response", {body, contentType: "text/plain"});
       await shot(page, `queued-${operation}-denied`);
       const state = await database(fixture.familyId, async (tx) => ({
-        item: await tx.select({starred: items.starred}).from(items).where(eq(items.id, fixture.itemId)),
+        item: await tx.select({note: items.note}).from(items).where(eq(items.id, fixture.itemId)),
         claims: await tx.select({itemId: claims.itemId}).from(claims).where(eq(claims.claimerId, fixture.ownerId)),
         exchange: await tx.select({budget: exchanges.budgetAmount}).from(exchanges).where(eq(exchanges.familyId, fixture.familyId)),
       }));
-      expect(state.item[0].starred).toBe(false);
+      expect(state.item[0].note).toBeNull();
       expect(state.claims).toHaveLength(operation === "undo" ? 1 : 0);
       expect(state.exchange[0].budget).toBeNull();
       await test.info().attach("unchanged-persisted-state", {body: JSON.stringify(state, null, 2), contentType: "application/json"});

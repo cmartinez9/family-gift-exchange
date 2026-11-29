@@ -7,9 +7,9 @@ import {useRouter} from "@/i18n/navigation";
 import {ErrorBlock} from "@/components/ui/blocks";
 import {Button, IconButton, TextButton, TextLink} from "@/components/ui/button";
 import {Card, Chevron, IconDisc, Rows, stackRow, stackWords} from "@/components/ui/card";
-import {Chip, ChoiceChips} from "@/components/ui/chip";
+import {ChoiceChips} from "@/components/ui/chip";
 import {cn} from "@/components/ui/cn";
-import {Heart, Icon} from "@/components/ui/icon";
+import {Icon} from "@/components/ui/icon";
 import {Switch, TextField, Tick} from "@/components/ui/inputs";
 import {ItemCard, ItemPicture, LoadingPicture, NoPicture} from "@/components/ui/item-card";
 import {haptic} from "@/components/ui/motion/haptic";
@@ -341,7 +341,7 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   );
 }
 
-/** Paste a link (2.8, 2.9): the preview loads on its own, then "Really want this" and a note. */
+/** Paste a link (2.8, 2.9): the preview loads on its own, then a note. */
 function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backLabel}: {
   ownerId: string; personOpened: boolean; submit: (data: FormData) => void; pending: boolean;
   error: ReactNode; onBack: () => void; backLabel: string;
@@ -352,7 +352,6 @@ function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backL
   const [link, setLink] = useState("");
   const [card, setCard] = useState<PreviewCard | null>(null);
   const [failed, setFailed] = useState(false);
-  const [want, setWant] = useState(false);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const version = useRef(0);
@@ -431,7 +430,6 @@ function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backL
         <PageTitle title={t("title")} />
         <input type="hidden" name="kind" value="link" />
         {card?.ticket && <input type="hidden" name="draft" value={card.ticket} />}
-        {want && <input type="hidden" name="starred" value="on" />}
         <div className="flex flex-col gap-3 px-edge pt-4">
           <div className={cn("flex h-14 items-center gap-2.5 rounded-pill bg-snow-white pr-1 pl-[18px] text-ink max-[299px]:h-auto max-[299px]:rounded-[24px] max-[299px]:px-3 max-[299px]:py-3", stackRow)}>
             <Icon name="link" size={22} className="text-muted-ink" />
@@ -461,9 +459,6 @@ function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backL
               picture={card.photo ? <ItemPicture src={card.photo} size={80} /> : <NoPicture size={80} camera={false} />}
               title={card.title || store} store={card.store} price={card.price ? `$${card.price}` : undefined}
               after={<div className="flex flex-col gap-2.5 pt-3.5">
-                <Chip pressed={want} onPressedChange={setWant} className="self-start pr-4 pl-3 max-[299px]:h-auto max-[299px]:min-h-12 max-[299px]:max-w-full max-[299px]:rounded-[24px] max-[299px]:px-2 max-[299px]:py-2.5 max-[299px]:whitespace-normal">
-                  <span className="flex items-center gap-2 max-[299px]:flex-col max-[299px]:gap-1 max-[299px]:text-center"><Heart on={want} />{t("want")}</span>
-                </Chip>
                 <TextField label={t("noteField")} name="note" maxLength={500} className="[&_label]:sr-only" placeholder={t("noteField")}
                   value={note} onChange={(event) => setNote(event.target.value)} />
               </div>} />

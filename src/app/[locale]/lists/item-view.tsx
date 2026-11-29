@@ -10,7 +10,6 @@ export type ListItemView = {
   note: string | null;
   price: string | null;
   store: string | null;
-  starred: boolean;
   url: string | null;
   /** The stored photo, through the signed-in photo route. */
   photo?: string;
@@ -21,7 +20,7 @@ export type ListItemView = {
 
 type ProjectedItem = {
   id: string; kind: ItemKind; title: string; note: string | null; price: string | null; store: string | null;
-  starred: boolean; url: string | null; hasPhoto: boolean; updatedAt: Date; claim?: "mine" | "someone";
+  url: string | null; hasPhoto: boolean; updatedAt: Date; claim?: "mine" | "someone";
   pictureComing?: boolean;
 };
 
@@ -32,7 +31,7 @@ export function photoPath(locale: string, itemId: string, updatedAt: Date) {
 export function toItemView(item: ProjectedItem, locale: string): ListItemView {
   return {
     id: item.id, kind: item.kind, title: item.title, note: item.note, price: item.price, store: item.store,
-    starred: item.starred, url: item.url, photo: item.hasPhoto ? photoPath(locale, item.id, item.updatedAt) : undefined,
+    url: item.url, photo: item.hasPhoto ? photoPath(locale, item.id, item.updatedAt) : undefined,
     ...(item.claim ? {claim: item.claim} : {}),
     ...(item.pictureComing ? {pictureComing: true} : {}),
   };

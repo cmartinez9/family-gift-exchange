@@ -109,12 +109,12 @@ describe("saving a pasted link at once", () => {
     }, save.services);
     expect(added).toMatchObject({title: "Robe for Grandpa", price: "35.00", note: "Size M", pictureComing: true});
     const upload = await sharp({create: {width: 6, height: 6, channels: 3, background: "#12573a"}}).png().toBuffer();
-    await editListItem(owner, ownerId, added.id, {upload, starred: true}, {storage: save.services.storage});
+    await editListItem(owner, ownerId, added.id, {upload}, {storage: save.services.storage});
     const ownPhoto = await getListPhoto(owner, added.id, "photo", save.services.storage);
 
     await save.runLater();
     const filled = (await getWishlist(owner, ownerId)).items.find(({id}) => id === added.id);
-    expect(filled).toMatchObject({title: "Robe for Grandpa", price: "35.00", note: "Size M", starred: true, hasPhoto: true, pictureComing: false});
+    expect(filled).toMatchObject({title: "Robe for Grandpa", price: "35.00", note: "Size M", hasPhoto: true, pictureComing: false});
     expect(await getListPhoto(owner, added.id, "photo", save.services.storage)).toEqual(ownPhoto);
     expect(save.files.size).toBe(1);
   });

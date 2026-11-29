@@ -9,7 +9,7 @@ import {cn} from "@/components/ui/cn";
 import {Chip} from "@/components/ui/chip";
 import {Icon} from "@/components/ui/icon";
 import {TextArea} from "@/components/ui/inputs";
-import {BudgetMeasure, ItemCard, ItemPicture, NoPicture, WantsLine} from "@/components/ui/item-card";
+import {BudgetMeasure, ItemCard, ItemPicture, NoPicture} from "@/components/ui/item-card";
 import {STITCH_CELL, StitchedText} from "@/components/ui/knit/stitched-text";
 import {ModeBanner, modeActionClass} from "@/components/ui/mode-banner";
 import {haptic} from "@/components/ui/motion/haptic";
@@ -229,7 +229,6 @@ function PersonListSection({name, id, list, budget, nudged, onAsk}: {
                 price={item.store && price !== null ? money(price) : undefined}
                 details={<>
                   {!item.store && price !== null && <p className="text-body font-bold">{money(price)}</p>}
-                  {item.starred && <WantsLine>{t("person.starred")}</WantsLine>}
                   {price !== null && budget !== null && budget > 0 && (
                     <BudgetMeasure price={price} budget={budget}
                       underLabel={t("person.budgetUnder", {budget: money(budget)})} overLabel={t("person.budgetOver", {budget: money(budget)})} />

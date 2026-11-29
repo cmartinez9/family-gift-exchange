@@ -29,7 +29,7 @@ export async function addFirstThing(ownerId: string, _: FirstThingState, form: F
       if (!link) throw new ListError("invalid-item");
       const draft = readLinkDraft(viewer, link, text(form, "draft"));
       const item = await addListItem(viewer, ownerId, {
-        kind: "link", link, note: text(form, "note"), starred: form.get("starred") === "on",
+        kind: "link", link, note: text(form, "note"),
       }, draft ? {resolve: async () => draft} : {later: after});
       pictureComing = item.pictureComing;
     } else if (kind === "photo") {

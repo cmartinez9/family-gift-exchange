@@ -9,11 +9,17 @@ const progress = (page: Page) => demo(page).getByRole('progressbar');
 async function open(page: Page) {
   await page.goto('/dev/design');
   await gift(page).scrollIntoViewIfNeeded();
-  await page.waitForLoadState('networkidle');
+  // A rendered yarn path confirms the reveal has initialized after hydration.
+  await expect(demo(page).locator('[data-yarn] path').first()).toHaveAttribute('d', /^M/, {timeout: 15_000});
 }
 
 test('a pointer hold stays attached to the unravelling stitches, pauses outside the gift, and resumes', async ({page}, info) => {
+  test.setTimeout(60_000);
+  const clockStart = new Date('2026-11-01T00:00:00Z');
+  await page.clock.install({time: clockStart});
   await open(page);
+  // Keep input intervals independent of browser-driver latency and slow animation frames.
+  await page.clock.pauseAt(new Date(clockStart.getTime() + 60_000));
   await demo(page).screenshot({path: info.outputPath('01-resting-gift.png')});
   await demo(page).evaluate((host) => {
     const rows = host.querySelectorAll('.fge-kr');
@@ -40,13 +46,13 @@ test('a pointer hold stays attached to the unravelling stitches, pauses outside 
   const box = (await gift(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.waitForTimeout(550);
+  await page.clock.runFor(550);
   await page.mouse.move(5, 5);
   await page.mouse.up();
   await expect(stage(page)).toHaveAttribute('data-reveal', 'paused');
   const paused = await progress(page).getAttribute('aria-valuenow');
   const removed = await demo(page).locator('.fge-ks[data-gone="true"]').count();
-  await page.waitForTimeout(450);
+  await page.clock.runFor(450);
   await expect(progress(page)).toHaveAttribute('aria-valuenow', paused!);
   expect(await demo(page).locator('.fge-ks[data-gone="true"]').count()).toBe(removed);
   const connection = await page.evaluate(() => (window as unknown as {unravelConnection: Array<{detached: number}>}).unravelConnection);
@@ -57,8 +63,10 @@ test('a pointer hold stays attached to the unravelling stitches, pauses outside 
   await demo(page).screenshot({path: info.outputPath('02-released-outside-gift.png')});
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
+  await page.clock.runFor(2500);
   await expect(stage(page)).toHaveAttribute('data-reveal', /watching|revealed/, {timeout: 4000});
   await page.mouse.up();
+  await page.clock.resume();
   await expect(stage(page)).toHaveAttribute('data-reveal', 'revealed', {timeout: 5000});
   await demo(page).getByRole('button', {name: "See Beto's list"}).click();
   await expect(page.getByText("In the app this opens Beto's list.")).toBeVisible();

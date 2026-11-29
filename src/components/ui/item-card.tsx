@@ -1,7 +1,7 @@
 import type {CSSProperties, ReactNode} from "react";
 import {Card, NoteTrack, type CardTone} from "./card";
 import {cn} from "./cn";
-import {Heart, Icon} from "./icon";
+import {Icon} from "./icon";
 import {KnitField, KnitSvg} from "./knit/knit-svg";
 import {MOTIFS, leafPair, round2, stitchHeight} from "./knit/knit";
 
@@ -89,16 +89,6 @@ export function StatusLine({children, icon = "gift"}: {children: ReactNode; icon
   );
 }
 
-/** "Ana really wants this", with a red heart. */
-export function WantsLine({children}: {children: ReactNode}) {
-  return (
-    <p className="flex items-center gap-1.5 pt-0.5 text-body font-semibold">
-      <Heart on size={18} />
-      <span>{children}</span>
-    </p>
-  );
-}
-
 /** On a pine card: "You're getting this", and the way to undo it. */
 export function MineLine({children, action}: {children: ReactNode; action?: ReactNode}) {
   return (
@@ -144,7 +134,7 @@ export function HangingTag({className, style}: {className?: string; style?: CSSP
  * A gift on a list: a 72px picture, the title, the store and price, then a status, an action, a note or
  * a budget measure. Rose when someone else is getting it, pine when you are.
  */
-export function ItemCard({tone = "info", picture, title, titleAs: Title = "h3", store, price, details, heart, note, after, tag = false, as, className}: {
+export function ItemCard({tone = "info", picture, title, titleAs: Title = "h3", store, price, details, note, after, tag = false, as, className}: {
   tone?: CardTone;
   picture: ReactNode;
   title: ReactNode;
@@ -152,10 +142,8 @@ export function ItemCard({tone = "info", picture, title, titleAs: Title = "h3", 
   titleAs?: "h2" | "h3" | "h4" | "p";
   store?: ReactNode;
   price?: ReactNode;
-  /** Under the store line: a status, a "really wants this" line, an action or a budget measure. */
+  /** Under the store line: a status, an action or a budget measure. */
   details?: ReactNode;
-  /** The 48px heart disc on your own items. */
-  heart?: ReactNode;
   note?: ReactNode;
   after?: ReactNode;
   /**
@@ -181,21 +169,10 @@ export function ItemCard({tone = "info", picture, title, titleAs: Title = "h3", 
           )}
           {details}
         </div>
-        {heart}
       </div>
       {note && <NoteTrack className="mt-3">{note}</NoteTrack>}
       {after}
       {tag === true && <HangingTag />}
     </Card>
-  );
-}
-
-/** Your own item's "Really want this" disc. */
-export function HeartToggle({on, label, onToggle}: {on: boolean; label: string; onToggle?: () => void}) {
-  return (
-    <button type="button" aria-pressed={on} aria-label={label} onClick={onToggle}
-      className="fge-press inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--track)] text-[var(--fg)]">
-      <Heart on={on} />
-    </button>
   );
 }

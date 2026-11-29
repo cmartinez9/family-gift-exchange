@@ -11,7 +11,7 @@ import {Countdown} from "@/components/ui/countdown";
 import {ICON_NAMES, Icon} from "@/components/ui/icon";
 import {Switch, TextArea, TextField, Tick} from "@/components/ui/inputs";
 import {
-  BudgetMeasure, HangingTag, HeartToggle, ItemCard, LoadingPicture, MineLine, NoPicture, StatusLine, WantsLine, YarnTag,
+  BudgetMeasure, HangingTag, ItemCard, LoadingPicture, MineLine, NoPicture, StatusLine, YarnTag,
 } from "@/components/ui/item-card";
 import {KnitField, FairIsleBand} from "@/components/ui/knit/knit-svg";
 import {KnitMotif} from "@/components/ui/knit/knit-motif";
@@ -143,12 +143,8 @@ function ClaimDemo() {
     <Pad>
       <ClaimCard claimed={claimed}
         base={<ItemCard titleAs="h4" tag="space" picture={<ProductStandIn kind="socks" />} title="Cozy slipper socks" store="Walmart" price="$12.97"
-          details={<>
-            <WantsLine>Ana really wants this</WantsLine>
-            <Button variant="small" icon="gift" className="mt-2.5" data-claim-origin="" onClick={claim}>I&apos;m getting this</Button>
-          </>} />}
+          details={<Button variant="small" icon="gift" className="mt-2.5" data-claim-origin="" onClick={claim}>I&apos;m getting this</Button>} />}
         mine={<ItemCard titleAs="h4" tag="space" tone="mine" picture={<ProductStandIn kind="socks" />} title="Cozy slipper socks" store="Walmart" price="$12.97"
-          details={<p className="flex items-center gap-1.5 pt-0.5 text-body font-semibold">Ana really wants this</p>}
           after={<MineLine action={<TextButton onClick={() => setClaimed(false)}>Undo</TextButton>}>You&apos;re getting this</MineLine>} />} />
     </Pad>
   );
@@ -241,7 +237,6 @@ export function Gallery({tab}: {tab: TabKey}) {
   const [replay, setReplay] = useState(0);
   const [sizes, setSizes] = useState<string | null>("M");
   const [noClothes, setNoClothes] = useState(false);
-  const [want, setWant] = useState(true);
   const [newItems, setNewItems] = useState<string[]>([]);
   const [step, setStep] = useState(2);
   const vibrate = useSyncExternalStore(noSubscribe, () => typeof navigator.vibrate === "function", () => false);
@@ -370,11 +365,7 @@ export function Gallery({tab}: {tab: TabKey}) {
 
         <Section id="items" title="Gift items" lead="A 72px picture, the title, store and price, then a note, status, action or budget.">
           <Pad>
-            <ItemCard picture={<ProductStandIn kind="robe" />} title="Fleece robe" store="Target" price="$39.99" note="Size M, any dark color"
-              heart={<HeartToggle on={want} label="Really want this" onToggle={() => {
-                haptic("tick");
-                setWant(!want);
-              }} />} />
+            <ItemCard picture={<ProductStandIn kind="robe" />} title="Fleece robe" store="Target" price="$39.99" note="Size M, any dark color" />
             <ItemCard tone="taken" picture={<ProductStandIn kind="coffee" />} title="Pour-over coffee set" store="Target" price="$32.00"
               details={<StatusLine>Someone is getting this</StatusLine>} />
             <ItemCard tone="mine" tag picture={<ProductStandIn kind="baking" />} title="Sourdough baking book" store="Amazon" price="$24.50"
