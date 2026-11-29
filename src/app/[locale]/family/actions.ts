@@ -82,7 +82,6 @@ export type Prepared = AuthResult & {
   };
 };
 
-/** Shows the person's still-unused key again, or prepares one. `replace` asks for a new key and retires the old one. */
 export async function prepareKey(personId: string, kind: KeyKind, replace = false): Promise<Prepared> {
   if (!uuidPattern.test(personId) || !["share", "qr", "print", "reset"].includes(kind) || typeof replace !== "boolean") {
     return {error: "unavailable"};
