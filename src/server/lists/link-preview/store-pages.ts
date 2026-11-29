@@ -127,7 +127,7 @@ export function storeImageFor(store: {icon: string; productId?: string}, page: U
   const color = page.searchParams.get("colorDisplayCode");
   if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && (color === null || /^\d{2}$/.test(color)) &&
     /^\/us\//i.test(page.pathname)) {
-    const [url, ...more] = [...new Set([color ?? uniqloColors[0], ...uniqloColors])]
+    const [url, ...more] = (color === null ? uniqloColors : [color])
       .map((code) => `https://image.uniqlo.com/UQ/ST3/us/imagesgoods/${id}/item/usgoods_${code}_${id}_3x4.jpg`);
     return {url, more, minSide: 40, type: /^image\/jpe?g\b/i};
   }

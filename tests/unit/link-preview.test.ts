@@ -519,10 +519,10 @@ describe("public store pictures", () => {
     const missing = await resolveLinkPreview("https://www.uniqlo.com/us/en/products/E999999-000/00?colorDisplayCode=09", network);
     expect(missing.image).toBeUndefined();
     expect(network.request.mock.calls.slice(1).map(([url]) => url.pathname))
-      .toEqual(["09", "00", "69", "01", "08", "03", "30", "32"].map(uniqloPicture("999999")));
+      .toEqual([uniqloPicture("999999")("09")]);
   });
 
-  it("finds a plain UNIQLO link's picture in a color the product comes in, or after the link's color is gone", async () => {
+  it("searches colors for plain UNIQLO links but keeps an explicitly requested color", async () => {
     // From image.uniqlo.com, 2026-11-29: 478965 comes in these colors; 475296 (05 09 30 69) is shown without black.
     const colors: Record<string, string[]> = {"478965": ["01", "04", "08", "09", "15", "19", "32"], "475296": ["05", "30", "69"]};
     const jpeg = await picture(300, 400, "jpeg");
@@ -543,8 +543,8 @@ describe("public store pictures", () => {
     expect(tried()).toEqual(["09", "00", "69"].map(uniqloPicture("475296")));
     network.request.mockClear();
     const gone = await resolveLinkPreview("https://www.uniqlo.com/us/en/products/E475296-000/00?colorDisplayCode=56", network);
-    expect(gone.image).toBeDefined();
-    expect(tried()).toEqual(["56", "09", "00", "69"].map(uniqloPicture("475296")));
+    expect(gone.image).toBeUndefined();
+    expect(tried()).toEqual([uniqloPicture("475296")("56")]);
   });
 
   it.each([

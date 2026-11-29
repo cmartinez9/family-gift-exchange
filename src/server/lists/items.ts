@@ -148,6 +148,10 @@ function previewFields(preview: LinkPreview, iconKey?: string, imageSource?: Pre
   };
 }
 
+function untitledName(store: string, services: ItemServices) {
+  return [...(services.untitled?.(store) ?? store)].slice(0, TITLE_LIMIT).join("");
+}
+
 export async function addListItem(viewer: ListViewer, ownerId: string, input: AddItemInput, services: ItemServices = {}) {
   if (!itemKinds.includes(input.kind) || (input.kind === "link" && !input.link) ||
     (input.kind === "photo" && !input.upload) || (input.kind !== "link" && input.link !== undefined) ||
@@ -168,7 +172,7 @@ export async function addListItem(viewer: ListViewer, ownerId: string, input: Ad
     const imageKey = await prepareItemPhoto(photos, input.upload, preview);
     const iconKey = imageKey ? undefined : await photos.save(preview?.favicon);
     const untitled = preview && !preview.title && !fields.title
-      ? [...(services.untitled?.(preview.store) ?? preview.store)].slice(0, TITLE_LIMIT).join("")
+      ? untitledName(preview.store, services)
       : undefined;
     const result = await withFamily(viewer.familyId, async (tx) => {
       // Serializes additions and ordering changes for this owner's list.
@@ -264,6 +268,13 @@ async function changeListItem(
       const nextImageKey = keepUploaded ? item.imageKey : imageKey ?? (newLink === undefined ? item.imageKey : null);
       const imageSource = input.upload || keepUploaded ? "upload" : nextImageKey ? "preview" : undefined;
       const nextIconKey = nextImageKey ? undefined : iconKey ?? (newLink === undefined ? oldPreview.iconKey : undefined);
+      const automaticTitle = !oldPreview.titleEdited && (item.title === oldPreview.title || item.title === item.store ||
+        item.title === oldPreview.untitled);
+      const usePreviewTitle = automaticTitle && (fields.title === undefined ||
+        (newLink !== undefined && fields.title === item.title));
+      const untitled = usePreviewTitle && preview && !preview.title && newLink !== undefined
+        ? untitledName(preview.store, services) : undefined;
+      const suggestedTitle = usePreviewTitle ? preview?.title ?? untitled : undefined;
       // Preserve ownership markers on every preview replacement: a title matching the store default
       // or an intentionally cleared price must stay protected through deferred fills and later refreshes.
       const nextPreview = item.kind === "link" ? {
@@ -273,17 +284,15 @@ async function changeListItem(
         }) : oldPreview),
         iconKey: nextIconKey,
         imageSource,
-        titleEdited: oldPreview.titleEdited || (oldPreview.pending !== undefined && fields.title !== undefined),
+        titleEdited: oldPreview.titleEdited || (oldPreview.pending !== undefined && fields.title !== undefined && !usePreviewTitle),
         priceEdited: oldPreview.priceEdited || (oldPreview.pending !== undefined && fields.price !== undefined),
-        untitled: oldPreview.untitled,
+        untitled: newLink === undefined ? oldPreview.untitled : untitled,
       } : undefined;
-      const suggestedTitle = !oldPreview.titleEdited && (item.title === oldPreview.title || item.title === item.store ||
-        item.title === oldPreview.untitled) ? preview?.title : undefined;
       const suggestedPrice = !oldPreview.priceEdited && item.price === (oldPreview.price ?? null)
         ? preview?.price ?? undefined : undefined;
       const updated = await saveChanges(tx, item, {
         ...fields,
-        title: fields.title ?? suggestedTitle ?? undefined,
+        title: suggestedTitle ?? fields.title,
         price: fields.price === undefined ? suggestedPrice : fields.price,
         url: preview?.url,
         store: preview?.store,
