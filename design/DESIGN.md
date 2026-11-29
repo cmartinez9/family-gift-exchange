@@ -371,7 +371,7 @@ The reference frame is 390 by 844. The measurements below describe that regular 
 32px corners (28px for gift items), 20px padding (16px for items), no border, no shadow, no edge band. Colour from the table above. Inner content uses the card's track tone for notes, fields, chips and grouped rows; grouped rows are separated by a 1.5px line (#EADFCD on yarn white).
 
 ### The pass (your person)
-A pine card at the top of Home and Family: "You're giving to", the name stitched at 6.4px cells, a 48px white disc with a chevron, then "Only you can see this" with a lock and the budget with a tag icon. Tapping it opens your person's page.
+A pine card at the top of Home and Family: "You're giving to", the name stitched at 6.4px cells, a 48px white disc with a chevron, then "Only you can see this" with a lock and the budget with a tag icon. A name too long for the room beside the disc scales its stitches down to fit, so it never runs off the card or pushes the screen sideways. Tapping it opens your person's page.
 
 ### Gift item
 A 72px picture (18px corners), the item title, the store and price, then one of: a note on a track, a "really wants this" line, a status line ("Someone is getting this"), an action ("I'm getting this", 48px ink pill), or a budget measure. Your own items show a 48px heart disc for "Really want this". On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.

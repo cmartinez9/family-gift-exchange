@@ -340,6 +340,7 @@ export function Gallery({tab}: {tab: TabKey}) {
               <Button variant="card" icon="plus" className="mt-3.5">Add to my list</Button>
             </Card>
             <Pass name="BETO" lead="You're giving to" onlyYou="Only you can see this" budget="$50" href="design/push" openLabel="Open Beto's page" />
+            <Pass name="WILHELMINA" lead="You're giving to" onlyYou="Only you can see this" budget="$50" href="design/push" openLabel="Open Wilhelmina's page" />
             <Card tone="taken">
               <p className="text-card-title">Someone is getting this</p>
               <p className="pt-0.5 text-body text-muted-ink">Rose means someone else has it.</p>
