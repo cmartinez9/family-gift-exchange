@@ -100,7 +100,8 @@ test('tap keeps knitting aligned through a phone resize, casts off at the last s
       const box = stitch.getBBox();
       return new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(svg.getScreenCTM()!);
     };
-    const sample = () => {
+    // Observe rendered yarn updates so the final needle is recorded in its cast-off frame.
+    const observer = new MutationObserver(() => {
       const shown = stitches.filter((stitch) => stitch.getAttribute('data-on') === 'true').length;
       const tip = yarn.getPointAtLength(0).matrixTransform(yarn.getScreenCTM()!);
       if (stage.dataset.reveal === 'watching' && shown > 0 && shown < stitches.length) {
@@ -109,15 +110,14 @@ test('tap keeps knitting aligned through a phone resize, casts off at the last s
         const t = Math.max(0, Math.min(1, ((tip.x - a.x) * dx + (tip.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
         samples.push({width: stage.clientWidth, shown, distance: Math.hypot(tip.x - a.x - t * dx, tip.y - a.y - t * dy)});
       }
-      if (stage.dataset.reveal === 'revealed') {
+      if (shown === stitches.length) {
         const last = point(stitches.at(-1)!);
         record.cast = {distance: Math.hypot(tip.x - last.x, tip.y - last.y),
           clip: host.querySelector('[data-pine]')!.getAnimations().map((animation) => (animation.effect as KeyframeEffect).getKeyframes())};
-        return;
+        observer.disconnect();
       }
-      requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
+    });
+    observer.observe(yarn, {attributes: true, attributeFilter: ['d']});
   });
   await demo(page).getByRole('button', {name: 'Or tap here to open it'}).click();
   await expect(stage(page)).toHaveAttribute('data-reveal', 'watching', {timeout: 3000});
