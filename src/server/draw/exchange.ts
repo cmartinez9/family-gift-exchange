@@ -58,7 +58,7 @@ export async function editExchange(
 
 /**
  * Closes the season for everyone. Before gift day it needs `early`, the organizer's "Close anyway", so a
- * stale or hasty tap can't end it while people are still shopping. Everyone still in hears that it closed.
+ * stale or hasty tap can't end it while people are still shopping.
  */
 export async function closeExchange(
   viewer: DrawViewer, id: string, {early = false, events}: {early?: boolean; events?: DrawEvents} = {},

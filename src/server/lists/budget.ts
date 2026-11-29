@@ -23,7 +23,10 @@ export async function getListExchangeCard(viewer: ListViewer) {
   });
 }
 
-/** The season that just ended, for Home's closed state: the latest closed exchange, while no other is open. */
+/**
+ * Home's closed state uses audit close times, since gift day does not establish close order. Legacy seasons
+ * without a linked close record sort after recorded closes and retain the gift-day/id fallback.
+ */
 export async function getClosedSeason(viewer: ListViewer) {
   return withFamily(viewer.familyId, async (tx) => {
     await requireListActor(tx, viewer);

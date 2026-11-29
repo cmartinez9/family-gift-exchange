@@ -165,6 +165,7 @@ for (const locale of ["en", "es"] as const) {
       const dialog = organizer.getByRole("dialog", {name: season.closeTitle.replace("{name}", exchangeName), exact: true});
       await expect(dialog.getByText(season.closeMarks, {exact: true})).toBeVisible();
       await expect(dialog.getByRole("button", {name: season.closeAnyway, exact: true})).toHaveCount(0);
+      await shot(organizer, `gift-day-close-confirm-${locale}`, "dialog[open]");
       await dialog.getByRole("button", {name: season.closeConfirm.replace("{name}", exchangeName), exact: true}).click();
       await expect(organizer.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
       expect(await f.status()).toBe("closed");
@@ -192,6 +193,7 @@ for (const locale of ["en", "es"] as const) {
       await expect(dialog.getByText(season.early.replace("{date}", date), {exact: true})).toBeVisible();
       await expect(confirm).toHaveCount(0);
       expect(await f.status()).toBe("drawn");
+      await shot(organizer, `stale-gift-day-refreshed-warning-${locale}`, "dialog[open]");
       await dialog.getByRole("button", {name: season.closeAnyway, exact: true}).click();
       await confirm.click();
       await expect(organizer.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
@@ -258,6 +260,7 @@ test("keeps one family chat message when everyone reads the same language", asyn
     await expect(organizer.locator("[data-chat-message]")).toHaveCount(1);
     await expect(organizer.getByText(en.notify.groupChat.languagesLead, {exact: false})).toHaveCount(0);
     await expect(organizer.getByRole("button", {name: en.notify.groupChat.copy, exact: true})).toBeVisible();
+    await shot(organizer, "family-chat-single-language");
   } finally {
     await f.close();
   }
