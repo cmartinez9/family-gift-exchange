@@ -26,8 +26,9 @@ export function leafPair(x: number, y: number, w: number, h: number): string {
 }
 
 /**
- * The stitched alphabet: a knit chart 6 cells wide and 9 rows tall (I is 4, the exclamation mark 2;
- * M and W are 7), one empty column between letters. Glyphs exist for 0 to 9, A B C D E H I K L M N O R S T W Y and !.
+ * The stitched alphabet: a knit chart 6 cells wide and 9 rows tall (I is 4, the exclamation marks and
+ * the comma 2; M and W are 7), one empty column between letters. Glyphs exist for 0 to 9,
+ * A B C D E H I K L M N O R S T W Y, ! and ¡ (for Spanish greetings) and the comma.
  */
 export const STITCHED_ALPHABET: Readonly<Record<string, Bitmap>> = {
   0: [".####.", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", ".####."],
@@ -58,6 +59,8 @@ export const STITCHED_ALPHABET: Readonly<Record<string, Bitmap>> = {
   W: ["##...##", "##...##", "##...##", "##.#.##", "##.#.##", "#######", "###.###", "##...##", "#.....#"],
   Y: ["##..##", "##..##", "##..##", ".####.", "..##..", "..##..", "..##..", "..##..", "..##.."],
   "!": ["##", "##", "##", "##", "##", "##", "..", "##", "##"],
+  "¡": ["##", "##", "..", "##", "##", "##", "##", "##", "##"],
+  ",": ["..", "..", "..", "..", "..", "..", "##", "##", ".#"],
   " ": ["...", "...", "...", "...", "...", "...", "...", "...", "..."],
 };
 

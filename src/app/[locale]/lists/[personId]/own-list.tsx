@@ -69,13 +69,6 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
         {shown.length > 0 && (
           <ButtonLink icon="plus" href={linkHref} transition="push" onClick={() => haptic("soft")}>{t("addSomething")}</ButtonLink>
         )}
-        {shown.length > 0 && (
-          <Card flush className="px-[18px] py-1">
-            <AppLink href={`/lists/${ownerId}/profile`} transition="push" className="fge-press block rounded-[24px]">
-              <ListRow as="span" lead={<IconDisc icon="shirt" />} title={t("mySizes")} sub={sizes ?? t("sizesEmpty")} trail={<Chevron />} />
-            </AppLink>
-          </Card>
-        )}
         {shown.length === 0 && (
           <div className="pt-3">
             <EmptyBlock title={t("emptyTitle")} actions={<>
@@ -86,6 +79,12 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
             </EmptyBlock>
           </div>
         )}
+        {/* sizes are part of a ready list, so the row shows even before the first thing is added */}
+        <Card flush className="px-[18px] py-1">
+          <AppLink href={`/lists/${ownerId}/profile`} transition="push" className="fge-press block rounded-[24px]">
+            <ListRow as="span" lead={<IconDisc icon="shirt" />} title={t("mySizes")} sub={sizes ?? t("sizesEmpty")} trail={<Chevron />} />
+          </AppLink>
+        </Card>
         <KnitIn as="ul" className="flex flex-col gap-card-gap">
           {shown.map((item) => {
             const gold = item.id === goldId;
@@ -110,8 +109,8 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
                         haptic("soft");
                         open(item.id);
                       }}>
-                      {/* at the largest text size the title has the card's width, so whole words wrap without hyphens */}
-                      <span aria-hidden="true" className="hyphens-auto max-[299px]:hyphens-manual">{item.title}</span>
+                      {/* titles wrap between whole words and never hyphenate; only a word too long for the card breaks */}
+                      <span aria-hidden="true" className="hyphens-none">{item.title}</span>
                     </Link>
                   )}
                   store={item.store ?? undefined}

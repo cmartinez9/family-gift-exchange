@@ -4,29 +4,16 @@ import {BackRow, PageTitle} from "@/components/ui/page-header";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
-import {getListExchangeCard, type getWishlist} from "@/server/lists";
+import {getListExchangeCard} from "@/server/lists";
 import {getListRecipient} from "@/server/lists/my-person";
 import {FlashToast} from "../controls";
 import {loadWishlist} from "../data";
 import {toItemView} from "../item-view";
-import {sizeLabel, tabHrefs} from "../tabs";
+import {sizeLine} from "../size-line";
+import {tabHrefs} from "../tabs";
 import {ClaimItem} from "./claim-item";
 import {OwnList} from "./own-list";
 import {ProfileSummary} from "./profile-summary";
-
-type Wishlist = Awaited<ReturnType<typeof getWishlist>>;
-
-/** "Tops M · Bottoms M · Shoe size 7½": the line on your own list's "My sizes" row. */
-async function sizesLine(list: Wishlist) {
-  const t = await getTranslations("lists");
-  if (list.owner.noClothes) return t("noClothes");
-  const sizes = new Map(list.sizes.map(({kind, value}) => [kind, value]));
-  const parts = (["tops", "bottoms", "shoes"] as const).flatMap((kind) => {
-    const value = sizes.get(kind);
-    return value ? [t("sizeSummary", {label: t(`size.${kind}`), value: sizeLabel(value)})] : [];
-  });
-  return parts.length ? parts.join(" · ") : null;
-}
 
 export default async function PersonListPage({params, searchParams}: {
   params: Promise<{personId: string}>;
@@ -46,7 +33,7 @@ export default async function PersonListPage({params, searchParams}: {
         <FlashToast message={done === "added" ? t("added") : done === "saved" ? t("saved") : null} />
         <PageTitle title={own ? t("myList") : t("namedList", {name: list.owner.name})} count={t("itemCount", {count: items.length})}
           lead={own ? t("myListLead") : t("helping", {name: list.owner.name})} />
-        <OwnList ownerId={list.owner.id} items={items} sizes={await sizesLine(list)} closeLabel={ui("close")} />
+        <OwnList ownerId={list.owner.id} items={items} sizes={await sizeLine(list.owner.noClothes, Object.fromEntries(list.sizes.map(({kind, value}) => [kind, value])))} closeLabel={ui("close")} />
       </Screen>
     );
   }

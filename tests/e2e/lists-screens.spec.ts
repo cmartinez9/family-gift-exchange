@@ -224,7 +224,7 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await shoot(page, "f4-4_7-sizes", {axe: false});
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await page.getByRole("link", {name: lists.myList}).first().click();
-    await expect(page.getByText("Tops M · Bottoms M · Shoe size 7½")).toBeVisible();
+    await expect(page.getByText("Tops M · Bottoms M · Shoes 7½")).toBeVisible();
 
     // Marks: Rosa is getting Ana's book (bought); Leo is getting Ana's coffee; Ana is getting Rosa's robe
     const robe = await itemId(familyId, "Fleece robe");

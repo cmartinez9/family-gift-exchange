@@ -374,7 +374,13 @@
     "emptyLead": "Paste a link from a store app or website, or write it in yourself.",
     "mySizes": "My sizes",
     "sizesEmpty": "Add your sizes",
-    "sizeSummary": "{label} {value}",
+    "sizeLine": {
+      "tops": "Tops {size}",
+      "bottoms": "Bottoms {size}",
+      "waist": "Waist {size}",
+      "length": "Inseam {size}",
+      "shoes": "Shoes {size}"
+    },
     "noPicture": "Couldn’t get a picture from {store}.",
     "fromStore": "From {store}",
     "tookOff": "Took off {title}",
@@ -1150,8 +1156,6 @@
       "noticesNone": "Nothing new",
       "sizes": "My sizes",
       "sizesNone": "Not added yet",
-      "topsShort": "Tops {size}",
-      "shoesShort": "Shoes {size}",
       "language": "Language",
       "faceId": "Face ID",
       "faceOn": "On for this {device}. Turning it off also turns it off on devices sharing this passkey, for example through iCloud Keychain.",

@@ -335,7 +335,7 @@ Use the named typography utilities in [`src/styles/tokens.css`](../src/styles/to
 
 ### The stitched alphabet
 
-The supported glyphs and their grid live in [`STITCHED_ALPHABET`](../src/components/ui/knit/knit.ts). `StitchedText` and `UnravelReveal` display names with unsupported characters in heavy Rubik instead. Extend that alphabet on the same grid when adding more stitched letters.
+The supported glyphs and their grid live in [`STITCHED_ALPHABET`](../src/components/ui/knit/knit.ts). `StitchedText` and `UnravelReveal` display names with unsupported characters in heavy Rubik instead. Extend that alphabet on the same grid when adding more stitched letters. It includes "¡" and the comma, so the Spanish greetings stitch as "¡HOLA, ROSA!" and "¡TODO LISTO!".
 
 - **Cells in use:** 10.5px for the Home countdown, 10px for greetings ("HI ROSA!", "ALL SET!"), 11.5px for the revealed name, 7.5px for the name on your person's page, 6.4px on the pass, 8.5px for "TODAY".
 - **Colour:** yarn white on red or pine. Never ink, never on a yarn-white or gold card.
@@ -355,7 +355,7 @@ The reference frame is 390 by 844. The measurements below describe that regular 
 - **Rhythm:** a 4px base. 8px inside a group, 12px between cards, 24px between groups and before a section heading, 16px under a heading.
 - **Top:** the phone owns the status bar; the shell respects its safe area. The screen's top row is Home's season label and avatar, a step bar in onboarding and setup, or a back row on pushed pages.
 - **Bottom:** the main action sits 34px above the bottom, over the home indicator. Tab screens keep content clear of the floating tab bar (72px, 26px from the bottom). The shared shell fits the screen into the height left after safe areas, tab clearance and any mode banner, so short content does not force scrolling.
-- **Home's header:** Home's countdown, with its date and place line, and the zigzag band under it stay put at the top while the cards scroll under them; the season and your avatar above scroll away. Focus stays clear of the header and of the tab bar. Below 300 CSS pixels wide or 480 CSS pixels tall, the header scrolls with the page. It also scrolls away when its measured height, tab clearance and safe areas leave less than 40% of the viewport height for cards, such as a long place wrapping on a short portrait screen. This fallback clears the header's scroll padding and is reevaluated as the header or viewport resizes. See [`tests/e2e/largest-text.spec.ts`](../tests/e2e/largest-text.spec.ts) for the small iPhone and long place cases.
+- **Home's header:** Home's countdown, with its date and place line, and the zigzag band under it stay put at the top while the cards scroll under them; the season and your avatar above scroll away. Focus stays clear of the header and of the tab bar. Below 300 CSS pixels wide or 480 CSS pixels tall, the header scrolls with the page; below 300 CSS pixels wide it also drops the band, so the first card starts on the first screen. It also scrolls away when its measured height, tab clearance and safe areas leave less than 40% of the viewport height for cards, such as a long place wrapping on a short portrait screen. This fallback clears the header's scroll padding and is reevaluated as the header or viewport resizes. See [`tests/e2e/largest-text.spec.ts`](../tests/e2e/largest-text.spec.ts) for the small iPhone and long place cases.
 - **Ends:** scrolling past the top or bottom stops there; the screen never drags to show empty ground or cut off the header.
 - **Spanish:** let it wrap onto more lines; never shrink it to fit.
 
@@ -465,7 +465,7 @@ On the web this is `navigator.vibrate` where it exists; iPhone Safari has no web
 - Every hold has a visible tap path, and the hold works from the keyboard.
 - Every ceremony has a reduced-motion version.
 - State is always in words as well as colour.
-- At the largest text size, use the narrow layout (`max-[299px]` in components; global overrides in [`tokens.css`](../src/styles/tokens.css)). Stack tab icons over labels and keep cards' colour meaning. Give words room to wrap between words and keep content within the screen:
+- At the largest text size, use the narrow layout (`max-[299px]` in components; global overrides in [`tokens.css`](../src/styles/tokens.css)). Stack tab icons over labels, with 14px labels and each tab as wide as its word so the white pill always holds the whole word, and keep cards' colour meaning. Give words room to wrap between words and keep content within the screen:
   - The edge and card sides tighten, and headings use the compact sizes defined by the global overrides; every sentence keeps its typography role size.
   - A row's words take the row's whole width under its leading picture and trailing control ([`stackRow` and `stackWords`](../src/components/ui/card.tsx)). Heading counts move below their titles. Decorative icons can step aside in fact and field rows.
   - Item-card words always take a full-width row below the picture, leaving the claim tag above them without reserved title padding. Loading rows and photo actions also give their words a full-width row.
@@ -473,7 +473,7 @@ On the web this is `navigator.vibrate` where it exists; iPhone Safari has no web
   - Paired fields stack; size grids use fewer columns; shoe sizes get a full-width row above their stepper controls. QR images and loading placeholders stay square within the available width.
   - A sheet's title drops under the close disc. Stitched greetings and pass names scale down with the column; the pass's chevron moves below its name and its privacy caption can wrap.
   - A toast stays within the visible viewport, with its icon and Undo above a scrollable message, so a long item name cannot push Undo off screen.
-  - Only a word longer than the available full-width line, or an address or code, may break inside itself. [`tests/e2e/largest-text.spec.ts`](../tests/e2e/largest-text.spec.ts) covers screens and conditional states in both languages using the simulated enlarged-text viewport in [`tests/helpers/largest-text.ts`](../tests/helpers/largest-text.ts), with additional width checks for the organizer input and claimed items.
+  - Item titles never hyphenate, at any size or in any engine. Only a word longer than the available full-width line, or an address or code, may break inside itself. [`tests/e2e/largest-text.spec.ts`](../tests/e2e/largest-text.spec.ts) covers screens and conditional states in both languages using the simulated enlarged-text viewport in [`tests/helpers/largest-text.ts`](../tests/helpers/largest-text.ts), with additional width checks for the organizer input and claimed items.
 - Focus: a 3px yarn-white ring, 3px offset (ink on light cards and inside sheets).
 
 ## Do's and Don'ts

@@ -224,7 +224,7 @@
     },
     "stitchedAlphabet": {
       "grid": "6 x 9 knit chart, 1 empty column between letters",
-      "glyphs": "0-9 A B C D E H I K L M N O R S T W Y !",
+      "glyphs": "0-9 A B C D E H I K L M N O R S T W Y ! ¡ ,",
       "cellSizes": {
         "homeCountdown": "10.5px",
         "greeting": "10px",
@@ -349,7 +349,7 @@
       "holdFallback": "every hold has a tap path and works with Space or Enter",
       "reducedMotion": "crossfades, instant reveal",
       "focus": "3px yarn-white ring, 3px offset; ink inside sheets",
-      "largestText": "tab bar stacks icon over label (frame 13.5)"
+      "largestText": "tab bar stacks icon over a 14px label; each tab is as wide as its word (frame 13.5)"
     },
     "rules": [
       "One gold surface per screen, for the one thing to do now.",

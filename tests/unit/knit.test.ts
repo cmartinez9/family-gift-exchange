@@ -15,12 +15,13 @@ describe("the stitched alphabet", () => {
   });
 
   it("has the glyphs the design lists, and no others", () => {
-    expect(drawable.sort()).toEqual([..."0123456789ABCDEHIKLMNORSTWY!"].sort());
+    expect(drawable.sort()).toEqual([..."0123456789ABCDEHIKLMNORSTWY!¡,"].sort());
   });
 
   it("knows which words it can stitch", () => {
     expect(canStitch("Beto")).toBe(true);
     expect(canStitch("HI ROSA!")).toBe(true);
+    expect(canStitch("¡HOLA,")).toBe(true);
     expect(canStitch("24")).toBe(true);
     expect(canStitch("José")).toBe(false);
     expect(canStitch("Juan")).toBe(false);
