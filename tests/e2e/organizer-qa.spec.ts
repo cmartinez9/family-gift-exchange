@@ -34,7 +34,7 @@ async function record(info: TestInfo, name: string, data: unknown) {
 async function family(browser: Browser, unjoined = false) {
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   const familyId = randomUUID(), exchangeId = randomUUID();
-  const ids = Array.from({length: 6}, () => randomUUID());
+  const ids: string[] = Array.from({length: 6}, () => randomUUID());
   const names = ["Elena", "Marco", "Ana", "Beto", "Leo", "Diego"];
   const key = Buffer.from(process.env.E2E_ASSIGNMENT_ENCRYPTION_KEY!, "base64");
   const pairs = new Map(ids.map((id, i) => [id, ids[(i + 1) % ids.length]]));
