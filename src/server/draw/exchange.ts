@@ -1,5 +1,5 @@
 import {and, desc, eq, inArray, ne, sql} from "drizzle-orm";
-import {claims, exchanges, keepApart, participants, people} from "../db/schema";
+import {audit, claims, exchanges, keepApart, participants, people} from "../db/schema";
 import type {FamilyTransaction} from "../db/database";
 import {
   authorizeSubject, DrawError, lockOrganizer, requireOrganizer, withDrawFamily, type DrawViewer,
@@ -81,7 +81,10 @@ export async function closeExchange(
     await tx.delete(drawRuleSnapshots).where(and(
       eq(drawRuleSnapshots.familyId, familyId), eq(drawRuleSnapshots.exchangeId, exchange.id),
     ));
-    const told = [...new Set([...takingPart, ...cleared.map(({personId}) => personId)])];
+    await tx.insert(audit).values({
+      familyId, actorId: viewer.personId, action: "exchange.closed", target: exchange.id, at: sql`clock_timestamp()`,
+    });
+    const told = [...new Set([viewer.personId, ...takingPart, ...cleared.map(({personId}) => personId)])];
     await publishDraw(events, tx, {kind: "closed", familyId, exchangeId: exchange.id, version: exchange.version}, told);
   }, "update");
 }

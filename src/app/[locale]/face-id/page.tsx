@@ -10,7 +10,7 @@ export async function generateMetadata() {
 
 /** A new family's setup starts at step 1, the exchange itself; the family page is the fallback. */
 async function setupStart(viewer: Viewer) {
-  const exchange = (await listExchanges(viewer).catch(() => [])).find(({status}) => status === "setup");
+  const exchange = (await listExchanges(viewer)).find(({status}) => status === "setup");
   return exchange ? `/exchanges/${exchange.id}/manage` : "/family";
 }
 
