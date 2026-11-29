@@ -40,8 +40,7 @@ async function setBudget(page: Page, value: string) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(page.viewportSize()!.width);
   await field.fill(value);
-  // Submit from the field: mobile Chromium can stall hit-testing the button after scrolling.
-  await field.press("Enter");
+  await page.getByRole("button", {name: en.lists.saveBudget}).click();
   await expect(page.getByRole("status").filter({hasText: en.lists.saved})).toBeVisible();
 }
 
@@ -104,7 +103,6 @@ test("organizer can set and clear budgets before a draw and edit drawn and locke
     await expect(page.getByText("Gift budget: $40.00", {exact: true})).toBeVisible();
     expect(await state(f.exchangeId)).toMatchObject({status: "locked", budget_amount: "40.00"});
     await capture(page, info, "open-budget-saved");
-    await info.attach("locked-exchange-state", {body: JSON.stringify(await state(f.exchangeId), null, 2), contentType: "application/json"});
   } finally {
     await database.query("delete from families where id = $1", [f.familyId]);
   }
