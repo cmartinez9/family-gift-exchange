@@ -60,6 +60,7 @@ const walls: [BotWall, RegExp][] = [
   ["kasada", /kasada challenge/i],
   ["cloudflare", /<title[^>]*>\s*(?:just a moment|attention required)|\/cdn-cgi\/challenge-platform/i],
   ["akamai", /<title[^>]*>\s*access denied|errors\.edgesuite\.net/i],
+  // Fastly's scripts also load on real product pages; only the challenge title identifies its refusal.
   ["fastly", /<title[^>]*>\s*client challenge\s*</i],
 ];
 
