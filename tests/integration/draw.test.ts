@@ -403,6 +403,42 @@ it("protects anonymous questions and only returns the answer to the asker", asyn
   expect(await listOwnQuestions(asker, exchangeId)).toEqual({version: 2, incoming: [], outgoing: []});
 });
 
+it("shows a tapped question idea in the reader's language and keeps typed words as written", async () => {
+  const {organizer, familyId, exchangeId, viewers} = await fixture();
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+  // Rosa reads in Spanish and taps “¿Qué talla?”; her person reads in English
+  const rosa = viewers[3];
+  const opened = await revealMyPerson(rosa, exchangeId, 1);
+  const elena = viewers.find(({personId}) => personId === opened.person.id)!;
+  const es = esMessages.draw.person.suggestionText;
+  const en = enMessages.draw.person.suggestionText;
+  const {id: tapped} = await askYourPerson(rosa, exchangeId, 1, es.size, "size");
+  const {id: edited} = await askYourPerson(rosa, exchangeId, 1, "¿Qué talla de suéter usas?", "size");
+  const {id: typed} = await askYourPerson(rosa, exchangeId, 1, es.color);
+  await expect(askYourPerson(rosa, exchangeId, 1, "\u0000suggestion:size")).rejects.toMatchObject({code: "invalidQuestion"});
+
+  expect((await listOwnQuestions(elena, exchangeId, "en")).incoming).toEqual([
+    {id: tapped, text: en.size, answered: false},
+    {id: edited, text: "¿Qué talla de suéter usas?", answered: false},
+    {id: typed, text: es.color, answered: false},
+  ]);
+  expect((await listOwnQuestions(rosa, exchangeId, "es")).outgoing.map(({text}) => text))
+    .toEqual([es.size, "¿Qué talla de suéter usas?", es.color]);
+  expect((await listOwnQuestions(rosa, exchangeId, "en")).outgoing[0].text).toBe(en.size);
+  const [stored] = await admin.db.select().from(questions).where(and(eq(questions.familyId, familyId), eq(questions.id, tapped)));
+  expect(stored.text).not.toContain("size");
+
+  // Elena's page in English: the tapped idea reads in English, and nothing on it is the Spanish idea
+  signedIn.viewer = elena;
+  signedIn.locale = "en";
+  const html = markup(await renderServerTree(await MemberExchangePage({
+    params: Promise.resolve({exchangeId}), searchParams: Promise.resolve({answer: "1"}),
+  })));
+  expect(html).toContain(en.size);
+  expect(html).not.toContain(es.size);
+  expect(html).not.toContain("suggestion");
+});
+
 it("checks the sealed rules even if household information changes after the draw", async () => {
   const {familyId, organizer, ids, exchangeId} = await fixture();
   await runDraw(organizer, exchangeId, {expectedVersion: 0});

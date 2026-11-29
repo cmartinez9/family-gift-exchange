@@ -28,7 +28,7 @@ The first opening locks the draw. **Replace the entire draw** then requires the 
 
 Use **Dropouts and late joiners** to remove or add someone after drawing; each change asks for confirmation, then reports how many existing participants received a different match without identifying them. Local repairs preserve unaffected matches, opened status, and questions; changed matches must be opened again and lose their old questions. If a local repair cannot satisfy the rules, use a confirmed full redraw with an adjusted roster. After opening their recipient, a member can also use **Something wrong? → Get a new person** once per exchange to request the smallest valid change to their match.
 
-After opening your person, use **Ask {name} a question** to send an anonymous question. The recipient answers from **A question for you** on their person's page; only the asker sees the answer. Helpers can use these controls for the profiles they manage.
+After opening your person, use **Ask {name} a question** to send an anonymous question. If your text exactly matches a question idea in your language, such as **What size do you wear?**, it reaches the recipient in their own language, even if you type it yourself or deselect the chip. Anything else is sent exactly as written. The recipient answers from **A question for you** on their person's page; only the asker sees the answer. Helpers can use these controls for the profiles they manage.
 
 Organizers can open **Practice exchange** to try draws, reveals, questions, repairs, and redraws with a private fictional family. This mode shows all fictional pairings and lets its owner view each participant. It is separate from the real exchange, including any pending recovery there.
 

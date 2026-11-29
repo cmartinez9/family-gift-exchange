@@ -247,11 +247,13 @@ export async function memberAction(
     const fake = {as: subject, expectedVersion: version};
     let feedback: string;
     switch (request.kind) {
-      case "ask":
-        if (practice) await practiceCommand(viewer, {...fake, kind: "ask", text}, id);
-        else await askYourPerson(viewer, id, version, text);
+      case "ask": {
+        const idea = field(data, "suggestion") || null;
+        if (practice) await practiceCommand(viewer, {...fake, kind: "ask", text, suggestion: idea}, id);
+        else await askYourPerson(viewer, id, version, text, idea);
         feedback = t("questionSent");
         break;
+      }
       case "answer":
         if (practice) await practiceCommand(viewer, {...fake, ...request, text}, id);
         else await answerQuestion(viewer, id, request.questionId, version, text);

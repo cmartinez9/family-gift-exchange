@@ -60,6 +60,7 @@ export function exchangeDetails(details: ExchangeDetails): ExchangeDetails {
 
 export function questionText(value: string) {
   const text = value.trim();
-  if (!text || text.length > 500) throw new DrawError("invalidQuestion");
+  // a NUL never comes from a keyboard, and it marks a stored question idea
+  if (!text || text.length > 500 || text.includes("\u0000")) throw new DrawError("invalidQuestion");
   return text;
 }

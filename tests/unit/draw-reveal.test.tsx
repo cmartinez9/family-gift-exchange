@@ -142,6 +142,62 @@ it("keeps Ask open when reopened after a successful question", async () => {
   expect(memberAction).toHaveBeenCalledOnce();
 });
 
+it("sends a tapped question idea as the idea, and edited words as written", async () => {
+  reveal.mockResolvedValue({personName: "Elena", personId: secondAlexId});
+  memberAction.mockResolvedValue({});
+  await act(async () => root.render(page("es", true)));
+  await act(async () => button(es.draw.reveal).click());
+  const ask = [...container.querySelectorAll("button")].find((element) => element.textContent?.includes("Hazle una pregunta a Elena"))!;
+  await act(async () => ask.click());
+  expect(container.querySelector("dialog")?.textContent).toContain(es.draw.person.askLanguageNote);
+  const chip = () => button(es.draw.person.suggestions.size);
+  const textarea = () => container.querySelector<HTMLTextAreaElement>("dialog textarea")!;
+  const submit = async () => {
+    const form = container.querySelector("dialog form")!;
+    await act(async () => form.dispatchEvent(new Event("submit", {bubbles: true, cancelable: true})));
+    return memberAction.mock.lastCall![3] as FormData;
+  };
+
+  await act(async () => chip().click());
+  expect(chip().getAttribute("aria-pressed")).toBe("true");
+  expect(textarea().value).toBe(es.draw.person.suggestionText.size);
+  let sent = await submit();
+  expect(sent.get("suggestion")).toBe("size");
+  expect(sent.get("text")).toBe(es.draw.person.suggestionText.size);
+
+  await act(async () => chip().click());
+  expect(chip().getAttribute("aria-pressed")).toBe("false");
+  expect(textarea().value).toBe(es.draw.person.suggestionText.size);
+  sent = await submit();
+  expect(sent.get("suggestion")).toBe("size");
+  expect(sent.get("text")).toBe(es.draw.person.suggestionText.size);
+
+  await act(async () => chip().click());
+  expect(chip().getAttribute("aria-pressed")).toBe("true");
+  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+  await act(async () => {
+    setValue.call(textarea(), "¿Qué talla de suéter usas?");
+    textarea().dispatchEvent(new Event("input", {bubbles: true}));
+  });
+  expect(chip().getAttribute("aria-pressed")).toBe("false");
+  sent = await submit();
+  expect(sent.get("suggestion")).toBe("");
+  expect(sent.get("text")).toBe("¿Qué talla de suéter usas?");
+
+  for (const key of ["size", "color", "have"] as const) {
+    await act(async () => {
+      setValue.call(textarea(), es.draw.person.suggestionText[key]);
+      textarea().dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    for (const other of ["size", "color", "have"] as const) {
+      expect(button(es.draw.person.suggestions[other]).getAttribute("aria-pressed")).toBe(String(other === key));
+    }
+    sent = await submit();
+    expect(sent.get("suggestion")).toBe(key);
+    expect(sent.get("text")).toBe(es.draw.person.suggestionText[key]);
+  }
+});
+
 it("announces the name that arrives during the normal-motion tap animation", async () => {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   const frames = new Map<number, FrameRequestCallback>();

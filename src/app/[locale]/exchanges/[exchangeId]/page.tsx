@@ -1,4 +1,4 @@
-import {getTranslations} from "next-intl/server";
+import {getLocale, getTranslations} from "next-intl/server";
 import {SectionHeading} from "@/components/ui/page-header";
 import {requireViewer} from "@/server/auth";
 import {DrawError, listOwnQuestions, memberDrawStatus} from "@/server/draw";
@@ -21,7 +21,7 @@ export default async function MemberExchangePage({params, searchParams}: {
   if (state.status === "closed") return <SeasonWrap name={state.exchange.name} />;
   if (state.status !== "ready") return <PersonStatusScreen status={state.status} details={state.exchange} />;
   const context = {id: state.exchange.id, subject: viewer.actingAs, version: state.exchange.version};
-  const questions = await drawPage(listOwnQuestions(viewer, exchangeId));
+  const questions = await drawPage(listOwnQuestions(viewer, exchangeId, (await getLocale()) === "es" ? "es" : "en"));
   if (questions instanceof DrawError) return <DrawRecovery error={questions} manageId={organizer ? exchangeId : undefined} />;
   const current = questions.version === context.version;
   const self = `/exchanges/${exchangeId}`;

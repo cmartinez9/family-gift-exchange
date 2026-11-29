@@ -354,6 +354,13 @@ const screens: Screen[] = [
     await page.getByRole("button", {name: t.draw.askButton, exact: true}).click();
     await expect(page.locator('[data-question="waiting"]')).toContainText(t.draw.person.sentTo.replace("{name}", "Christian"));
   }},
+  {name: "your-person-question-idea", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
+    await page.getByRole("button", {name: t.draw.reveal, exact: true}).click();
+    await page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Christian"), exact: true}).click();
+    await page.getByRole("button", {name: t.draw.person.suggestions.size, exact: true}).click();
+    await expect(page.getByLabel(t.draw.askLabel, {exact: true})).toHaveValue(t.draw.person.suggestionText.size);
+    await expect(page.getByText(t.draw.person.askLanguageNote, {exact: true})).toBeVisible();
+  }},
   {name: "your-person-reveal", who: "Rosa", path: (f) => `/exchanges/${f.exchangeId}`},
   {name: "your-person-opened", who: "Rosa", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
     await page.getByRole("button", {name: t.draw.person.revealTap, exact: true}).click();

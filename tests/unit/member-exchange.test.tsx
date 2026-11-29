@@ -14,6 +14,7 @@ const {memberDrawStatus, listOwnQuestions, reveal, readPersonList, settings, vie
 vi.mock("next-intl/server", async () => {
   const {createFormatter, createTranslator} = await import("next-intl");
   return {
+    getLocale: async () => settings.locale,
     getFormatter: async () => createFormatter({locale: settings.locale, timeZone: "America/Chicago"}),
     getTranslations: async (namespace: keyof typeof en) => createTranslator({locale: settings.locale,
       messages: settings.locale === "en" ? en : es, namespace}),
@@ -100,6 +101,8 @@ it.each([
   expect(container.querySelector('a[href="/lists/alex"]')).not.toBeNull();
   expect(container.querySelector('a[href*="/manage"]')).toBeNull();
   expect(memberDrawStatus).toHaveBeenLastCalledWith(viewer, "exchange");
+  // questions are read in the reader's language
+  expect(listOwnQuestions).toHaveBeenLastCalledWith(viewer, "exchange", locale);
 });
 
 it("refreshes an open recipient's list on a route refresh while keeping new assignments gated", async () => {
