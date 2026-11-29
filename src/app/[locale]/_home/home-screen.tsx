@@ -27,7 +27,26 @@ import {OfflineNotice} from "./offline-notice";
 
 /** Notices about the season itself, which a closed season makes old news. */
 function seasonNews(template: Template) {
-  return template !== "pin-reset-request" && template !== "key-opened-elsewhere";
+  switch (template) {
+    case "practice-reminder":
+    case "names-drawn":
+    case "list-reminder":
+    case "plans-changed":
+    case "draw-redrawn":
+    case "exchange-details-changed":
+    case "participation-cancelled":
+    case "exchange-closed":
+    case "gift-day-reminder":
+    case "budget-changed":
+    case "question-answered":
+    case "list-nudge":
+    case "sizes-nudge":
+    case "list-sizes-nudge":
+    case "person-nudge":
+      return true;
+    default:
+      return false;
+  }
 }
 
 /**
@@ -63,7 +82,6 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const wrapped = getting.filter((item) => item.wrapped).length;
   const listEmpty = (listOwner?.itemCount ?? 0) === 0;
   const unread = notices.filter(({isRead}) => !isRead);
-  // a closed season's own news is in its card; only notices about you and your phones still lead
   const nextNotice = closed ? unread.find(({template}) => !seasonNews(template)) : unread[0];
   const next = homeNextStep({pinResets: pinResets.length, questions, listEmpty, unread: nextNotice ? 1 : 0});
   const [firstReset] = pinResets;

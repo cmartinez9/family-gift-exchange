@@ -169,6 +169,13 @@
       "when": 1795768524794,
       "tag": "0023_exchange-person-nudge",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0024_close-claim-recipients",
+      "breakpoints": true
     }
   ]
 }

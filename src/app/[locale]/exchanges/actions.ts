@@ -28,6 +28,7 @@ async function drawAction<T>(operation: () => Promise<T>): Promise<T | {error: s
   try {
     return await operation();
   } catch (error) {
+    if (error instanceof DrawError && error.code === "closeEarly") await refreshDrawPages();
     return {error: t(`errors.${error instanceof DrawError ? error.code : "unavailable"}`)};
   }
 }

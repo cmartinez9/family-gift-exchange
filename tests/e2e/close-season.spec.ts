@@ -78,7 +78,10 @@ async function family(browser: Browser, giftDay: string) {
   async function speak(name: Name, language: "en" | "es") {
     await runForFamily(database.db, familyId, (tx) => tx.update(people).set({language}).where(eq(people.id, ids[name])));
   }
-  return {familyId, exchangeId, ids, signedIn, status, closedNotices, speak, async close() {
+  async function reschedule(giftDay: string) {
+    await runForFamily(database.db, familyId, (tx) => tx.update(exchanges).set({giftDay}).where(eq(exchanges.id, exchangeId)));
+  }
+  return {familyId, exchangeId, ids, signedIn, status, closedNotices, speak, reschedule, async close() {
     await Promise.allSettled(contexts.map((context) => context.close()));
     await database.db.delete(families).where(eq(families.id, familyId));
     await database.close();
@@ -125,9 +128,8 @@ for (const locale of ["en", "es"] as const) {
       await dialog.getByRole("button", {name: season.closeConfirm.replace("{name}", exchangeName), exact: true}).click();
       await expect(organizer.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
       expect(await f.status()).toBe("closed");
-      // everyone who took part hears it in their own language; not the organizer who closed it, nor Linden, who sat out
       expect(await f.closedNotices()).toEqual([
-        {name: "Aspen", language: "en"}, {name: "Ivy", language: "es"}, {name: "Rowan", language: "en"},
+        {name: "Aspen", language: "en"}, {name: "Holly", language: "en"}, {name: "Ivy", language: "es"}, {name: "Rowan", language: "en"},
       ]);
 
       const member = await f.signedIn("Aspen", locale);
@@ -166,7 +168,34 @@ for (const locale of ["en", "es"] as const) {
       await dialog.getByRole("button", {name: season.closeConfirm.replace("{name}", exchangeName), exact: true}).click();
       await expect(organizer.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
       expect(await f.status()).toBe("closed");
-      expect(await f.closedNotices()).toHaveLength(3);
+      expect(await f.closedNotices()).toHaveLength(4);
+    } finally {
+      await f.close();
+    }
+  });
+
+  test(`refreshes the early warning when gift day changes while the close sheet is open (${locale})`, async ({browser}) => {
+    const f = await family(browser, daysFromToday(0));
+    try {
+      const organizer = await f.signedIn("Holly", locale);
+      await organizer.goto(`/${locale}/exchanges/${f.exchangeId}/manage`);
+      await organizer.getByRole("button", {name: draw.close, exact: true}).click();
+      const dialog = organizer.getByRole("dialog", {name: season.closeTitle.replace("{name}", exchangeName), exact: true});
+      const confirm = dialog.getByRole("button", {name: season.closeConfirm.replace("{name}", exchangeName), exact: true});
+      await expect(confirm).toBeVisible();
+      const giftDay = daysFromToday(25);
+      await f.reschedule(giftDay);
+      await confirm.click();
+
+      const date = new Intl.DateTimeFormat(locale, {month: "long", day: "numeric", timeZone: "UTC"})
+        .format(new Date(`${giftDay}T00:00:00Z`));
+      await expect(dialog.getByText(season.early.replace("{date}", date), {exact: true})).toBeVisible();
+      await expect(confirm).toHaveCount(0);
+      expect(await f.status()).toBe("drawn");
+      await dialog.getByRole("button", {name: season.closeAnyway, exact: true}).click();
+      await confirm.click();
+      await expect(organizer.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
+      expect(await f.status()).toBe("closed");
     } finally {
       await f.close();
     }

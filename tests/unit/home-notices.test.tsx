@@ -1,0 +1,113 @@
+import type {ReactNode} from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+import {NextIntlClientProvider} from "next-intl";
+import {beforeEach, expect, it, vi} from "vitest";
+import en from "../../messages/en.json";
+import type {Viewer} from "../../src/server/auth";
+import type {Template} from "../../src/server/messages/templates";
+import {renderServerTree} from "../helpers/render-server";
+import {HomeScreen} from "../../src/app/[locale]/_home/home-screen";
+
+const server = vi.hoisted(() => ({
+  getClosedSeason: vi.fn(), getListExchangeCard: vi.fn(), listFamilyWishlists: vi.fn(), listNotifications: vi.fn(),
+  myPerson: vi.fn(), unansweredQuestionCount: vi.fn(), waitingPinResets: vi.fn(),
+}));
+vi.mock("@/server/auth/families", () => ({waitingPinResets: server.waitingPinResets}));
+vi.mock("@/server/db/client", () => ({withFamily: async (_id: string, action: (tx: unknown) => unknown) => action({})}));
+vi.mock("@/server/draw", () => ({myPerson: server.myPerson, unansweredQuestionCount: server.unansweredQuestionCount}));
+vi.mock("@/server/lists", () => ({
+  getListExchangeCard: server.getListExchangeCard,
+  getClosedSeason: server.getClosedSeason,
+  listFamilyWishlists: server.listFamilyWishlists,
+}));
+vi.mock("@/server/lists/claims", () => ({getGettingList: async () => []}));
+vi.mock("@/server/messages/inbox", () => ({listNotifications: server.listNotifications}));
+vi.mock("next-intl/server", async () => {
+  const {createFormatter, createTranslator} = await import("next-intl");
+  return {
+    getFormatter: async () => createFormatter({locale: "en", timeZone: "UTC"}),
+    getTranslations: async (namespace: keyof typeof en) => createTranslator({locale: "en", messages: en, namespace}),
+  };
+});
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
+}));
+
+const viewer: Viewer = {familyId: "family", personId: "member", actingAs: "member", sessionId: "session", isOrganizer: false};
+function notice(template: Template, isRead = false) {
+  return {template, isRead, language: "en", title: en.notify.templates[template].title};
+}
+async function home(currentViewer = viewer) {
+  const tree = await renderServerTree(await HomeScreen({viewer: currentViewer}));
+  return renderToStaticMarkup(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">{tree}</NextIntlClientProvider>);
+}
+
+beforeEach(() => {
+  server.getClosedSeason.mockResolvedValue({id: "exchange", name: "Winter"});
+  server.getListExchangeCard.mockResolvedValue(null);
+  server.listFamilyWishlists.mockResolvedValue([{id: "member", name: "Rowan", itemCount: 1, helperId: null}]);
+  server.listNotifications.mockResolvedValue([]);
+  server.myPerson.mockResolvedValue(null);
+  server.unansweredQuestionCount.mockResolvedValue(0);
+  server.waitingPinResets.mockResolvedValue([]);
+});
+
+it.each(["claimed-item-changed", "pin-reset-request", "key-opened-elsewhere"] as const)(
+  "keeps %s actionable on Home after a season closes", async (template) => {
+    server.listNotifications.mockResolvedValue([notice("exchange-closed"), notice("budget-changed"), notice(template)]);
+    const markup = await home();
+    expect(markup).toContain(en.notify.templates[template].title);
+    expect(markup).toContain('href="/notifications"');
+    expect(markup).not.toContain(en.notify.templates["budget-changed"].title);
+    expect(markup).toContain('href="/exchanges/exchange"');
+  },
+);
+
+it.each(["exchange-closed", "budget-changed", "names-drawn", "list-nudge"] as const)(
+  "suppresses obsolete %s notices on closed Home", async (template) => {
+    server.listNotifications.mockResolvedValue([notice(template)]);
+    expect(await home()).not.toContain('href="/notifications"');
+  },
+);
+
+it("keeps read claim-change notices off Home", async () => {
+  server.listNotifications.mockResolvedValue([notice("claimed-item-changed", true)]);
+  expect(await home()).not.toContain(en.notify.templates["claimed-item-changed"].title);
+});
+
+it("keeps exchange notices actionable while there is no closed season", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.listNotifications.mockResolvedValue([notice("budget-changed")]);
+  expect(await home()).toContain(en.notify.templates["budget-changed"].title);
+});
+
+it("keeps a waiting PIN reset beside the wrap and ahead of the organizer's empty list and notices", async () => {
+  server.listFamilyWishlists.mockResolvedValue([{id: "member", name: "Rowan", itemCount: 0, helperId: null}]);
+  server.waitingPinResets.mockResolvedValue([{personId: "relative", name: "Robin"}]);
+  server.listNotifications.mockResolvedValue([notice("exchange-closed"), notice("claimed-item-changed")]);
+  const markup = await home({...viewer, isOrganizer: true});
+  expect(markup).toContain('href="/exchanges/exchange"');
+  expect(markup).toContain('href="/family/keys#member-relative"');
+  expect(markup).not.toContain(en.homeScreen.listTitle);
+  expect(markup).not.toContain('href="/notifications"');
+});
+
+it.each([0, 1])("prioritizes PIN resets then questions ahead of lists and notices with %i waiting resets", async (resets) => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.getListExchangeCard.mockResolvedValue({id: "open-exchange", name: "Winter"});
+  server.myPerson.mockResolvedValue({recipientId: "relative"});
+  server.unansweredQuestionCount.mockResolvedValue(1);
+  server.waitingPinResets.mockResolvedValue(resets ? [{personId: "relative", name: "Robin"}] : []);
+  server.listFamilyWishlists.mockResolvedValue([{id: "member", name: "Rowan", itemCount: 0, helperId: null}]);
+  server.listNotifications.mockResolvedValue([notice("budget-changed")]);
+  const markup = await home({...viewer, isOrganizer: true});
+  if (resets) {
+    expect(markup).toContain('href="/family/keys#member-relative"');
+    expect(markup).not.toContain(en.homeScreen.questionTitle);
+  } else {
+    expect(markup).toContain(en.homeScreen.questionTitle);
+    expect(markup).toContain('href="/exchanges/open-exchange?answer=1"');
+  }
+  expect(markup).not.toContain(en.homeScreen.listTitle);
+  expect(markup).not.toContain('href="/notifications"');
+});

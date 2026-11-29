@@ -70,16 +70,18 @@ export async function closeExchange(
     const exchange = await loadExchange(tx, familyId, recordId(id));
     if (exchange.status === "closed") return;
     if (!early && beforeGiftDay(exchange.giftDay)) throw new DrawError("closeEarly");
-    const told = (await currentParticipants(tx, familyId, exchange.id))
-      .filter(({id: personId, status}) => status === "in" && personId !== viewer.personId).map(({id: personId}) => personId);
+    const takingPart = (await currentParticipants(tx, familyId, exchange.id))
+      .filter(({status}) => status === "in").map(({id: personId}) => personId);
     await tx.update(exchanges).set({status: "closed"}).where(exchangeScope(familyId, exchange.id));
     // A closed exchange retains its details and seal, with no pairing history.
     await tx.delete(assignments).where(assignmentScope(familyId, exchange.id));
     await tx.delete(questions).where(and(eq(questions.familyId, familyId), eq(questions.exchangeId, exchange.id)));
-    await tx.delete(claims).where(eq(claims.familyId, familyId));
+    const cleared = await tx.delete(claims).where(eq(claims.familyId, familyId))
+      .returning({personId: claims.claimerId});
     await tx.delete(drawRuleSnapshots).where(and(
       eq(drawRuleSnapshots.familyId, familyId), eq(drawRuleSnapshots.exchangeId, exchange.id),
     ));
+    const told = [...new Set([...takingPart, ...cleared.map(({personId}) => personId)])];
     await publishDraw(events, tx, {kind: "closed", familyId, exchangeId: exchange.id, version: exchange.version}, told);
   }, "update");
 }

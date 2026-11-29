@@ -603,10 +603,32 @@ it("asks before closing ahead of gift day and tells everyone still in that it cl
   await closeExchange(organizer, exchangeId, {early: true});
 
   expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("closed");
-  // everyone taking part hears it, except the organizer who closed it and anyone who sat this one out
-  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual(ids.slice(1, 6).sort());
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual(ids.slice(0, 6).sort());
   await closeExchange(organizer, exchangeId, {early: true});
-  expect(await drawNoticeIds(familyId, "exchange-closed")).toHaveLength(5);
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toHaveLength(6);
+});
+
+it("notifies active participants and everyone whose claims were cleared, including members sitting out", async () => {
+  const {organizer, viewers, exchangeId, familyId, ids} = await fixture({count: 9, active: 4});
+  await runForFamily(app.db, familyId, async (tx) => {
+    await tx.insert(participants).values({familyId, exchangeId, personId: ids[4], status: "out"});
+    await tx.update(people).set({language: "es"}).where(eq(people.id, ids[4]));
+  });
+  for (const [index, buyer] of [viewers[4], viewers[4], viewers[5], viewers[6]].entries()) {
+    const item = await addListItem(viewers[1], ids[1], {kind: "note", title: `Gift ${index}`});
+    await claimItem(buyer, item.id, {bought: true, wrapped: true});
+  }
+  await runForFamily(app.db, familyId, (tx) => tx.update(people).set({removedAt: new Date()})
+    .where(sql`${people.id} in (${ids[3]}::uuid, ${ids[6]}::uuid)`));
+
+  await closeExchange(organizer, exchangeId);
+
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual([ids[0], ids[1], ids[2], ids[4], ids[5]].sort());
+  expect(await admin.db.select().from(claims).where(eq(claims.familyId, familyId))).toEqual([]);
+  const [notice] = await admin.db.select({language: outbox.language}).from(outbox).where(and(
+    eq(outbox.familyId, familyId), eq(outbox.personId, ids[4]), eq(outbox.template, "exchange-closed"),
+  ));
+  expect(notice.language).toBe("es");
 });
 
 it("closes on or after gift day, or with no gift day, without asking twice", async () => {
