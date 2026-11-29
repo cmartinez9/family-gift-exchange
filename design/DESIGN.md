@@ -327,7 +327,7 @@ Each card has a track one step darker (`--card-track`, `--card-track-next`, `--c
 | Lead | 19 / 400 / 27 | The sentence under a title |
 | Row title | 19 / 700 / 27 | A row in a grouped card |
 | Body | 18 / 500 / 25 | Every other sentence; 600 to 700 for status lines and small buttons |
-| Tab | 17 / 500, 700 active | Tab labels; also the system-styled Face ID label |
+| Tab | 17 / 500, 700 active | Tab labels ([compact layout](#accessibility)); also the system-styled Face ID label |
 | Label | 13 / 800 caps / +0.06em | Only Home's season label and list counts ("4 THINGS") |
 | Keypad | 30 / 500 | PIN digits |
 
@@ -341,7 +341,7 @@ The supported glyphs and their grid live in [`STITCHED_ALPHABET`](../src/compone
 - **Colour:** yarn white on red or pine. Never ink, never on a yarn-white or gold card.
 
 ### Named rules
-**The 18px Floor Rule.** Every sentence is 18px or more. Only labels (13), tabs (17) and nothing else go smaller.
+**The 18px Floor Rule.** Every sentence is 18px or more. Only labels and tabs go smaller; see [The one scale](#the-one-scale) and [Accessibility](#accessibility) for their sizes.
 
 **The Stitched Moments Rule.** Stitches are for names, numbers and moments. Never for instructions, buttons, labels or avatars.
 
