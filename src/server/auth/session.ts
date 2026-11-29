@@ -114,7 +114,7 @@ export async function createSession(
     familyId, id, personId, actingAs: personId, deviceHash, deviceKind, passkeyId,
     hadOrganizerAccess: person.role === "organizer" || person.role === "co_organizer",
     tokenHash: digest(token), createdAt: now, expiresAt: new Date(now.getTime() + (lend?.seconds ?? seasonSeconds) * 1000),
-    // a borrowed phone is never one of this person's own
+    // Lending a phone must not bypass later new-device PIN restrictions.
     ...(lend ? {lentBySessionId: lend.lenderSessionId, trusted: false} : {}),
   });
   return {id, cookie: `${familyId}.${id}.${token}`};

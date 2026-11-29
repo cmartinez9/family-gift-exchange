@@ -62,7 +62,6 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
     withFamily(viewer.familyId, (tx) => ownSessionIds(tx, viewer)),
     faceIdPinWindow(viewer),
   ]);
-  // your own phone, before or after signing out, and your own key on a relative's phone are not "other devices"
   const openings = allOpenings.filter(({sessionId}) => !mine.has(sessionId));
   const notices = await getTranslations("getIn.notices");
   const shortDevice = (kind: string | null) => notices(`device.${kind && ["iphone", "ipad", "android", "computer", "other"].includes(kind) ? kind : "unknown"}` as Parameters<typeof notices>[0])

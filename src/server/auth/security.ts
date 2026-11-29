@@ -8,6 +8,12 @@ import {revalidateViewer} from "./session";
 
 type AccountEventKind = Exclude<typeof authEvents.$inferSelect.kind, "keyOpenedElsewhere">;
 
+/**
+ * Prevent self-reports after returning on the same browser or using the borrowed-phone flow. Only a
+ * keyDisputed event linked to that borrowed session or its redeemed key removes the borrowed protection;
+ * an unrelated later dispute must not expose it. This classification does not grant trusted-device status.
+ * Regression coverage: tests/integration/own-openings.test.ts.
+ */
 export async function ownSessionIds(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "personId" | "sessionId">) {
   const {familyId, personId, sessionId} = viewer;
   const mine = await tx.select({
@@ -40,7 +46,6 @@ export async function account(tx: FamilyTransaction, viewer: Viewer) {
   )).where(and(eq(authEvents.familyId, familyId), eq(authEvents.personId, personId), ne(authEvents.kind, "keyOpenedElsewhere")))
     .orderBy(desc(authEvents.at)).limit(50);
   const mine = await ownSessionIds(tx, viewer);
-  // a sign-in of yours, on this device or through your own key on a relative's phone, is not someone else's
   const activity = rows.map((event) => ({...event, own: event.sessionId !== null && mine.has(event.sessionId)}));
   return {name: person?.displayName ?? "", helpers, activity};
 }

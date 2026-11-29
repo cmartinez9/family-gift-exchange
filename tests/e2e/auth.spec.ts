@@ -95,6 +95,8 @@ test("sets up the family, joins by key, switches devices, disputes a session and
     await memberPage.getByRole("link", {name: /signed in as you/}).click();
     await memberPage.getByRole("button", {name: "That wasn't me"}).click();
     await expect(memberPage.getByRole("dialog").getByText(/^We'll sign out that .+ and anything linked to it\.$/)).toBeVisible();
+    await settled(memberPage);
+    await memberPage.screenshot({path: test.info().outputPath("notice-report-confirm.png")});
     await memberPage.getByRole("dialog").getByRole("button", {name: "Yes, report it", exact: true}).click();
     await expect(memberPage.getByRole("status").filter({hasText: "was signed out"})).toBeVisible();
     await otherPage.goto("/en/account");
@@ -141,6 +143,8 @@ test("registers a discoverable credential and signs in from the bare app address
     await page.getByRole("button", {name: "Sign in with Face ID"}).click();
     // Face ID opens on Home; for a few minutes after, You offers a new PIN
     await expectHome(page);
+    await page.waitForLoadState("networkidle");
+    await settled(page);
     await page.screenshot({path: test.info().outputPath("face-id-sign-in-home.png"), fullPage: true});
     await page.goto("/en/account");
     await expect(page.getByRole("heading", {name: "Northstar", exact: true})).toBeVisible();
@@ -194,6 +198,8 @@ test("a shared browser asks who is using it before offering an enrolled relative
     await expect(page.getByRole("heading", {name: "Enter your PIN"})).toBeVisible();
     await typePin(page, "4268");
     await expectHome(page);
+    await page.waitForLoadState("networkidle");
+    await settled(page);
     await page.screenshot({path: test.info().outputPath("shared-marco-pin-home.png"), fullPage: true});
     await signOut(page);
     await page.goto(`/en/sign-in?family=${familyId}&all=1`);

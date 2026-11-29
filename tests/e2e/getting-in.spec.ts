@@ -220,6 +220,12 @@ test("coming back: the shared iPad, a wrong PIN, forgetting it, and a rest", asy
   await expect(page.getByRole("link", {name: t.back.pin, exact: true})).toBeVisible();
   await shot(page, "f10-10_1");
 
+  // The bare address must also keep a single remembered, unenrolled person on the PIN path.
+  await page.goto("/en");
+  await expect(page.getByRole("button", {name: en.auth.signInFaceId})).toHaveCount(0);
+  await expect(page.getByRole("link", {name: t.back.pin, exact: true})).toBeVisible();
+  await shot(page, "single-unenrolled-bare-address");
+
   const stranger = await browser.newContext({viewport: phone, reducedMotion: "reduce", ignoreHTTPSErrors: true});
   try {
     const guess = await stranger.newPage();
