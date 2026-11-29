@@ -8,6 +8,7 @@ import {recordId} from "./inputs";
 import {changeParticipation, reportPair, runDraw} from "./lifecycle";
 import {memberDrawStatus, revealMyPerson} from "./member";
 import {answerQuestion, askYourPerson, listOwnQuestions} from "./questions";
+import type {QuestionLanguage} from "./suggestions";
 import {practiceFamilies} from "./schema";
 import {auditedDraw, liveRoster, loadExchange, loadPairs} from "./store";
 
@@ -138,10 +139,10 @@ export async function practiceSeason(viewer: DrawViewer) {
   }, false);
 }
 
-export async function practiceMemberView(viewer: DrawViewer, personId: string) {
+export async function practiceMemberView(viewer: DrawViewer, personId: string, language: QuestionLanguage = "en") {
   const subject = await practiceContext(viewer, personId);
   const status = await memberDrawStatus(subject.viewer, subject.exchangeId);
-  const questions = status.status === "ready" ? await listOwnQuestions(subject.viewer, subject.exchangeId) : null;
+  const questions = status.status === "ready" ? await listOwnQuestions(subject.viewer, subject.exchangeId, language) : null;
   return {status, questions};
 }
 
@@ -151,7 +152,7 @@ export type PracticeCommand =
   | {kind: "participation"; personId: string; status: "in" | "out"; expectedVersion: number}
   | {kind: "reveal"; as: string; expectedVersion: number}
   | {kind: "report"; as: string; expectedVersion: number}
-  | {kind: "ask"; as: string; expectedVersion: number; text: string}
+  | {kind: "ask"; as: string; expectedVersion: number; text: string; suggestion?: string | null}
   | {kind: "answer"; as: string; expectedVersion: number; questionId: string; text: string};
 
 export function practiceCommand(
@@ -176,7 +177,7 @@ export async function practiceCommand(owner: DrawViewer, command: PracticeComman
     case "report":
       return reportPair(viewer, exchangeId, command.expectedVersion);
     case "ask":
-      return askYourPerson(viewer, exchangeId, command.expectedVersion, command.text);
+      return askYourPerson(viewer, exchangeId, command.expectedVersion, command.text, command.suggestion);
     case "answer":
       return answerQuestion(viewer, exchangeId, command.questionId, command.expectedVersion, command.text);
   }

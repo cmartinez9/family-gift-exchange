@@ -7,6 +7,7 @@ import {questionText, recordId} from "./inputs";
 import {ownParticipant} from "./member";
 import {questions} from "./schema";
 import {encryptionKey, sealText} from "./sealing";
+import {questionInLanguage, storedQuestion, type QuestionLanguage} from "./suggestions";
 import {
   auditedDraw, authorizeSealedSubject, checkVersion, loadExchange, loadRecipient, loadSnapshot,
   requireOpen, type Exchange,
@@ -37,8 +38,10 @@ async function authorizeQuestions(tx: FamilyTransaction, viewer: DrawViewer, id:
   return {exchange, seen: participant.seenVersion === exchange.version};
 }
 
-export async function askYourPerson(viewer: DrawViewer, id: string, expectedVersion: number, input: string) {
-  const text = questionText(input);
+export async function askYourPerson(
+  viewer: DrawViewer, id: string, expectedVersion: number, input: string, suggestion?: string | null,
+) {
+  const text = storedQuestion(questionText(input), suggestion);
   return auditedDraw(viewer, async (tx, decrypt) => {
     const {exchange, seen} = await authorizeQuestions(tx, viewer, id);
     checkVersion(exchange, expectedVersion);
@@ -58,7 +61,8 @@ export async function askYourPerson(viewer: DrawViewer, id: string, expectedVers
   });
 }
 
-export async function listOwnQuestions(viewer: DrawViewer, id: string) {
+/** Questions in the reader's language: a question idea reads in `language`, typed words as written. */
+export async function listOwnQuestions(viewer: DrawViewer, id: string, language: QuestionLanguage = "en") {
   return auditedDraw(viewer, async (tx, decrypt) => {
     const {exchange} = await authorizeQuestions(tx, viewer, id);
     const outgoing = await tx.select().from(questions).where(and(
@@ -74,7 +78,9 @@ export async function listOwnQuestions(viewer: DrawViewer, id: string) {
       version: exchange.version,
       outgoing: outgoing.map((row) => ({
         id: row.id,
-        text: decrypt.open("question-outbox", binding(row, "question-text"), Buffer.from(row.text, "base64")),
+        text: questionInLanguage(
+          decrypt.open("question-outbox", binding(row, "question-text"), Buffer.from(row.text, "base64")), language,
+        ),
         answer: row.answer === null ? null : decrypt.open(
           "question-outbox", binding(row, "question-answer"), Buffer.from(row.answer, "base64"),
         ),
@@ -85,7 +91,9 @@ export async function listOwnQuestions(viewer: DrawViewer, id: string) {
         if (recipient !== viewer.actingAs) return [];
         return [{
           id: row.id,
-          text: decrypt.open("question-inbox", binding(row, "question-text"), Buffer.from(row.text, "base64")),
+          text: questionInLanguage(
+            decrypt.open("question-inbox", binding(row, "question-text"), Buffer.from(row.text, "base64")), language,
+          ),
           answered: row.answeredAt !== null,
         }];
       }),

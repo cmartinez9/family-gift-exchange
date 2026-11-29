@@ -28,6 +28,7 @@ export type Outgoing = {id: string; text: string; answer: string | null};
 type Person = {id: string; name: string; list?: PersonList; nudged?: boolean};
 
 const SUGGESTIONS = ["size", "color", "have"] as const;
+type Suggestion = (typeof SUGGESTIONS)[number];
 
 /**
  * Your person: the reveal the first time, then their page — pine, because only you may see it.
@@ -279,7 +280,7 @@ function AskSheet({open, onClose, context, name}: {open: boolean; onClose: () =>
   const t = useTranslations("draw");
   const ui = useTranslations("ui");
   const [text, setText] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Suggestion | null>(null);
   const [state, submit, pending] = useActionState(
     (previous: FormState, data: FormData) => memberAction(context, {kind: "ask"}, previous, data), {});
   const id = useId();
@@ -308,8 +309,14 @@ function AskSheet({open, onClose, context, name}: {open: boolean; onClose: () =>
         ))}
       </div>
       <form id={id} action={submit} className="flex flex-col gap-3.5">
-        <TextArea label={t("askLabel")} name="text" required maxLength={500} rows={3} value={text}
-          onChange={(event) => setText(event.target.value)} />
+        {/* the idea, not its words: the reader sees it in their own language */}
+        <input type="hidden" name="suggestion" value={picked ?? ""} />
+        <TextArea label={t("askLabel")} hint={t("person.askLanguageNote")} name="text" required maxLength={500} rows={3} value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            // edited words are sent exactly as written
+            if (picked && event.target.value !== t(`person.suggestionText.${picked}`)) setPicked(null);
+          }} />
         {state.error && <ErrorBlock title={state.error} />}
         <Button type="submit" variant="card" icon="message" disabled={pending}>{t("askButton")}</Button>
       </form>

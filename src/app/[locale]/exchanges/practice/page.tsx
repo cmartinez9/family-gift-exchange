@@ -26,7 +26,7 @@ export default async function PracticePage({searchParams}: {searchParams: Promis
   const t = await getTranslations("draw");
 
   if (as) {
-    const result = await drawPage(practiceMemberView(owner, as));
+    const result = await drawPage(practiceMemberView(owner, as, (await getLocale()) === "es" ? "es" : "en"));
     let content: ReactNode;
     let subjectName: string | undefined;
     if (result instanceof DrawError) {

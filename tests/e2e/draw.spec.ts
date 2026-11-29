@@ -6,7 +6,10 @@ import {connectDatabase} from "../../src/server/db/database";
 import {families} from "../../src/server/db/schema";
 import {practiceFamilies} from "../../src/server/draw/schema";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {settle} from "../helpers/largest-text";
 import {openPerson} from "../helpers/open-person";
+import en from "../../messages/en.json" with {type: "json"};
+import es from "../../messages/es.json" with {type: "json"};
 
 async function newOrganizer(page: Page) {
   const name = `The Snowbell Family ${randomUUID().slice(0, 6)}`;
@@ -96,6 +99,44 @@ test("runs a private practice season through the browser", async ({page, browser
     await page.screenshot({path: info.outputPath("closed-practice.png"), fullPage: true});
   } finally {
     await visitor.close();
+    await removeFamily(family.id);
+  }
+});
+
+test("shows a question idea tapped in Spanish to its reader in English", async ({page}, info) => {
+  await page.emulateMedia({reducedMotion: "reduce"});
+  const family = await newOrganizer(page);
+  try {
+    await page.getByRole("link", {name: "Exchanges"}).click();
+    await page.getByRole("link", {name: "Practice exchange"}).click();
+    await page.getByRole("button", {name: "Start practice"}).click();
+    await page.getByRole("button", {name: "Draw names"}).click();
+    const pairing = await page.getByRole("listitem").filter({hasText: /^Pinewisp gives to /}).innerText();
+    const recipient = pairing.replace("Pinewisp gives to ", "");
+    const asker = (await page.getByRole("link", {name: "Pinewisp", exact: true}).getAttribute("href"))!;
+    const reader = (await page.getByRole("link", {name: recipient, exact: true}).getAttribute("href"))!;
+    const inLocale = (href: string, locale: "en" | "es") => `/${locale}${href.replace(/^\/(en|es)(?=\/)/, "")}`;
+
+    // the asker reads in Spanish and taps “¿Qué talla?”
+    await page.goto(inLocale(asker, "es"));
+    expect(await openPerson(page)).toBe(recipient);
+    await page.getByRole("button", {name: es.draw.person.ask.replace("{name}", recipient)}).click();
+    await expect(page.getByText(es.draw.person.askLanguageNote, {exact: true})).toBeVisible();
+    await page.getByRole("button", {name: es.draw.person.suggestions.size}).click();
+    await expect(page.getByLabel(es.draw.askLabel)).toHaveValue(es.draw.person.suggestionText.size);
+    await settle(page);
+    await page.screenshot({path: info.outputPath("question-idea-es.png")});
+    await page.getByRole("button", {name: es.draw.askButton}).click();
+    await expect(page.locator('[data-question="waiting"]')).toContainText(es.draw.person.suggestionText.size);
+
+    // the reader reads in English: the idea arrives in English, with nothing of the Spanish
+    await page.goto(inLocale(reader, "en"));
+    await page.getByRole("link", {name: en.draw.person.answer, exact: true}).click();
+    await expect(page.getByText(en.draw.person.suggestionText.size, {exact: true})).toBeVisible();
+    expect(await page.content()).not.toContain(es.draw.person.suggestionText.size);
+    await settle(page);
+    await page.screenshot({path: info.outputPath("question-idea-en.png"), fullPage: true});
+  } finally {
     await removeFamily(family.id);
   }
 });

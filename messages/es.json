@@ -723,6 +723,7 @@
       "askNote": "{name} no sabrá que eres tú.",
       "askSheet": "Pregúntale a {name}",
       "askSheetLead": "No sabrá que eres tú. Solo tú ves la respuesta.",
+      "askLanguageNote": "Una idea de pregunta le llega en su idioma. Lo que escribas se envía tal cual.",
       "suggestionsLabel": "Ideas de preguntas",
       "suggestions": {
         "size": "¿Qué talla?",
