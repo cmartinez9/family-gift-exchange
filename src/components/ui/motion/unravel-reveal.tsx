@@ -331,15 +331,15 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   const finish = useCallback((instant: boolean, time = performance.now()) => {
     const s = state.current;
     s.done = true;
-    s.knit = null;
     progress.current?.setAttribute("aria-valuenow", "100");
     if (instant) {
       cancelAnimationFrame(frames.current.loop);
       s.running = false;
     } else {
       s.cut = time;
-      s.cutFrom = s.end;
+      s.cutFrom = s.knit?.at.at(-1) ?? s.end;
     }
+    s.knit = null;
     setPhase("revealed");
     setAnnounce(`${labels.lead} ${latest.current.given ?? ""}`);
     haptic("success");
@@ -415,6 +415,14 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
     finish(true);
   }, [finish, qa]);
 
+  const measureNeedle = useCallback((): Point[] => {
+    const svg = nameSvg.current, host = stage.current, needle = latest.current.nameStitches;
+    if (!svg || !host || !needle.length) return [];
+    const box = svg.getBoundingClientRect(), origin = host.getBoundingClientRect();
+    const scale = box.width / (svg.viewBox.baseVal?.width || box.width || 1) || 1;
+    return needle.map(({cx, cy}) => [box.left - origin.left + cx * scale, box.top - origin.top + cy * scale]);
+  }, []);
+
   const knitName = useCallback((time = performance.now()) => {
     const s = state.current;
     if (s.opened) return;
@@ -431,17 +439,9 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
     timers.current.push(window.setTimeout(() => {
       if (gift.current) gift.current.style.visibility = "hidden";
     }, DURATION.unravelStitch + 60));
-    // where each stitch of the name sits on the stage, read once
-    const svg = nameSvg.current, host = stage.current, needle = latest.current.nameStitches;
-    let at: Point[] = [];
-    if (svg && host && needle.length) {
-      const box = svg.getBoundingClientRect(), origin = host.getBoundingClientRect();
-      const scale = box.width / (svg.viewBox.baseVal?.width || box.width || 1) || 1;
-      at = needle.map(({cx, cy}) => [box.left - origin.left + cx * scale, box.top - origin.top + cy * scale]);
-    }
-    s.knit = {start: time + GLIDE, from: s.end, stitches: qa<SVGPathElement>(".fge-nm"), at, shown: 0};
+    s.knit = {start: time + GLIDE, from: s.end, stitches: qa<SVGPathElement>(".fge-nm"), at: measureNeedle(), shown: 0};
     run();
-  }, [qa, run]);
+  }, [measureNeedle, qa, run]);
   const knitRef = useRef(knitName);
   useLayoutEffect(() => {
     knitRef.current = knitName;
@@ -505,11 +505,14 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
     drawYarn(performance.now(), 16);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(([entry]) => {
       s.width = entry.contentRect.width || s.width;
+      if (s.knit) s.knit.at = measureNeedle();
       if (!s.running && !s.done) drawYarn(performance.now(), 16);
     });
     if (host) observer?.observe(host);
+    window.addEventListener("blur", release);
     return () => {
       observer?.disconnect();
+      window.removeEventListener("blur", release);
       // Effect replay can follow the first input. Stop user-started motion only after a real unmount.
       queueMicrotask(() => {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- the live ref distinguishes effect replay from a real unmount
@@ -518,7 +521,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
         pending.forEach((timer) => window.clearTimeout(timer));
       });
     };
-  }, [drawYarn]);
+  }, [drawYarn, measureNeedle, release]);
 
   const title = phase === "holding" || phase === "short" || phase === "paused" ? labels.holding
     : phase === "watching" || phase === "revealed" ? labels.watching : labels.ready;
@@ -561,7 +564,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
           }
           begin();
         }}
-        onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+        onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onBlur={release}
         onContextMenu={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           if ((event.key === " " || event.key === "Enter") && !event.repeat) {
