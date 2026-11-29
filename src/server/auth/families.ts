@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {and, asc, count, desc, eq, gt, inArray, isNull, sql} from "drizzle-orm";
+import {and, asc, count, desc, eq, gt, inArray, isNull, ne, sql} from "drizzle-orm";
 import type {Locale} from "@/i18n/routing";
 import type {FamilyTransaction} from "../db/database";
 import {claims, exchanges, families, households, keepApart, participants, people} from "../db/schema";
@@ -57,6 +57,24 @@ export async function signInFamily(tx: FamilyTransaction, familyId: string) {
     helpNames: members.map(({id, name}) => ({id, name})),
     organizers: await organizerContacts(tx, familyId),
   };
+}
+
+/**
+ * For an organizer's Home: who is waiting for a new PIN, newest first. Empty for anyone else, and for
+ * an organizer helping someone. Their own request is for the other organizer to answer.
+ */
+export async function waitingPinResets(tx: FamilyTransaction, viewer: Viewer) {
+  if (!await isManager(tx, viewer)) return [];
+  return tx.selectDistinctOn([pinResetRequests.personId], {
+    personId: pinResetRequests.personId, name: people.displayName, at: pinResetRequests.requestedAt,
+  }).from(pinResetRequests)
+    .innerJoin(people, and(eq(people.familyId, pinResetRequests.familyId), eq(people.id, pinResetRequests.personId)))
+    .where(and(
+      eq(pinResetRequests.familyId, viewer.familyId), isNull(pinResetRequests.answeredAt),
+      ne(pinResetRequests.personId, viewer.personId), isNull(people.removedAt),
+    ))
+    .orderBy(pinResetRequests.personId, desc(pinResetRequests.requestedAt))
+    .then((rows) => rows.sort((a, b) => b.at.getTime() - a.at.getTime()));
 }
 
 export async function readiness(tx: FamilyTransaction, viewer: Viewer, now: Date) {

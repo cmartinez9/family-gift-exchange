@@ -11,6 +11,7 @@ import {
   DrawError, drawFeasibility, dryRunDraw, editExchange, listExchanges, listOwnQuestions, memberDrawStatus, myPerson,
   organizerExchange, ownRevealOpenings, practiceCommand, practiceMemberView, practiceSeason,
   previewAsMember, repairDisputedReveals, reportPair, revealMyPerson, runDraw, setKeepApart, setParticipants, startPractice,
+  unansweredQuestionCount,
   type DrawEvents, type DrawViewer, type ExchangeDetails,
 } from "../../src/server/draw";
 import {issueKey, issueOrganizerKey, redeemKey, signInDevice, signInWithPin, type Device} from "../../src/server/auth/access";
@@ -459,7 +460,12 @@ it("protects anonymous questions and only returns the answer to the asker", asyn
   const opened = await revealMyPerson(asker, exchangeId, 1);
   const recipient = viewers.find(({personId}) => personId === opened.person.id)!;
   const bystander = viewers.find(({personId}) => personId !== asker.personId && personId !== recipient.personId)!;
+  expect(await unansweredQuestionCount(recipient, exchangeId)).toBe(0);
   const {id} = await askYourPerson(asker, exchangeId, 1, "Favorite color?");
+  // the recipient is told, without the asker or the question; Home counts it until it is answered
+  expect(await drawNoticeIds(familyId, "question-asked")).toEqual([recipient.personId]);
+  for (const viewer of [asker, bystander]) expect(await unansweredQuestionCount(viewer, exchangeId)).toBe(0);
+  expect(await unansweredQuestionCount(recipient, exchangeId)).toBe(1);
   expect(await listOwnQuestions(recipient, exchangeId)).toEqual({
     version: 1, incoming: [{id, text: "Favorite color?", answered: false}], outgoing: [],
   });
@@ -469,6 +475,7 @@ it("protects anonymous questions and only returns the answer to the asker", asyn
   await answerQuestion(recipient, exchangeId, id, 1, "Moonlight blue");
   await expect(answerQuestion(recipient, exchangeId, id, 1, "Second answer")).rejects.toMatchObject({code: "alreadyAnswered"});
   expect(await drawNoticeIds(familyId, "question-answered")).toEqual([asker.personId]);
+  expect(await unansweredQuestionCount(recipient, exchangeId)).toBe(0);
   expect(await listOwnQuestions(asker, exchangeId)).toEqual({
     version: 1, outgoing: [{id, text: "Favorite color?", answer: "Moonlight blue"}], incoming: [],
   });

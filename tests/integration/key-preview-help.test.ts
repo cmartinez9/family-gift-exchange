@@ -121,8 +121,10 @@ it("leaves the key fully usable however often the preview is fetched", async () 
 it("gives revoked, used, expired, unknown and looked-after keys the generic preview", async () => {
   const f = await fixture();
   const preview = (token: string, at = now) => tx(f.familyId, (t) => keyPreview(t, f.familyId, token, at));
-  const spare = await f.issue();
+  // a key of another kind, so it is not the same key shown again
+  const spare = await f.issue(f.rosa, "qr");
   const current = await f.issue();
+  expect(spare.id).not.toBe(current.id);
   await expect(preview(spare.token!)).resolves.toMatchObject({name: "Rosa"});
   await expect(preview(current.token!, new Date(current.expiresAt.getTime() + 1))).resolves.toBeNull();
   // opening one key uses it up and revokes the spare

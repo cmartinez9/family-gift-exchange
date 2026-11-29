@@ -33,7 +33,13 @@
     "youHelp": "You help {name}",
     "offline": "No connection. You can still look around.",
     "backOnline": "You’re back online.",
-    "tapToRead": "Tap to read it"
+    "tapToRead": "Tap to read it",
+    "resetTitle": "{count, plural, one {{name} asked for a new PIN} other {# people asked for a new PIN}}",
+    "resetLead": "Check it’s really them, then send a new key.",
+    "resetButton": "{count, plural, one {Send {name} a new key} other {See who asked}}",
+    "questionTitle": "A question for you",
+    "questionLead": "{count, plural, one {Someone has a question for you. Only they see your answer.} other {Someone has # questions for you. Only they see your answers.}}",
+    "questionButton": "Answer"
   },
   "ui": {
     "tabs": {
@@ -459,6 +465,10 @@
         "title": "The gift budget changed",
         "body": "Open the app to see the new budget."
       },
+      "question-asked": {
+        "title": "Someone has a question for you",
+        "body": "Open the exchange to answer it. You won’t know who asked."
+      },
       "question-answered": {
         "title": "Your question was answered",
         "body": "Open the exchange to read the answer."
@@ -540,6 +550,7 @@
       "unread": "Unread",
       "markRead": "Mark as read",
       "resetRequests": "View PIN reset requests",
+      "answerQuestion": "Answer it",
       "heading": "Notices",
       "lead": "Also on your lock screen, once the app is on your home screen.",
       "you": "You"

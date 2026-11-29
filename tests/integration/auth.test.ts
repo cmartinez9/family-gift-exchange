@@ -12,7 +12,7 @@ import {claimItem, getGettingList, setClaimTick} from "../../src/server/lists/cl
 import {
   allowCodeTry, disputeUsedKey, inspectKey, issueKey, lockFamily, markKeySent, redeemKey, requestPinReset, signInWithPin, type Device
 } from "../../src/server/auth/access";
-import {addMembers, createFamily, saveMember, readiness, signInFamily, changeCoOrganizer, saveHousehold, removeMember} from "../../src/server/auth/families";
+import {addMembers, createFamily, saveMember, readiness, signInFamily, changeCoOrganizer, saveHousehold, removeMember, waitingPinResets} from "../../src/server/auth/families";
 import {authEvents, authLimits, passkeys, personalKeys, pinCredentials, pinResetRequests, sessionDisputes, sessions} from "../../src/server/auth/schema";
 import {findViewer, parseSession, digest, secret} from "../../src/server/auth/session";
 import {account, actFor, disputeEvent, disputeSession, endSessions, listKeyDisputes, listSessionDisputes} from "../../src/server/auth/security";
@@ -222,10 +222,14 @@ it("gets reset requests onto the board and replaces the old PIN only on activati
   const original = (requireIssuedKey(await f.issue())).token!;
   const initial = (await f.redeem(original, makeDevice())).session!;
   const member = (await resolve(initial.cookie))!;
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, f.viewer))).resolves.toEqual([]);
   for (let i = 0; i < 4; i++) await tx(f.familyId, (t) => requestPinReset(t, f.familyId, f.personId, makeDevice(), now));
   const board = await tx(f.familyId, (t) => readiness(t, f.viewer, now));
   expect(board?.requests).toHaveLength(3);
   await expect(tx(f.familyId, (t) => readiness(t, member, now))).resolves.toBeNull();
+  // the organizer's Home names the one person waiting, once; nobody else's Home shows it
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, f.viewer))).resolves.toEqual([{personId: f.personId, name: "Snowbit", at: now}]);
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, member))).resolves.toEqual([]);
   await expect(tx(f.familyId, (t) => issueKey(t, member, f.personId, "reset", pepper, now))).resolves.toEqual({error: "forbidden"});
   const reset = requireIssuedKey(await f.issue("reset"));
   expect((await tx(f.familyId, (t) => readiness(t, f.viewer, now)))?.requests).toHaveLength(3);
@@ -237,6 +241,7 @@ it("gets reset requests onto the board and replaces the old PIN only on activati
   const activation = await f.redeem(replacement.token!, makeDevice(), false, now, newPin);
   expect(activation).toHaveProperty("session");
   expect((await tx(f.familyId, (t) => readiness(t, f.viewer, now)))?.requests).toHaveLength(0);
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, f.viewer))).resolves.toEqual([]);
   await expect(resolve(initial.cookie)).resolves.toBeNull();
   await expect(resolve(otherSession.cookie)).resolves.toBeNull();
   await expect(resolve(activation.session!.cookie)).resolves.toMatchObject({personId: f.personId});

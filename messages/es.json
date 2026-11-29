@@ -33,7 +33,13 @@
     "youHelp": "Ayudas a {name}",
     "offline": "Sin conexión. Igual puedes mirar.",
     "backOnline": "Ya tienes conexión.",
-    "tapToRead": "Toca para leerlo"
+    "tapToRead": "Toca para leerlo",
+    "resetTitle": "{count, plural, one {{name} pidió un PIN nuevo} other {# personas pidieron un PIN nuevo}}",
+    "resetLead": "Confirma que de verdad es esa persona y luego envíale una llave nueva.",
+    "resetButton": "{count, plural, one {Enviarle una llave nueva a {name}} other {Ver quién lo pidió}}",
+    "questionTitle": "Una pregunta para ti",
+    "questionLead": "{count, plural, one {Alguien tiene una pregunta para ti. Solo esa persona verá tu respuesta.} other {Alguien tiene # preguntas para ti. Solo esa persona verá tus respuestas.}}",
+    "questionButton": "Responder"
   },
   "ui": {
     "tabs": {
@@ -459,6 +465,10 @@
         "title": "Cambió el presupuesto de los regalos",
         "body": "Abre la aplicación para ver el nuevo presupuesto."
       },
+      "question-asked": {
+        "title": "Alguien tiene una pregunta para ti",
+        "body": "Abre el intercambio para responderla. No sabrás quién la hizo."
+      },
       "question-answered": {
         "title": "Respondieron a tu pregunta",
         "body": "Abre el intercambio para leer la respuesta."
@@ -540,6 +550,7 @@
       "unread": "Sin leer",
       "markRead": "Marcar como leída",
       "resetRequests": "Ver solicitudes para restablecer el PIN",
+      "answerQuestion": "Responderla",
       "heading": "Avisos",
       "lead": "También en tu pantalla bloqueada, cuando la aplicación esté en tu pantalla de inicio.",
       "you": "Tú"

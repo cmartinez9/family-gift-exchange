@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {and, eq, isNull} from "drizzle-orm";
+import {and, eq, isNull, ne} from "drizzle-orm";
 import type {FamilyTransaction} from "../db/database";
 import {drawEvents} from "../messages/events";
 import {authorizeSubject, DrawError, type DrawViewer} from "./access";
@@ -9,7 +9,7 @@ import {questions} from "./schema";
 import {encryptionKey, sealText} from "./sealing";
 import {questionInLanguage, storedQuestion, type QuestionLanguage} from "./suggestions";
 import {
-  auditedDraw, authorizeSealedSubject, checkVersion, loadExchange, loadRecipient, loadSnapshot,
+  auditedDraw, authorizeSealedSubject, checkVersion, InvalidSeal, loadExchange, loadRecipient, loadSnapshot,
   requireOpen, type Exchange,
 } from "./store";
 
@@ -57,8 +57,34 @@ export async function askYourPerson(
       recipientSealed: sealText(key, binding(row, "question-recipient"), recipient),
       text: sealText(key, binding(row, "question-text"), text).toString("base64"),
     });
+    await drawEvents.questionAsked({familyId: viewer.familyId, personId: recipient}, tx);
     return {id: row.id};
   });
+}
+
+/**
+ * How many of the questions for the viewer's profile are still unanswered, for Home. Zero when they
+ * are not taking part in a drawn exchange. It says nothing about who asked.
+ */
+export async function unansweredQuestionCount(viewer: DrawViewer, id: string) {
+  try {
+    return await auditedDraw(viewer, async (tx, decrypt) => {
+      const {exchange} = await authorizeQuestions(tx, viewer, id);
+      const waiting = await tx.select({
+        id: questions.id, familyId: questions.familyId, exchangeId: questions.exchangeId,
+        askerId: questions.askerId, drawVersion: questions.drawVersion, recipientSealed: questions.recipientSealed,
+      }).from(questions).where(and(
+        questionScope(viewer, exchange), isNull(questions.answeredAt), ne(questions.askerId, viewer.actingAs),
+        eq(questions.drawVersion, exchange.version),
+      ));
+      return waiting.filter((row) =>
+        decrypt.open("question-inbox", binding(row, "question-recipient"), row.recipientSealed) === viewer.actingAs).length;
+    });
+  } catch (error) {
+    // Home stays available when there is no drawn exchange for them or it needs recovery.
+    if (error instanceof DrawError || error instanceof InvalidSeal) return 0;
+    throw error;
+  }
 }
 
 /** Resolve sealed templates before either question projection leaves the draw module. */

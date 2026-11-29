@@ -14,4 +14,4 @@ export {memberDrawStatus, myPerson, ownRevealOpenings, repairDisputedReveals, re
 export {
   practiceCommand, practiceMemberView, practiceSeason, startPractice, type PracticeCommand,
 } from "./practice";
-export {answerQuestion, askYourPerson, listOwnQuestions} from "./questions";
+export {answerQuestion, askYourPerson, listOwnQuestions, unansweredQuestionCount} from "./questions";
