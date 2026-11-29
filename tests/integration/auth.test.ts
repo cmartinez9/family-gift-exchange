@@ -272,6 +272,18 @@ it("gets reset requests onto the board and replaces the old PIN only on activati
   expect(activity.map(({kind}) => kind)).toEqual(expect.arrayContaining(["keyUsed", "resetPrepared", "resetSent", "resetUsed"]));
 });
 
+it("omits pending PIN reset requests once an unjoined member has a helper", async () => {
+  const f = await fixture();
+  await expect(tx(f.familyId, (t) => requestPinReset(t, f.familyId, f.personId, makeDevice(), now)))
+    .resolves.toEqual({success: "resetRequested"});
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, f.viewer)))
+    .resolves.toEqual([{personId: f.personId, name: "Snowbit", at: now}]);
+  await expect(tx(f.familyId, (t) => saveMember(t, f.viewer, f.personId, {
+    name: "Snowbit", language: "es", helperId: f.viewer.personId, householdId: null,
+  }))).resolves.toBeNull();
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, f.viewer))).resolves.toEqual([]);
+});
+
 it("clears historical device trust on reset without changing previous revocation times", async () => {
   const f = await fixture();
   const phone = makeDevice();

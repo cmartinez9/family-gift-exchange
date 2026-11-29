@@ -71,7 +71,7 @@ export async function waitingPinResets(tx: FamilyTransaction, viewer: Viewer) {
     .innerJoin(people, and(eq(people.familyId, pinResetRequests.familyId), eq(people.id, pinResetRequests.personId)))
     .where(and(
       eq(pinResetRequests.familyId, viewer.familyId), isNull(pinResetRequests.answeredAt),
-      ne(pinResetRequests.personId, viewer.personId), isNull(people.removedAt),
+      ne(pinResetRequests.personId, viewer.personId), isNull(people.removedAt), isNull(people.helperId),
     ))
     .orderBy(pinResetRequests.personId, desc(pinResetRequests.requestedAt))
     .then((rows) => rows.sort((a, b) => b.at.getTime() - a.at.getTime()));
