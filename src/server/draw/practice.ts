@@ -170,7 +170,8 @@ export async function practiceCommand(owner: DrawViewer, command: PracticeComman
     case "close":
       return closeExchange(viewer, exchangeId);
     case "participation":
-      return changeParticipation(viewer, exchangeId, command.personId, command.status, command.expectedVersion);
+      // practice shows every match anyway, so a late joiner needs no extra confirmation
+      return changeParticipation(viewer, exchangeId, command.personId, command.status, command.expectedVersion, {revealing: true});
     case "reveal":
       return revealMyPerson(viewer, exchangeId, command.expectedVersion);
     case "report":

@@ -580,7 +580,8 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
     await asker.locator("summary").filter({hasText: /^Dropouts and late joiners$/}).click();
     await asker.getByRole("button", {name: "Add Person G to the draw", exact: true}).click();
     await asker.getByRole("button", {name: "Yes, add Person G", exact: true}).click();
-    await expect(asker.getByText(/^[34] of 6 have opened their person\.$/)).toBeVisible();
+    // three of the five change, so none of them can work out who Person G has; Person A, who adds them, keeps theirs
+    await expect(asker.getByText(/^[12] of 6 have opened their person\.$/)).toBeVisible();
     await capture(asker, info, "late-join-preserves-unaffected-openings");
     const actual = new Map<string, string>();
     for (const index of [0, 1, 2, 3, 4, 6]) {
@@ -589,7 +590,8 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
     expect(new Set(actual.values()).size).toBe(6);
     expect([...actual.values()]).not.toContain("Person F");
     const beforeJoin = new Map([["Person A", "Person B"], ["Person B", "Person C"], ["Person C", "Person D"], ["Person D", "Person E"], ["Person E", "Person A"]]);
-    expect([...beforeJoin].filter(([giver, target]) => actual.get(giver) !== target)).toHaveLength(1);
+    expect([...beforeJoin].filter(([giver, target]) => actual.get(giver) !== target)).toHaveLength(3);
+    expect(actual.get("Person A")).toBe("Person B");
     await asker.goto(f.manage);
     await asker.locator("summary").filter({hasText: /^Replace the entire draw$/}).click();
     await asker.getByLabel("Type the confirmation").fill("REDRAW");
@@ -608,5 +610,35 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
     expect(await open(asker, f.member)).not.toBe(beforeReport);
     await expect(asker.getByRole("button", {name: "Something wrong?", exact: true})).toHaveCount(0);
     await capture(asker, info, "member-report-changes-only-once");
+  } finally { await f.close(); }
+});
+
+test("says so before a late join whose only change would let someone work out a match", async ({browser}, info) => {
+  const f = await fixture(browser, 4);
+  try {
+    // A and C share a house, B and D share another: the only way to add E changes one giver, who could tell who E has
+    const homes = await f.database.db.insert(households).values(["Fir House", "Birch House"].map((name) => ({familyId: f.familyId, name})))
+      .returning({id: households.id});
+    const home = f.ids.map((_, index) => homes[index % 2].id);
+    for (const [index, id] of f.ids.entries()) {
+      await f.database.db.update(people).set({householdId: home[index]}).where(and(eq(people.familyId, f.familyId), eq(people.id, id)));
+    }
+    await f.database.db.update(drawRuleSnapshots).set({roster: f.ids.map((id, index) => ({id, helperId: null, householdId: home[index]}))})
+      .where(eq(drawRuleSnapshots.familyId, f.familyId));
+    await f.database.db.insert(people).values({familyId: f.familyId, displayName: "Person E"});
+    const page = f.devices[0].page;
+    const before = await open(page, f.member);
+    await page.goto(f.manage);
+    await page.locator("summary").filter({hasText: /^Dropouts and late joiners$/}).click();
+    await page.getByRole("button", {name: "Add Person E to the draw", exact: true}).click();
+    await page.getByRole("button", {name: "Yes, add Person E", exact: true}).click();
+    await expect(page.getByText(/^With the rules here, there’s no way to add Person E that keeps every match private\./)).toBeVisible();
+    // nothing changed yet: still four in the draw
+    await expect(page.getByText("1 of 4 have opened their person.", {exact: true})).toBeVisible();
+    await capture(page, info, "late-join-revealing-warning");
+    await page.getByRole("button", {name: "Add Person E anyway", exact: true}).click();
+    await expect(page.getByText("1 person already in the exchange has a different match.", {exact: true})).toBeVisible();
+    // the organizer who adds them keeps their own person when someone else can take the change
+    expect(await open(page, f.member)).toBe(before);
   } finally { await f.close(); }
 });

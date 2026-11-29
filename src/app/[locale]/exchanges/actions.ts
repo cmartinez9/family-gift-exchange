@@ -13,7 +13,8 @@ import {
   type ExchangeDetails,
 } from "@/server/draw";
 
-export type FormState = {error?: string; feedback?: string};
+/** `revealing`: adding a late joiner needs a change that could reveal a match; ask before making it. */
+export type FormState = {error?: string; feedback?: string; revealing?: boolean};
 export type PersonItem = {
   id: string; title: string; store: string | null; price: string | null; photo: string | null; note: string | null;
 };
@@ -92,7 +93,7 @@ export async function saveRosterAndContinue(id: string, _previous: FormState, da
 type Management =
   | {kind: "edit" | "dryRun" | "close"}
   | {kind: "draw"; expectedVersion: number; allowSelection?: boolean}
-  | {kind: "participation"; personId: string; status: "in" | "out"; expectedVersion: number};
+  | {kind: "participation"; personId: string; status: "in" | "out"; expectedVersion: number; revealing?: boolean};
 
 export async function manage(id: string, request: Management, _previous: FormState, data: FormData): Promise<FormState> {
   const viewer = await requireViewer();
@@ -114,9 +115,15 @@ export async function manage(id: string, request: Management, _previous: FormSta
         break;
       }
       case "participation": {
-        const {changedGivers} = await changeParticipation(
-          viewer, id, request.personId, request.status, request.expectedVersion,
-        );
+        let changedGivers: number;
+        try {
+          ({changedGivers} = await changeParticipation(
+            viewer, id, request.personId, request.status, request.expectedVersion, {revealing: request.revealing},
+          ));
+        } catch (error) {
+          if (error instanceof DrawError && error.code === "joinRevealing") return {revealing: true};
+          throw error;
+        }
         feedback = t("repairDone", {count: changedGivers});
         break;
       }

@@ -26,7 +26,10 @@ export function ParticipationRows({exchangeId, version, people}: {exchangeId: st
   const ui = useTranslations("ui");
   const [open, setOpen] = useState<Person | null>(null);
   const [shown, setShown] = useState<Person | null>(null);
+  // the private change didn't fit the rules: say what the fallback reveals before it can be confirmed
+  const [revealing, setRevealing] = useState<string | null>(null);
   const person = open ?? shown;
+  const warned = person !== null && revealing === person.id;
   return (
     <>
       <ul className="fge-rows flex flex-col">
@@ -41,6 +44,7 @@ export function ParticipationRows({exchangeId, version, people}: {exchangeId: st
                 onClick={() => {
                   setShown(row);
                   setOpen(row);
+                  setRevealing(null);
                 }}>
                 {t(row.participating ? "dropout" : "join", {name: row.displayName})}
               </Button>
@@ -52,7 +56,9 @@ export function ParticipationRows({exchangeId, version, people}: {exchangeId: st
         <Sheet open={open !== null} onClose={() => setOpen(null)} closeLabel={ui("close")}
           title={person.participating ? t("season.dropoutTitle", {name: person.displayName}) : t("season.joinTitle", {name: person.displayName})}>
           {person.participating ? (
-            <p className="text-body">{t("season.dropoutBody")}</p>
+            <p className="text-body">{t("season.dropoutBody", {name: person.displayName})}</p>
+          ) : warned ? (
+            <Bullet icon="alert">{t("season.joinRevealing", {name: person.displayName})}</Bullet>
           ) : (
             <div className="flex flex-col gap-3">
               <Bullet icon="shuffle">{t("season.joinGets", {name: person.displayName})}</Bullet>
@@ -60,11 +66,18 @@ export function ParticipationRows({exchangeId, version, people}: {exchangeId: st
               <Bullet icon="home">{t("season.joinHouse", {name: person.displayName})}</Bullet>
             </div>
           )}
-          <DrawForm key={person.id} variant={person.participating ? "danger" : "card"} icon={person.participating ? undefined : "plus"}
-            action={manage.bind(null, exchangeId, {
-              kind: "participation", personId: person.id, status: person.participating ? "out" : "in", expectedVersion: version,
-            })}
-            label={person.participating ? t("season.dropoutConfirm", {name: person.displayName}) : t("season.joinConfirm", {name: person.displayName})}
+          <DrawForm key={`${person.id}-${warned}`} variant={person.participating ? "danger" : "card"}
+            icon={person.participating ? undefined : "plus"}
+            action={async (state, data) => {
+              const result = await manage(exchangeId, {
+                kind: "participation", personId: person.id, status: person.participating ? "out" : "in",
+                expectedVersion: version, revealing: warned,
+              }, state, data);
+              if (result.revealing) setRevealing(person.id);
+              return result;
+            }}
+            label={person.participating ? t("season.dropoutConfirm", {name: person.displayName})
+              : t(warned ? "season.joinAnyway" : "season.joinConfirm", {name: person.displayName})}
             onDone={() => setOpen(null)} />
           <TextButton className="self-center" onClick={() => setOpen(null)}>
             {person.participating ? t("season.keepIn", {name: person.displayName}) : t("season.notYet")}

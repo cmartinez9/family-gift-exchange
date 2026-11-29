@@ -18,8 +18,11 @@ export function DrawStep({exchangeId, version, drawn, canDraw, check, sealed}: {
   const [state, submit, pending] = useActionState(
     (previous: FormState, data: FormData) => manage(exchangeId, {kind: "draw", expectedVersion: version}, previous, data), {});
   useEffect(() => {
-    if (state.feedback) haptic("success");
-    else if (state.error) haptic("error");
+    if (state.feedback) {
+      haptic("success");
+      // the sealed screen replaces the check in place: open it at its heading, not where the check was scrolled
+      window.scrollTo({top: 0});
+    } else if (state.error) haptic("error");
   }, [state]);
 
   if (drawn || state.feedback) return sealed;

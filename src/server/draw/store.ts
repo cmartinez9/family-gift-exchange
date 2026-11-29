@@ -6,7 +6,7 @@ import {assignments, drawOpenings, drawRuleSnapshots, questions} from "./schema"
 import {drawSeal, encryptionKey, openText, sealText} from "./sealing";
 import {listSessionDisputes} from "../auth/security";
 import {publishDraw, type DrawEvents} from "./events";
-import {repairDraw} from "./repair";
+import {repairDraw, type JoinPrivacy} from "./repair";
 import {drawRules, solveDraw, type DrawPerson, type KeepApartPair, type Pairs} from "./solver";
 
 export const exchangeFields = {
@@ -307,6 +307,21 @@ export async function privateDrawRepair(
   return repairDraw(rules, previous, givers, checkTime, {observers, seenGivers, questionGivers, fullRedraw})
     ?? repairDraw(rules, previous, givers, checkTime)
     ?? solveDraw(rules, {checkTime});
+}
+
+/** What each person could notice when a late joiner is added; see addToDraw. */
+export async function joinPrivacy(
+  tx: FamilyTransaction, familyId: string, exchange: Exchange, snapshot: RuleSnapshot, actor: string,
+): Promise<JoinPrivacy> {
+  const organizers = await tx.select({id: people.id}).from(people).where(and(
+    eq(people.familyId, familyId), isNull(people.removedAt), inArray(people.role, ["organizer", "co_organizer"]),
+  ));
+  const seenGivers = (await currentParticipants(tx, familyId, exchange.id))
+    .filter(({status, seenVersion}) => status === "in" && seenVersion === exchange.version).map(({id}) => id);
+  const questionGivers = (await tx.selectDistinct({id: questions.askerId}).from(questions)
+    .where(questionScope(familyId, exchange.id))).map(({id}) => id);
+  const keep = snapshot.roster.filter(({id, helperId}) => (helperId ?? id) === actor).map(({id}) => id);
+  return {organizers: organizers.map(({id}) => id), seenGivers, questionGivers, keep};
 }
 
 async function reconcileDisputedReveals(tx: FamilyTransaction, familyId: string, decrypt: DrawDecryptor) {
