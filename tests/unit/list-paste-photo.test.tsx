@@ -210,20 +210,30 @@ it.each([
   expect(alert()).toBe(en.lists.feedback["no-pasted-photo"]);
 });
 
-it("takes a picture pasted into the link field as the photo, not as the link", async () => {
+it.each([false, true])("fills and saves the pasted link text when the clipboard includes an image: %s", async (withImage) => {
+  const read = clipboardHolds({types: ["image/png"], data: {"image/png": copiedPhoto()}});
+  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({})));
   await render(<ItemForm ownerId={ownerId} kind="link" />);
   const field = container.querySelector<HTMLTextAreaElement>('textarea[name="link"]')!;
-  const event = await paste(field, {text: "https://images.example.com/scarf.png", files: [copiedPhoto()]});
+  const text = "Scarf https://shop.example.com/scarf";
+  const event = await paste(field, {text, files: withImage ? [copiedPhoto()] : []});
   expect(event.defaultPrevented).toBe(true);
-  expect(picture()).toBe("blob:pasted");
-  expect(field.value).toBe("");
-  expect(fetch).not.toHaveBeenCalled();
+  expect(field.value).toBe(text);
+  expect(picture()).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledWith(`/en/lists/${ownerId}/link-preview`, expect.objectContaining({
+    method: "POST", body: JSON.stringify({link: text}),
+  }));
+  expect((await savedForm()).get("link")).toBe(text);
 });
 
-it("leaves a pasted link or note text alone", async () => {
+it.each(["title", "note"])("leaves text pasted into the %s field to the browser even alongside an image", async (name) => {
+  const read = clipboardHolds({types: ["image/png"], data: {"image/png": copiedPhoto()}});
   await render(<ItemForm ownerId={ownerId} kind="link" />);
-  const note = container.querySelector<HTMLTextAreaElement>('textarea[name="note"]')!;
-  const event = await paste(note, {text: "Forest green"});
+  const field = container.querySelector(`[name="${name}"]`)!;
+  const event = await paste(field, {text: "Forest green", files: [copiedPhoto()]});
   expect(event.defaultPrevented).toBe(false);
   expect(picture()).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
 });

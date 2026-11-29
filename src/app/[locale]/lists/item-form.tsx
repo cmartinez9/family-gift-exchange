@@ -57,11 +57,6 @@ function newItemKind(kind: ItemKind, editing: boolean, form: FormData): ItemKind
   return kind === "note" && !editing && photo instanceof Blob && photo.size > 0 ? "photo" : kind;
 }
 
-/** The first picture in a paste, such as a product photo the person copied in Safari or a store app. */
-function pastedPicture(data: DataTransfer | null) {
-  return [...data?.files ?? []].find((file) => file.type.startsWith("image/"));
-}
-
 /**
  * Reads a copied picture when the person asks for it. iPhone Safari shows its own Paste bubble first. Null
  * when the clipboard holds no picture, or the browser can't read it or the person declines.
@@ -249,22 +244,12 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   );
 
   return (
-    <form action={submit} onReset={(event) => event.preventDefault()} className="flex flex-col gap-4" data-item-form={mode}
-      onPaste={(event) => {
-        // A picture pasted into any field of the form becomes the item's photo.
-        const file = kind === "note" || preparing ? undefined : pastedPicture(event.clipboardData);
-        if (!file) return;
-        event.preventDefault();
-        if (photoInput.current) photoInput.current.value = "";
-        void takePhoto(file);
-      }}>
+    <form action={submit} onReset={(event) => event.preventDefault()} className="flex flex-col gap-4" data-item-form={mode}>
       {kind === "link" && (
         <>
           <TextArea id={`${ids}-link`} label={t("url")} hint={t("linkHint")} name="link" rows={2} value={link} required maxLength={3000}
             onChange={(event) => changeLink(event.currentTarget.value)}
             onPaste={(event) => {
-              // A copied picture can carry its own address as text; it's the photo, not the item's link.
-              if (pastedPicture(event.clipboardData)) return;
               const input = event.clipboardData.getData("text");
               if (!input) return;
               event.preventDefault();
