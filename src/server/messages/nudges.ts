@@ -19,9 +19,14 @@ type NudgeViewer = Pick<Viewer, "familyId" | "personId" | "actingAs" | "sessionI
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Every nudge for a person on one exchange day shares this key, so the outbox keeps only the first. */
+/** Every list or sizes nudge for a person on one exchange day shares this key, so the outbox keeps only the first. */
 export function nudgeKey(exchangeId: string, day: string) {
   return `list-nudge:${exchangeId}:${day}`;
+}
+
+/** The reminder to open your person has its own daily key, so a same-day list or sizes nudge never swallows it. */
+export function personNudgeKey(exchangeId: string, day: string) {
+  return `person-nudge:${exchangeId}:${day}`;
 }
 
 async function nudgeTarget(tx: FamilyTransaction, familyId: string, exchangeId: string, personId: string, kind: "organizer" | "viewed") {
@@ -102,21 +107,22 @@ export async function nudgeList(viewer: NudgeViewer, exchangeId: unknown, person
 }
 
 /**
- * Keep opening state private: valid organizer calls return "sent" even for empty batches and
- * same-day repeats. Never return target identities or counts, or reuse them in per-person controls.
+ * Keep opening state private: valid organizer calls return "sent" even for empty batches. A same-day
+ * repeat, by any organizer, returns "already" whoever has opened, so it says nothing about anyone.
+ * Never return target identities or counts, or reuse them in per-person controls.
  * See tests/integration/nudges.test.ts for organizer-response privacy regressions.
  */
-export async function nudgeUnopened(viewer: NudgeViewer, exchangeId: unknown, now = new Date()): Promise<Exclude<NudgeResult, "already">> {
+export async function nudgeUnopened(viewer: NudgeViewer, exchangeId: unknown, now = new Date()): Promise<NudgeResult> {
   if (typeof exchangeId !== "string" || !uuid.test(exchangeId)) return "unavailable";
   const {familyId} = viewer;
   const day = todayInExchangeCalendar(now);
-  const result = await withFamily(familyId, async (tx): Promise<Exclude<NudgeResult, "already">> => {
+  const result = await withFamily(familyId, async (tx): Promise<NudgeResult> => {
     if (!await isManager(tx, viewer)) return "forbidden";
     const scope = and(eq(exchanges.familyId, familyId), eq(exchanges.id, exchangeId));
     const [exchange] = await tx.select({version: exchanges.drawVersion, nudgedOn: exchanges.personNudgedOn}).from(exchanges)
       .where(and(scope, gt(exchanges.drawVersion, 0), ne(exchanges.status, "closed"))).for("update");
     if (!exchange) return "unavailable";
-    if (exchange.nudgedOn && exchange.nudgedOn >= day) return "sent";
+    if (exchange.nudgedOn && exchange.nudgedOn >= day) return "already";
     await tx.update(exchanges).set({personNudgedOn: day}).where(scope);
     const targets = await tx.select({personId: people.id, language: people.language}).from(participants)
       .innerJoin(people, and(eq(people.familyId, participants.familyId), eq(people.id, participants.personId)))
@@ -125,7 +131,7 @@ export async function nudgeUnopened(viewer: NudgeViewer, exchangeId: unknown, no
         isNull(people.removedAt), or(isNull(participants.seenVersion), ne(participants.seenVersion, exchange.version)),
       ));
     await enqueueMessages(tx, targets.map(({personId, language}) => ({
-      familyId, personId, language, template: "person-nudge", dedupeKey: nudgeKey(exchangeId, day),
+      familyId, personId, language, template: "person-nudge", dedupeKey: personNudgeKey(exchangeId, day),
     })));
     return "sent";
   });

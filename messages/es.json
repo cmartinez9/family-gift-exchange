@@ -902,6 +902,7 @@
       "remindUnopened": "Recordar que descubran a su persona",
       "unopenedNudgeHint": "Un aviso privado para quienes aún no descubren a su persona. Una vez al día por intercambio.",
       "unopenedNudgeSent": "Avisos enviados",
+      "unopenedNudgeAlready": "Los avisos de hoy ya salieron. Puedes mandar más mañana.",
       "remindChat": "Recordarle al chat familiar"
     },
     "keys": {

@@ -902,6 +902,7 @@
       "remindUnopened": "Remind people to open their person",
       "unopenedNudgeHint": "A private reminder for anyone who hasn’t opened their person. Once a day for this exchange.",
       "unopenedNudgeSent": "Reminders sent",
+      "unopenedNudgeAlready": "Today’s reminders already went out. You can send more tomorrow.",
       "remindChat": "Remind the group chat"
     },
     "keys": {
