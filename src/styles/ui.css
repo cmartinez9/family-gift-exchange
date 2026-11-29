@@ -297,18 +297,19 @@ html:has(dialog.fge-sheet-dialog[open]) {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.fge-gift .fge-kr {
+/* a stitch the yarn end reaches is pulled up into the strand, toward where the end is going (--pull: -1 or 1) */
+.fge-gift .fge-ks {
   transform-box: fill-box;
-  transform-origin: 100% 50%;
+  transform-origin: 50% 0%;
   transition:
     transform var(--motion-unravel) var(--ease-unravel),
-    opacity var(--motion-unravel) ease-in;
+    opacity calc(var(--motion-unravel) * 0.7) ease-in;
 }
-.fge-gift .fge-kr[data-gone="true"] {
-  transform: translateY(-10px) scaleX(0.04);
+.fge-gift .fge-ks[data-gone="true"] {
+  transform: translate(calc(var(--pull, 1) * 7px), -9px) rotate(calc(var(--pull, 1) * -28deg)) scale(0.55, 0.2);
   opacity: 0;
 }
-.fge-gift .fge-kr {
+.fge-gift .fge-ks {
   @variant reduce-motion {
     transition: none;
   }

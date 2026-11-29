@@ -13,6 +13,7 @@ import {Switch, TextField, Tick} from "@/components/ui/inputs";
 import {BudgetMeasure, ItemCard} from "@/components/ui/item-card";
 import {FairIsleBand, KnitField} from "@/components/ui/knit/knit-svg";
 import {KnitMotif} from "@/components/ui/knit/knit-motif";
+import {MOTIFS} from "@/components/ui/knit/knit";
 import {StitchedText} from "@/components/ui/knit/stitched-text";
 import {ModeBanner} from "@/components/ui/mode-banner";
 import {ClaimCard} from "@/components/ui/motion/claim";
@@ -400,6 +401,10 @@ describe("motion and feedback", () => {
     expect(progress.getAttribute("aria-label")).toBe("Unravelling");
     expect(progress.getAttribute("aria-valuenow")).toBe("0");
     expect(container.querySelectorAll(".fge-kr")).toHaveLength(16);
+    // one element per stitch, so the yarn end can pull them out one at a time
+    const giftStitches = MOTIFS.gift.join("").replace(/\./g, "").length;
+    expect(container.querySelectorAll(".fge-ks")).toHaveLength(giftStitches);
+    expect(container.querySelectorAll(".fge-ks[data-gone='true']")).toHaveLength(0);
     expect(container.querySelector("[data-reveal-next]")?.hasAttribute("inert")).toBe(true);
 
     // reduced motion: the gift opens at once on a tap
@@ -408,6 +413,7 @@ describe("motion and feedback", () => {
     await act(async () => tap.click());
     expect(container.querySelector("[data-reveal]")?.getAttribute("data-reveal")).toBe("revealed");
     expect(progress.getAttribute("aria-valuenow")).toBe("100");
+    expect(container.querySelectorAll(".fge-ks[data-gone='false']")).toHaveLength(0);
     expect(container.querySelectorAll(".fge-nm[data-on='true']").length).toBeGreaterThan(0);
     expect(container.textContent).toContain("You're giving to BETO");
   });
@@ -428,8 +434,20 @@ describe("motion and feedback", () => {
     });
 
     await key("keydown");
+    // The yarn end works along the top row stitch by stitch: part way through, only some stitches are out.
+    await act(async () => vi.advanceTimersByTime(800));
+    const gone = () => container.querySelectorAll(".fge-ks[data-gone='true']").length;
+    const total = container.querySelectorAll(".fge-ks").length;
+    expect(gone()).toBeGreaterThan(0);
+    expect(gone()).toBeLessThan(total);
+    expect(container.querySelectorAll(".fge-kr[data-gone='true']").length).toBeGreaterThan(0);
+    await key("keyup");
+    const kept = gone();
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(gone()).toBe(kept);
+    await key("keydown");
     // The last animation frame before completion falls within the rounding gap (99.5–100%).
-    const beforeCompletion = Math.floor(DURATION.unravelPerGift / 16) * 16;
+    const beforeCompletion = Math.floor(DURATION.unravelPerGift / 16) * 16 - 800;
     await act(async () => vi.advanceTimersByTime(beforeCompletion));
     expect(progress.getAttribute("aria-valuenow")).toBe("99");
     await key("keyup");
