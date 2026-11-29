@@ -20,7 +20,7 @@ async function family(browser: Browser) {
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   const familyId = randomUUID();
   const exchangeId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
-  const ids = Array.from({length: 4}, () => randomUUID());
+  const ids: string[] = Array.from({length: 4}, () => randomUUID());
   const names = ["Cedar", "Lucia", "Sofia", "Birch"];
   const giftDay = todayInExchangeCalendar(new Date());
   const contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
