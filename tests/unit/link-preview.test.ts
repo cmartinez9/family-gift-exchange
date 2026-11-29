@@ -362,6 +362,20 @@ describe("store pages", () => {
     expect(readProductMetadata(html, new URL("https://shop.example.com/dp/B0CHWRXH8B")).image).toBeUndefined();
   });
 
+  it("reads Amazon's buy-box price, not the list price struck out beside it", async () => {
+    const html = await fixture("amazon-price");
+    const page = new URL("https://www.amazon.com/dp/B0FQFB8FMG");
+    expect(readProductMetadata(html, page)).toMatchObject({title: "Apple AirPods Pro 3 Wireless Earbuds", price: "149.00"});
+    // The desktop block alone leaves its screen-reader copy blank; the visible digits still carry the price.
+    const desktop = html.replace(/<div id="corePrice_feature_div"[\s\S]*?<\/div> <\/div> <\/div> <\/div>\n/, "");
+    expect(desktop).not.toContain("corePrice_feature_div");
+    expect(readProductMetadata(desktop, page).price).toBe("149.00");
+    // A product nobody sells new has empty price blocks, and the markup is only trusted on Amazon's own pages.
+    expect(readProductMetadata(await fixture("amazon-product"), new URL("https://www.amazon.com/dp/B0CHWRXH8B")).price)
+      .toBeUndefined();
+    expect(readProductMetadata(html, new URL("https://shop.example.com/dp/B0FQFB8FMG")).price).toBeUndefined();
+  });
+
   it("uses Amazon's largest listed picture when there is no high-resolution address", async () => {
     const html = (await fixture("amazon-product")).replace(/ data-old-hires="[^"]*"/, "");
     expect(readProductMetadata(html, new URL("https://www.amazon.com/dp/B0CHWRXH8B")).image)

@@ -31,8 +31,42 @@ function largestImage(value: string | undefined) {
   }
 }
 
+const classes = (element: DefaultTreeAdapterTypes.Element) => attribute(element, "class")?.split(/\s+/) ?? [];
+
+/** The first element at or under `node`, in page order, that `test` accepts. */
+function find(
+  node: DefaultTreeAdapterTypes.Node, test: (element: DefaultTreeAdapterTypes.Element) => boolean,
+): DefaultTreeAdapterTypes.Element | undefined {
+  if ("tagName" in node && test(node)) return node;
+  if (!("childNodes" in node)) return;
+  for (const child of node.childNodes) {
+    const found = find(child, test);
+    if (found) return found;
+  }
+}
+
+/** The ids of Amazon's buy-box price blocks, the main one first. A product nobody sells new leaves them empty. */
+export const amazonPriceIds = ["corePrice_feature_div", "corePriceDisplay_desktop_feature_div", "corePrice_desktop"];
+
 /**
- * Amazon's name, picture and brand can live in page markup without Open Graph or JSON-LD.
+ * The price Amazon asks in its buy box: its "price to pay", never the struck-out list price beside it. The
+ * screen-reader copy can be blank, and then the visible digits carry it.
+ */
+function amazonPrice({ids}: PageParts) {
+  for (const id of amazonPriceIds) {
+    const block = ids.get(id);
+    const price = block && find(block, (element) =>
+      classes(element).some((name) => name === "priceToPay" || name === "apex-pricetopay-value"));
+    if (!price) continue;
+    const spoken = find(price, (element) => classes(element).includes("a-offscreen"));
+    const shown = find(price, (element) => attribute(element, "aria-hidden") === "true");
+    const text = words(spoken && deepText(spoken)) ?? words(shown && deepText(shown))?.replace(/\s+/g, "");
+    if (text) return text;
+  }
+}
+
+/**
+ * Amazon's name, picture, price and brand can live in page markup without Open Graph or JSON-LD.
  */
 function amazonPage({ids}: PageParts): StoreFields {
   const picture = ids.get("landingImage") ?? ids.get("imgBlkFront") ?? ids.get("ebooksImgBlkFront");
@@ -42,6 +76,7 @@ function amazonPage({ids}: PageParts): StoreFields {
     title: words(ids.has("productTitle") ? deepText(ids.get("productTitle")!) : undefined),
     image: webImage(attribute(picture, "data-old-hires")) ?? webImage(largestImage(attribute(picture, "data-a-dynamic-image"))) ??
       webImage(attribute(picture, "src")),
+    price: displayPrice(amazonPrice({ids}), "USD"),
     brand: asText(brand),
   };
 }
