@@ -37,6 +37,8 @@ async function budgetForm(page: Page, locale: "en" | "es" = "en") {
 
 async function setBudget(page: Page, value: string) {
   const field = await budgetForm(page);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(page.viewportSize()!.width);
   await field.fill(value);
   // Submit from the field: mobile Chromium can stall hit-testing the button after scrolling.
   await field.press("Enter");
@@ -74,7 +76,8 @@ test("organizer can set and clear budgets before a draw and edit drawn and locke
     expect(await state(f.exchangeId)).toMatchObject({budget_amount: null});
     await setBudget(page, "25");
 
-    for (const name of ["Snowstep", "Brighttwig", "Lanternseed"]) {
+    // Every possible recipient has a long stitched name, regardless of the random draw.
+    for (const name of ["Cedarstone", "Winterrose", "Lanternseed"]) {
       await page.goto("/en/family");
       const section = page.locator("details").filter({has: page.locator("summary").filter({hasText: /^Add a person$/})});
       await section.locator("summary").click();

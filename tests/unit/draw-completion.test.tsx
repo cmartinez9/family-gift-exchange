@@ -36,6 +36,7 @@ vi.mock("@/i18n/navigation", () => ({
 const {default: DrawPage} = await import("../../src/app/[locale]/exchanges/[exchangeId]/manage/draw/page");
 const {default: ExchangeDetailsPage} = await import("../../src/app/[locale]/exchanges/[exchangeId]/manage/details/page");
 const {default: PeoplePage} = await import("../../src/app/[locale]/exchanges/[exchangeId]/manage/people/page");
+const {manage} = await import("../../src/app/[locale]/exchanges/actions");
 let container: HTMLDivElement;
 let root: Root;
 
@@ -106,6 +107,18 @@ it("keeps an undrawn open exchange ready to draw", async () => {
   expect(draw.disabled).toBe(false);
   expect(container.querySelector('a[href="/family/keys"]')).toBeNull();
   expect(drawFeasibility).toHaveBeenCalledOnce();
+});
+
+it("goes straight from Draw names to the seal without showing anyone's names", async () => {
+  vi.mocked(manage).mockResolvedValue({feedback: en.draw.drawDone});
+  await render("open", 0);
+  const draw = [...container.querySelectorAll("button")].find((button) => button.textContent === en.draw.drawNames)!;
+  await act(async () => draw.closest("form")!.requestSubmit());
+  expect(manage).toHaveBeenCalledWith("exchange", {kind: "draw", expectedVersion: 0}, {}, expect.any(FormData));
+  expect(container.querySelector("h1")?.textContent).toBe(en.draw.setup.sealedTitle);
+  // no ceremony, no loop through the roster, and no name in any order
+  expect(container.querySelector("[data-ceremony], [data-person]")).toBeNull();
+  for (const name of ["Organizer", "Alex", "Sam", "Rosa", "Leo"]) expect(container.textContent).not.toContain(name);
 });
 
 it.each([

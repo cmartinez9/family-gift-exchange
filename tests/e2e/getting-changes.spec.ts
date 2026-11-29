@@ -304,6 +304,8 @@ test("shows changed titles, cleared details and a different page at the same sto
     const original = page.getByRole("article", {name: "Cozy slipper socks"});
     await original.getByRole("button", {name: lists.claim}).click();
     await expect(original.getByText(lists.mine, {exact: true})).toBeVisible();
+    // The claim label is optimistic; save the comparison baseline before Ana edits.
+    await expect(original).toHaveAttribute("aria-busy", "false");
     await withDatabase(familyId, (tx) => tx.update(items).set({
       title: "Purple slipper socks", note: null, price: null,
       url: "https://shop.example.com/slippers-purple", updatedAt: new Date(),

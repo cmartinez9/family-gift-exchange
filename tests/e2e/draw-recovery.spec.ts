@@ -411,7 +411,6 @@ test("uses a valid multi-loop fallback when keep-apart rules make one loop impos
     const page = f.devices[0].page;
     await page.goto(`${f.manage}/draw`);
     await page.getByRole("button", {name: "Draw names", exact: true}).click();
-    // reduced motion skips the ceremony straight to the seal
     await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
     await page.getByRole("link", {name: "Check the sealed draw", exact: true}).click();
     await expect(page.getByRole("heading", {name: "The sealed draw passes all the rules."})).toBeVisible();

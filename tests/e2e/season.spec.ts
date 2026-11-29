@@ -177,8 +177,9 @@ for (const language of ["en", "es"] as const) {
       await page.getByRole("link", {name: draw.setup.nextDraw}).click();
       await expect(page.getByRole("heading", {name: draw.ready, exact: true})).toBeVisible();
       await page.getByRole("button", {name: draw.drawNames, exact: true}).click();
-      await page.getByRole("button", {name: draw.setup.skip, exact: true}).click();
       await expect(page.getByRole("heading", {name: draw.setup.sealedTitle, exact: true})).toBeVisible();
+      // the organizer goes straight to the seal: no animation, and no name that could hint at who has whom
+      for (const name of roster) await expect(page.locator("main").getByText(name)).toHaveCount(0);
       await page.goto(manageUrl);
       const openedCount = (seen: number, total: number) => draw.seen.replace("{seen}", String(seen)).replace("{total}", String(total));
       await expect(page.getByText(openedCount(0, 5))).toBeVisible();

@@ -405,7 +405,7 @@ An ink pill, at least 60px high, with a gold icon, an 18px message and an option
 A soft disc with the person's initial in ink (Rubik 800 at 44% of the size): track tone on a card, yarn white on the ground. 44 to 64px. Neutral on purpose, so colour keeps its meaning.
 
 ### Knit renderer
-The round-3 renderer, unchanged: each chart cell is a V of two lens-shaped leaves. Motifs: snowflake, gift (with a gold ribbon), lock (gold body), tree, check, dot. Fair Isle bands (zigzag on Home at 4.6px cells, trees on the greeting, snowflake under the revealed name) run full bleed and never carry text. Tone-on-tone knit appears only on the missing-picture tile, the loading tile, the claim tag and the draw's knitted panel.
+The round-3 renderer, unchanged: each chart cell is a V of two lens-shaped leaves. Motifs: snowflake, gift (with a gold ribbon), lock (gold body), tree, check, dot. Fair Isle bands (zigzag on Home at 4.6px cells, trees on the greeting, snowflake under the revealed name) run full bleed and never carry text. Tone-on-tone knit appears only on the missing-picture tile, the loading tile, and the claim tag.
 
 ### Iconography
 One set: line icons on a 24px grid, round caps and joins, 2.2 to 2.4 stroke, 20 to 24px. White on the ground, ink or pine on cards. Pair icons with words, except the back, close and heart discs, which are 48px targets; placement follows the [enlarged-text reflow rules](#accessibility). Seasonal pictures are knit motifs, never line icons.
@@ -435,7 +435,7 @@ Interface motion is quick and explains where you went; the moments are slow and 
 
 **The claim:** the card dyes pine from the button outward (clip-path circle, 440ms), and a knitted tag drops 70px on its strand and swings 20, -11, 7, -3, 5 degrees over 1000ms on cubic-bezier(0.25, 0.8, 0.3, 1). Undo lifts the tag 40px in 320ms and the dye recedes.
 
-**The draw:** one yarn loop draws itself through the six snowflakes in 2.4s, touching each person in turn (a tick each); a knitted panel covers it row by row in 1.3s (28 steps); the loop and panel fade and the lock knits itself in; then the seal. "Skip the animation" is always there.
+**The draw:** follow the [organizer's draw flow](../README.md#run-an-exchange).
 
 **Opening a key:** the link preview grows into the app in 460ms, then "HI ROSA!" knits in.
 
@@ -458,7 +458,7 @@ On the web this is `navigator.vibrate` where it exists; iPhone Safari has no web
 - Every sentence 18px or more; every target 48px or more.
 - Text only on flat colour: the red or pine ground, yarn blocks, tracks. Never on knit.
 - Every hold has a visible tap path, and the hold works from the keyboard.
-- Every ceremony has "Skip the animation" and a reduced-motion version.
+- Every ceremony has a reduced-motion version.
 - State is always in words as well as colour.
 - At the largest text size, use the narrow layout (`max-[299px]` in components; global overrides in [`tokens.css`](../src/styles/tokens.css)). Stack tab icons over labels and keep cards' colour meaning. Give words room to wrap between words and keep content within the screen:
   - The edge and card sides tighten, and headings use the compact sizes defined by the global overrides; every sentence keeps its typography role size.

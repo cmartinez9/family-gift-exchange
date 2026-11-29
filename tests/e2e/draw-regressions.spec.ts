@@ -65,7 +65,6 @@ for (const drawn of [false, true]) {
         await page.getByRole("button", {name: en.draw.setup.nextHouses, exact: true}).click();
         await page.getByRole("link", {name: en.draw.setup.nextDraw, exact: true}).click();
         await page.getByRole("button", {name: "Draw names", exact: true}).click();
-        await page.getByRole("button", {name: "Skip the animation"}).click();
         await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
       }
       await page.goto(`${family.manage}/details`);
@@ -182,7 +181,6 @@ test("nonparticipating organizer draws, members retain schedules in both languag
     await page.getByRole("button", {name: "Next: who lives where"}).click();
     await page.getByRole("link", {name: "Next: draw names"}).click();
     await page.getByRole("button", {name: "Draw names", exact: true}).click();
-    await page.getByRole("button", {name: "Skip the animation"}).click();
     await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
     await expect(page.getByText(en.draw.setup.ownPerson)).toHaveCount(0);
     await capture(page, info, "draw-success-with-organizer-sitting-out");
@@ -271,7 +269,6 @@ test("revealed recipient keeps a heading and enlarged organizer navigation fits"
     await expect(page.getByRole("checkbox", {name: "Casey", exact: true})).toBeChecked();
     await page.goto(`${family.manage}/draw`);
     await page.getByRole("button", {name: "Draw names", exact: true}).click();
-    await page.getByRole("button", {name: "Skip the animation"}).click();
     await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
     for (const locale of ["en", "es"] as const) {
       await page.setViewportSize({width: 412, height: 915});
@@ -416,7 +413,6 @@ test("a failed reveal can retry and an already-open recipient updates after thei
     await expect(page.getByRole("checkbox", {name: "Pat", exact: true})).toBeChecked();
     await page.goto(`${family.manage}/draw`);
     await page.getByRole("button", {name: "Draw names", exact: true}).click();
-    await page.getByRole("button", {name: "Skip the animation"}).click();
     await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
     const exchangePath = `/en/exchanges/${family.exchangeId}`;
     await page.goto(exchangePath);
@@ -546,7 +542,6 @@ test("Tell the family opens the draw announcement in English and Spanish", async
     await expect(page.getByRole("checkbox", {name: "Zoe", exact: true})).toBeChecked();
     await page.goto(`${family.manage}/draw`);
     await page.getByRole("button", {name: "Draw names", exact: true}).click();
-    await page.getByRole("button", {name: "Skip the animation"}).click();
     await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
     await page.getByRole("link", {name: "Next: send the keys", exact: true}).click();
     await page.getByRole("link", {name: "Tell the family", exact: true}).click();

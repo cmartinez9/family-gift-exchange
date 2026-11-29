@@ -309,11 +309,6 @@
         "purpose": "I'm getting this."
       },
       {
-        "name": "draw",
-        "value": "loop 2.4s, panel 1.3s in 28 steps, lock knits 9ms a stitch",
-        "purpose": "The draw ceremony; skippable."
-      },
-      {
         "name": "reduced-motion",
         "value": "160ms crossfades; instant reveal; no knitting; fades only",
         "purpose": "Follows prefers-reduced-motion."

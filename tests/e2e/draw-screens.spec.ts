@@ -173,15 +173,10 @@ test("setup: the exchange, who's in, who lives where, and the draw", async ({bro
   await shot(page, "f7-7_8-ready-to-draw");
 
   await page.getByRole("button", {name: "Draw names"}).click();
-  await expect(page.getByRole("heading", {name: "Winding one loop through everyone"})).toBeVisible();
-  await page.waitForTimeout(1500);
-  await page.addStyleTag({content: "nextjs-portal { display: none !important; }"});
-  await page.screenshot({path: `${DIR}/f7-7_9-winding-one-loop.png`});
-  await expect(page.getByRole("heading", {name: "Knitting it closed"})).toBeVisible({timeout: 5000});
-  await page.waitForTimeout(900);
-  await page.screenshot({path: `${DIR}/f7-7_10-knitting-it-closed.png`});
-  await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible({timeout: 8000});
+  // straight to the seal: no animation, and no name that could hint at who has whom
+  await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
   await expect(page.getByText(/^Seal code [A-Z0-9]{4}-[A-Z0-9]{4}$/)).toBeVisible();
+  for (const name of Object.keys(state.ids)) await expect(page.locator("main").getByText(name)).toHaveCount(0);
   await shot(page, "f7-7_11-names-are-drawn");
   void baseURL;
 });
