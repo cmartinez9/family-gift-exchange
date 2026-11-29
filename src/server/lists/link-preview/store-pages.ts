@@ -32,8 +32,7 @@ function largestImage(value: string | undefined) {
 }
 
 /**
- * Amazon's product page has no Open Graph or JSON-LD: its name, picture and brand sit in the page's own
- * markup. Anonymous pages carry no price.
+ * Amazon's name, picture and brand can live in page markup without Open Graph or JSON-LD.
  */
 function amazonPage({ids}: PageParts): StoreFields {
   const picture = ids.get("landingImage") ?? ids.get("imgBlkFront") ?? ids.get("ebooksImgBlkFront");
@@ -74,7 +73,7 @@ export function storePageMetadata(page: URL, parts: PageParts): StoreFields {
   return {};
 }
 
-/** A store's public picture address for a product, used when its page cannot be read. */
+/** A store's public product picture can remain available even when its page image cannot be copied. */
 export type StoreImage = {url: string; minSide: number; type?: RegExp};
 
 export function storeImageFor(store: {icon: string; productId?: string}): StoreImage | undefined {

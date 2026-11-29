@@ -93,6 +93,7 @@ export function cleanLink(input: URL) {
   return url.href;
 }
 
+/** Store-specific cleanup helps reach product pages; never use its result as the saved item link. */
 export function cleanPageLink(input: URL) {
   const host = urlHostname(input);
   const store = storeTrackingKeys.find(([domain]) => host === domain || host.endsWith(`.${domain}`));
