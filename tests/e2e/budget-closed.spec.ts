@@ -38,7 +38,8 @@ async function budgetForm(page: Page, locale: "en" | "es" = "en") {
 async function setBudget(page: Page, value: string) {
   const field = await budgetForm(page);
   await field.fill(value);
-  await page.getByRole("button", {name: en.lists.saveBudget}).click();
+  // Submit from the field: mobile Chromium can stall hit-testing the button after scrolling.
+  await field.press("Enter");
   await expect(page.getByRole("status").filter({hasText: en.lists.saved})).toBeVisible();
 }
 
