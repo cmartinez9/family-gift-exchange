@@ -170,10 +170,18 @@ test("setup: the exchange, who's in, who lives where, and the draw", async ({bro
   await shot(page, "f7-7_6-who-lives-where");
   await page.getByRole("link", {name: "Next: draw names"}).click();
   await expect(page.getByRole("heading", {name: "Ready to draw"})).toBeVisible();
+  // only housemates count as sharing a house, and each looked-after person has one helper
+  await expect(page.getByText("6 people, 5 sharing 2 houses", {exact: true})).toBeVisible();
+  await expect(page.getByText(/^(Tito and Leo|Leo and Tito) kept from their helpers$/)).toBeVisible();
   await shot(page, "f7-7_8-ready-to-draw");
 
+  // on the smallest phone, the sealed screen opens at its heading even after reading down the check
+  await page.setViewportSize({width: 320, height: 568});
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.getByRole("button", {name: "Draw names"}).click();
   // straight to the seal: no animation, and no name that could hint at who has whom
+  await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeInViewport();
+  await page.setViewportSize(phone.viewport);
   await expect(page.getByRole("heading", {name: "Names are drawn"})).toBeVisible();
   await expect(page.getByText(/^Seal code [A-Z0-9]{4}-[A-Z0-9]{4}$/)).toBeVisible();
   for (const name of Object.keys(state.ids)) await expect(page.locator("main").getByText(name)).toHaveCount(0);
@@ -259,10 +267,14 @@ test("during the season: the hub, who's in, a PIN reset, a dropout and a late jo
   await page.locator("summary").filter({hasText: /^Dropouts and late joiners$/}).click();
   await page.getByRole("button", {name: "Beto can’t take part"}).click();
   await expect(page.getByRole("heading", {name: "Beto can’t take part this year?"})).toBeVisible();
+  // a dropout can tell whoever had Beto who Beto had; the sheet says so
+  await expect(page.getByText(/^Whoever had Beto gets a new person, often the one Beto had, so they may work out who that was\./)).toBeVisible();
   await shot(page, "f8-8_5-beto-cant-take-part");
   await page.getByRole("button", {name: "Keep Beto in"}).click();
   await page.getByRole("button", {name: "Add Marta to the draw"}).click();
   await expect(page.getByRole("heading", {name: "Add Marta to the draw?"})).toBeVisible();
+  await expect(page.getByText("Marta gets a person, and a few people already in the exchange get someone new.", {exact: true})).toBeVisible();
+  await expect(page.getByText(/none of them can work out who Marta has, or anyone else’s match\.$/)).toBeVisible();
   await shot(page, "f8-8_6-marta-wants-in");
   await page.keyboard.press("Escape");
   await page.goto(`/es/exchanges/${state.exchangeId}/manage`);

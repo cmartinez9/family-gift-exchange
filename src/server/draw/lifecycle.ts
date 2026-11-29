@@ -6,13 +6,13 @@ import {
 import {publishDraw, type DrawEvents} from "./events";
 import {selectRoster} from "./exchange";
 import {participantIds, recordId} from "./inputs";
-import {insertIntoDraw, removeFromDraw, repairReportedPair} from "./repair";
+import {addToDraw, insertIntoDraw, removeFromDraw, repairReportedPair} from "./repair";
 import {drawReports} from "./schema";
 import {drawSeal, encryptionKey} from "./sealing";
 import {checkRules, inspectDraw, maximumPeople, solveDraw} from "./solver";
 import {
   auditedDraw, authorizeSealedSubject, checkVersion, currentParticipants, disputedGivers, exchangeScope,
-  InvalidSeal, liveRoster, loadDraftRules, loadExchange, loadPairs, loadSnapshot, participantScope, requireOpen,
+  InvalidSeal, joinPrivacy, liveRoster, loadDraftRules, loadExchange, loadPairs, loadSnapshot, participantScope, requireOpen,
   privateDrawRepair, snapshotRules, writeDraw, writeRepair,
 } from "./store";
 
@@ -130,8 +130,14 @@ export async function checkSealedDraw(viewer: DrawViewer, id: string) {
   });
 }
 
+/**
+ * A dropout or late joiner after the draw. A late joiner gets a private change (see addToDraw), or a one-giver
+ * insertion accepted with `revealing` after `joinRevealing`. If the search finds no private change and no valid
+ * insertion exists, this refuses with `repairImpossible` before offering `joinRevealing`.
+ */
 export async function changeParticipation(
-  viewer: DrawViewer, id: string, person: string, status: "in" | "out", expectedVersion: number, events?: DrawEvents,
+  viewer: DrawViewer, id: string, person: string, status: "in" | "out", expectedVersion: number,
+  {events, revealing = false}: {events?: DrawEvents; revealing?: boolean} = {},
 ) {
   requireOrganizer(viewer);
   const familyId = viewer.familyId;
@@ -169,7 +175,15 @@ export async function changeParticipation(
       const {id, helperId, householdId} = member;
       snapshot.roster.push({id, helperId, householdId});
       if (snapshot.roster.length > maximumPeople) throw new DrawError("invalidParticipants");
-      const updated = insertIntoDraw(snapshotRules(snapshot), previous, personId);
+      const rules = snapshotRules(snapshot);
+      const privacy = await joinPrivacy(tx, familyId, exchange, snapshot, viewer.personId);
+      const checkTime = deadline(1500);
+      let updated = addToDraw(rules, previous, personId, privacy, checkTime);
+      if (!updated) {
+        updated = insertIntoDraw(rules, previous, personId, privacy.keep);
+        if (!updated) throw new DrawError("repairImpossible");
+        if (!revealing) throw new DrawError("joinRevealing");
+      }
       return writeRepair(tx, familyId, exchange, snapshot, previous, updated, events);
     }
     snapshot.roster = snapshot.roster.filter(({id}) => id !== personId);

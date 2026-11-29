@@ -19,7 +19,7 @@ import {openPerson as reveal} from "../helpers/open-person";
 
 // Seed only the starting state: a known, encrypted cycle in a disposable database.
 // Reveals, questions, reporting, recovery, and redraws run against the HTTPS app.
-async function fixture(browser: Browser, count: number, organizer = 0, coOrganizer: number | null = null, deviceCount = count) {
+async function fixture(browser: Browser, count: number, organizer = 0, coOrganizer: number | null = null, deviceCount = count, draft = false) {
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   const familyId = randomUUID();
   const exchangeId = randomUUID();
@@ -35,13 +35,14 @@ async function fixture(browser: Browser, count: number, organizer = 0, coOrganiz
   })));
   await database.db.insert(pinCredentials).values(ids.map((personId) => ({familyId, personId, pinHash, joinedAt, changedAt: joinedAt})));
   await database.db.insert(exchanges).values({familyId, id: exchangeId, name: "Recovery Christmas", giftDay: "2023-01-06",
-    status: "drawn", drawVersion: 1, seal: drawSeal(key, familyId, exchangeId, 1, previous),
+    status: draft ? "setup" : "drawn", drawVersion: draft ? 0 : 1,
+    seal: draft ? null : drawSeal(key, familyId, exchangeId, 1, previous),
   });
   await database.db.insert(participants).values(ids.map((personId) => ({familyId, exchangeId, personId, status: "in" as const})));
-  await database.db.insert(drawRuleSnapshots).values({familyId, exchangeId,
+  if (!draft) await database.db.insert(drawRuleSnapshots).values({familyId, exchangeId,
     roster: ids.map((id) => ({id, helperId: null, householdId: null})), keepApart: [],
   });
-  await database.db.insert(assignments).values(ids.map((giverId) => ({familyId, exchangeId, giverId, version: 1,
+  if (!draft) await database.db.insert(assignments).values(ids.map((giverId) => ({familyId, exchangeId, giverId, version: 1,
     recipientSealed: sealText(key, {familyId, exchangeId, giverId, version: 1, field: "assignment"}, previous.get(giverId)!),
   })));
   const contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
@@ -53,8 +54,8 @@ async function fixture(browser: Browser, count: number, organizer = 0, coOrganiz
       reducedMotion: "reduce"});
     contexts.push(context);
     await context.addCookies([
-      {name: "__Host-fge-session", value: session.cookie, url: "https://localhost:3100", secure: true, httpOnly: true, sameSite: "Lax"},
-      {name: "__Host-fge-device", value: token, url: "https://localhost:3100", secure: true, httpOnly: true, sameSite: "Lax"},
+      {name: "__Host-fge-session", value: session.cookie, url: `https://localhost:${process.env.E2E_PORT || "3100"}`, secure: true, httpOnly: true, sameSite: "Lax"},
+      {name: "__Host-fge-device", value: token, url: `https://localhost:${process.env.E2E_PORT || "3100"}`, secure: true, httpOnly: true, sameSite: "Lax"},
     ]);
     const viewer = {familyId, personId: ids[index], actingAs: ids[index], sessionId: session.id, isOrganizer: index === organizer || index === coOrganizer};
     return {page: await context.newPage(), viewer};
@@ -97,7 +98,10 @@ async function reportOpening(page: Page) {
 }
 
 async function capture(page: Page, info: TestInfo, name: string) {
-  await page.screenshot({path: info.outputPath(`${name}.png`), fullPage: true});
+  await page.evaluate(() => document.fonts.ready);
+  // Full-page captures move fixed sheets away from their actual phone viewport.
+  const sheet = await page.getByRole("dialog").isVisible();
+  await page.screenshot({path: info.outputPath(`${name}.png`), fullPage: !sheet, animations: "disabled", scale: "css"});
 }
 
 for (const recovery of ["local repair", "confirmed redraw"] as const) {
@@ -580,7 +584,8 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
     await asker.locator("summary").filter({hasText: /^Dropouts and late joiners$/}).click();
     await asker.getByRole("button", {name: "Add Person G to the draw", exact: true}).click();
     await asker.getByRole("button", {name: "Yes, add Person G", exact: true}).click();
-    await expect(asker.getByText(/^[34] of 6 have opened their person\.$/)).toBeVisible();
+    // three of the five change, so none of them can work out who Person G has; Person A, who adds them, keeps theirs
+    await expect(asker.getByText(/^[12] of 6 have opened their person\.$/)).toBeVisible();
     await capture(asker, info, "late-join-preserves-unaffected-openings");
     const actual = new Map<string, string>();
     for (const index of [0, 1, 2, 3, 4, 6]) {
@@ -589,7 +594,8 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
     expect(new Set(actual.values()).size).toBe(6);
     expect([...actual.values()]).not.toContain("Person F");
     const beforeJoin = new Map([["Person A", "Person B"], ["Person B", "Person C"], ["Person C", "Person D"], ["Person D", "Person E"], ["Person E", "Person A"]]);
-    expect([...beforeJoin].filter(([giver, target]) => actual.get(giver) !== target)).toHaveLength(1);
+    expect([...beforeJoin].filter(([giver, target]) => actual.get(giver) !== target)).toHaveLength(3);
+    expect(actual.get("Person A")).toBe("Person B");
     await asker.goto(f.manage);
     await asker.locator("summary").filter({hasText: /^Replace the entire draw$/}).click();
     await asker.getByLabel("Type the confirmation").fill("REDRAW");
@@ -610,3 +616,169 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
     await capture(asker, info, "member-report-changes-only-once");
   } finally { await f.close(); }
 });
+
+for (const locale of ["en", "es"] as const) {
+test(`${locale}: says so before a late join whose only change would let someone work out a match`, async ({browser}, info) => {
+  const messages = locale === "en" ? en : es;
+  const named = (text: string) => text.replaceAll("{name}", "Person E");
+  const f = await fixture(browser, 4);
+  try {
+    // A and C share a house, B and D share another: the only way to add E changes one giver, who could tell who E has
+    const homes = await f.database.db.insert(households).values(["Fir House", "Birch House"].map((name) => ({familyId: f.familyId, name})))
+      .returning({id: households.id});
+    const home = f.ids.map((_, index) => homes[index % 2].id);
+    for (const [index, id] of f.ids.entries()) {
+      await f.database.db.update(people).set({householdId: home[index]}).where(and(eq(people.familyId, f.familyId), eq(people.id, id)));
+    }
+    await f.database.db.update(drawRuleSnapshots).set({roster: f.ids.map((id, index) => ({id, helperId: null, householdId: home[index]}))})
+      .where(eq(drawRuleSnapshots.familyId, f.familyId));
+    await f.database.db.insert(people).values({familyId: f.familyId, displayName: "Person E"});
+    const page = f.devices[0].page;
+    const before = await open(page, f.member);
+    await page.goto(f.manage.replace("/en/", `/${locale}/`));
+    await page.locator("summary").filter({hasText: messages.draw.participation}).click();
+    await page.getByRole("button", {name: named(messages.draw.join), exact: true}).click();
+    await page.getByRole("button", {name: named(messages.draw.season.joinConfirm), exact: true}).click();
+    await expect(page.getByText(named(messages.draw.season.joinRevealing), {exact: true})).toBeVisible();
+    // nothing changed yet: still four in the draw
+    const [unchanged] = await f.database.db.select({version: exchanges.drawVersion}).from(exchanges).where(eq(exchanges.id, f.exchangeId));
+    expect(unchanged.version).toBe(1);
+    await capture(page, info, `${locale}-late-join-revealing-warning`);
+    await page.getByRole("button", {name: messages.draw.season.notYet, exact: true}).click();
+    await expect(page.getByRole("dialog")).not.toBeVisible();
+    await page.getByRole("button", {name: named(messages.draw.join), exact: true}).click();
+    await expect(page.getByText(named(messages.draw.season.joinRevealing), {exact: true})).toHaveCount(0);
+    await page.getByRole("button", {name: named(messages.draw.season.joinConfirm), exact: true}).click();
+    await expect(page.getByText(named(messages.draw.season.joinRevealing), {exact: true})).toBeVisible();
+    await page.getByRole("button", {name: named(messages.draw.season.joinAnyway), exact: true}).click();
+    await expect(page.getByText(locale === "en" ? "1 person already in the exchange has a different match." : "1 persona que ya participaba recibió un nombre diferente.", {exact: true})).toBeVisible();
+    // the organizer who adds them keeps their own person when someone else can take the change
+    expect(await open(page, f.member)).toBe(before);
+  } finally { await f.close(); }
+});
+}
+
+test("Elena adds Pablo to the QA family without losing Marco or violating the house and helper rules", async ({browser}, info) => {
+  const f = await fixture(browser, 7);
+  try {
+    const names = ["Elena", "Marco", "Sofia", "Lucia", "Diego", "Tomás", "Rosa"];
+    f.names.splice(0, f.names.length, ...names);
+    const [house] = await f.database.db.insert(households).values({familyId: f.familyId, name: "Ortega house"}).returning();
+    const roster = f.ids.map((id, index) => ({id, householdId: [1, 3, 5].includes(index) ? house.id : null, helperId: index === 5 ? f.ids[3] : null}));
+    for (const [index, person] of roster.entries()) await f.database.db.update(people).set({displayName: names[index], householdId: person.householdId, helperId: person.helperId}).where(eq(people.id, person.id));
+    await f.database.db.update(drawRuleSnapshots).set({roster}).where(eq(drawRuleSnapshots.familyId, f.familyId));
+    const [pablo] = await f.database.db.insert(people).values({familyId: f.familyId, displayName: "Pablo"}).returning();
+    f.ids.push(pablo.id);
+    f.names.push("Pablo");
+    const newcomer = await f.device(7);
+    const page = f.devices[0].page;
+    expect(await open(page, f.member)).toBe("Marco");
+    await page.goto(f.manage);
+    await page.locator("summary").filter({hasText: /^Dropouts and late joiners$/}).click();
+    await page.getByRole("button", {name: "Add Pablo to the draw", exact: true}).click();
+    await expect(page.getByText("Pablo gets a person, and a few people already in the exchange get someone new.", {exact: true})).toBeVisible();
+    await expect(page.getByText(en.draw.season.joinOthers.replaceAll("{name}", "Pablo"), {exact: true})).toBeVisible();
+    await capture(page, info, "elena-adds-pablo-private-confirmation");
+    await page.getByRole("button", {name: "Yes, add Pablo", exact: true}).click();
+    await expect(page.getByText("3 people already in the exchange have a different match.", {exact: true})).toBeVisible();
+    const actual = new Map<string, string>();
+    for (const [index, name] of names.entries()) if (index !== 5) actual.set(name, await open(f.devices[index].page, f.member));
+    const helper = f.devices[3].page;
+    await helper.goto("/en/account");
+    await helper.getByRole("button", {name: "Help Tomás", exact: true}).click();
+    await expect(helper.getByRole("heading", {name: "Tomás's person is ready", exact: true})).toBeVisible();
+    actual.set("Tomás", await open(helper, f.member));
+    actual.set("Pablo", await open(newcomer.page, f.member));
+    expect(actual.get("Elena")).toBe("Marco");
+    expect(new Set(actual.values()).size).toBe(8);
+    for (const [giver, recipient] of actual) {
+      expect(giver).not.toBe(recipient);
+      if (["Marco", "Lucia", "Tomás"].includes(giver)) expect(["Marco", "Lucia", "Tomás"]).not.toContain(recipient);
+    }
+    await capture(page, info, "elena-still-gives-to-marco");
+    await capture(newcomer.page, info, "pablo-opens-his-own-person");
+    await info.attach("qa-family-revealed-matches", {body: JSON.stringify(Object.fromEntries(actual), null, 2), contentType: "application/json"});
+  } finally { await f.close(); }
+});
+
+for (const boundary of ["oversized household", "non-private multiple-giver rematch"] as const) {
+  test(`late-join boundary: ${boundary} refuses without offering Add anyway or changing the draw`, async ({browser}, info) => {
+    const f = await fixture(browser, 4, 0, null, 1);
+    try {
+      const [joiner] = await f.database.db.insert(people).values({familyId: f.familyId, displayName: "Person E"}).returning();
+      if (boundary === "oversized household") {
+        const homes = await f.database.db.insert(households).values(["Fir House", "Birch House"].map((name) => ({familyId: f.familyId, name}))).returning();
+        const roster = f.ids.map((id, index) => ({id, helperId: null, householdId: homes[index % 2].id}));
+        for (const person of [...roster, {id: joiner.id, householdId: homes[0].id}]) {
+          await f.database.db.update(people).set({householdId: person.householdId}).where(eq(people.id, person.id));
+        }
+        await f.database.db.update(drawRuleSnapshots).set({roster}).where(eq(drawRuleSnapshots.familyId, f.familyId));
+      } else {
+        await f.database.db.insert(participants).values({familyId: f.familyId, exchangeId: f.exchangeId, personId: joiner.id, status: "out"});
+        const pairs = [1, 3].map((index) => {
+          const [personA, personB] = [joiner.id, f.ids[index]].sort();
+          return {personA, personB};
+        });
+        await f.database.db.insert(keepApart).values(pairs.map((pair) => ({familyId: f.familyId, exchangeId: f.exchangeId, reason: "custom" as const, ...pair})));
+        await f.database.db.update(drawRuleSnapshots).set({keepApart: pairs}).where(eq(drawRuleSnapshots.familyId, f.familyId));
+      }
+      async function persisted() {
+        const [exchange] = await f.database.db.select({version: exchanges.drawVersion, seal: exchanges.seal}).from(exchanges).where(eq(exchanges.id, f.exchangeId));
+        const active = await f.database.db.select({id: participants.personId, status: participants.status}).from(participants).where(eq(participants.exchangeId, f.exchangeId));
+        const rows = await f.database.db.select().from(assignments).where(eq(assignments.exchangeId, f.exchangeId));
+        return {exchange, active, pairs: rows.map((row) => ({giver: row.giverId, recipient: openText(Buffer.from(process.env.E2E_ASSIGNMENT_ENCRYPTION_KEY!, "base64"), {
+          familyId: f.familyId, exchangeId: f.exchangeId, giverId: row.giverId, version: row.version, field: "assignment",
+        }, row.recipientSealed)})).sort((a, b) => a.giver.localeCompare(b.giver))};
+      }
+      const before = await persisted();
+      const page = f.devices[0].page;
+      await page.goto(f.manage);
+      await page.locator("summary").filter({hasText: /^Dropouts and late joiners$/}).click();
+      await page.getByRole("button", {name: "Add Person E to the draw", exact: true}).click();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await page.getByRole("button", {name: "Yes, add Person E", exact: true}).click();
+        await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(en.draw.errors.repairImpossible);
+        await expect(page.getByRole("button", {name: "Add Person E anyway", exact: true})).toHaveCount(0);
+        expect(await persisted()).toEqual(before);
+      }
+      await capture(page, info, `late-join-${boundary.replaceAll(" ", "-")}-refused`);
+      await info.attach("unchanged-sealed-draw", {body: JSON.stringify({before, after: await persisted()}, null, 2), contentType: "application/json"});
+    } finally { await f.close(); }
+  });
+}
+
+for (const locale of ["en", "es"] as const) {
+  test(`${locale}: draw check counts only housemates, uses one helper, and opens the seal at 320px and 375px`, async ({browser}, info) => {
+    const messages = locale === "en" ? en : es;
+    for (const width of [320, 375]) {
+      const f = await fixture(browser, 7, 0, null, 1, true);
+      try {
+        const page = f.devices[0].page;
+        await page.emulateMedia({reducedMotion: locale === "en" ? "no-preference" : "reduce"});
+        await page.setViewportSize({width, height: 568});
+        const path = f.manage.replace("/en/", `/${locale}/`) + "/draw";
+        await page.goto(path);
+        await expect(page.getByText(locale === "en" ? "7 people, none sharing a house" : "7 personas, ninguna comparte casa", {exact: true})).toBeVisible();
+        const homes = await f.database.db.insert(households).values(["Shared house", "Single-person house"].map((name) => ({familyId: f.familyId, name}))).returning();
+        await f.database.db.update(people).set({householdId: homes[1].id}).where(eq(people.id, f.ids[0]));
+        await page.reload();
+        await expect(page.getByText(locale === "en" ? "7 people, none sharing a house" : "7 personas, ninguna comparte casa", {exact: true})).toBeVisible();
+        for (const index of [1, 2, 3]) await f.database.db.update(people).set({householdId: homes[0].id}).where(eq(people.id, f.ids[index]));
+        await f.database.db.update(people).set({helperId: f.ids[2], displayName: "Tomás"}).where(eq(people.id, f.ids[3]));
+        await page.reload();
+        await expect(page.getByText(locale === "en" ? "7 people, 3 sharing a house" : "7 personas, 3 comparten una casa", {exact: true})).toBeVisible();
+        await expect(page.getByText(locale === "en" ? "Tomás kept from their helper" : "Tomás no saca a quien le ayuda, ni al revés", {exact: true})).toBeVisible();
+        await capture(page, info, `${locale}-${width}px-seven-people-three-housemates-one-helper`);
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        await page.getByRole("button", {name: messages.draw.drawNames, exact: true}).click();
+        const heading = page.getByRole("heading", {name: messages.draw.setup.sealedTitle, exact: true});
+        await expect(heading).toBeInViewport();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await page.screenshot({path: info.outputPath(`${locale}-${width}px-sealed-viewport.png`), animations: "disabled", scale: "css"});
+        await page.reload();
+        await expect(heading).toBeInViewport();
+      } finally { await f.close(); }
+    }
+  });
+}

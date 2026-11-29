@@ -1,4 +1,4 @@
-import {getTranslations} from "next-intl/server";
+import {getFormatter, getTranslations} from "next-intl/server";
 import {ButtonLink, TextLink} from "@/components/ui/button";
 import {Card, IconDisc, Rows, stackRow, stackWords} from "@/components/ui/card";
 import {cn} from "@/components/ui/cn";
@@ -24,7 +24,7 @@ type Blocker = "tooFew" | "householdTooLarge" | "tooFewChoices" | "conflictingRu
 export default async function DrawPage({params}: {params: Promise<{exchangeId: string}>}) {
   const viewer = await requireViewer();
   const {exchangeId} = await params;
-  const t = await getTranslations("draw");
+  const [t, format] = await Promise.all([getTranslations("draw"), getFormatter()]);
   const state = await drawPage(organizerExchange(viewer, exchangeId));
   if (state instanceof DrawError) return <DrawRecovery error={state} manageId={exchangeId} />;
   const {id, version, seal, status} = state.exchange;
@@ -69,7 +69,12 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
   const board = await withFamily(viewer.familyId, (tx) => readiness(tx, viewer, new Date()));
   const takingIds = new Set(taking.map(({id: personId}) => personId));
   const members = (board?.members ?? []).filter(({id: personId}) => takingIds.has(personId));
-  const houses = new Set(members.map(({householdId}) => householdId).filter(Boolean)).size;
+  // only houses with two or more people taking part keep anyone apart
+  const housemates = new Map<string, number>();
+  for (const {householdId} of members) if (householdId) housemates.set(householdId, (housemates.get(householdId) ?? 0) + 1);
+  const shared = [...housemates.values()].filter((count) => count > 1);
+  const sharing = shared.reduce((sum, count) => sum + count, 0);
+  const houses = shared.length;
   const helped = members.filter(({helperId}) => helperId).map(({name}) => name);
   const fix = feasibility?.blocker === "tooFew"
     ? {href: `${hub}/people`, label: t("setup.fixPeople")}
@@ -86,7 +91,7 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
               <div className={cn("flex items-center gap-3.5 pb-1", stackRow)}>
                 <IconDisc icon="family" />
                 <div className={cn("flex min-w-0 flex-col", stackWords)}>
-                  <p className="text-card-title">{t("setup.peopleInHouses", {people: taking.length, houses})}</p>
+                  <p className="text-card-title">{t("setup.peopleSharing", {people: taking.length, sharing, houses})}</p>
                   <p className="text-body text-muted-ink">{t("setup.listsGrow")}</p>
                 </div>
               </div>
@@ -95,7 +100,7 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
                   t("setup.checkEveryone"),
                   t("choiceCount", {count: feasibility.fewestChoices}),
                   ...(houses ? [t("setup.checkHouses")] : []),
-                  ...(helped.length ? [t("setup.checkHelpers", {names: helped.join(", ")})] : []),
+                  ...(helped.length ? [t("setup.checkHelpers", {names: format.list(helped), count: helped.length})] : []),
                 ].map((line) => (
                   <li key={line} className="flex min-h-12 items-center gap-3 py-1.5">
                     <Tick done size={28} />

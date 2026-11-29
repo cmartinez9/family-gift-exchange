@@ -2,7 +2,7 @@ import {randomBytes, randomUUID} from "node:crypto";
 import {createElement} from "react";
 import {renderToReadableStream, renderToStaticMarkup} from "react-dom/server";
 import {NextIntlClientProvider} from "next-intl";
-import {and, eq, sql} from "drizzle-orm";
+import {and, eq, inArray, sql} from "drizzle-orm";
 import {afterAll, afterEach, beforeAll, expect, it, vi} from "vitest";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {audit, claims, exchanges, families, households, items, keepApart, outbox, participants, people} from "../../src/server/db/schema";
@@ -328,7 +328,7 @@ it("locks on first reveal, records device openings, and redraws atomically", asy
     ]));
 });
 
-it("changes one giver for a simple dropout and inserts a newcomer without erasing other seen ticks", async () => {
+it("changes one giver for a simple dropout and adds a newcomer privately without erasing other seen ticks", async () => {
   const {organizer, exchangeId, ids, viewers, familyId} = await fixture();
   await runDraw(organizer, exchangeId, {expectedVersion: 0});
   expect(await drawNoticeIds(familyId, "names-drawn")).toEqual(ids.slice(0, 6).sort());
@@ -340,21 +340,102 @@ it("changes one giver for a simple dropout and inserts a newcomer without erasin
   expect(await drawNoticeIds(familyId, "plans-changed")).toEqual([changed]);
   expect(await drawNoticeIds(familyId, "participation-cancelled")).toEqual([ids[1]]);
   expect(await organizerExchange(organizer, exchangeId)).toMatchObject({seenCount: 4});
+  const afterDropout = new Map([...known].filter(([giver]) => giver !== ids[1]))
+    .set(changed, known.get(ids[1])!);
   const entry = await changeParticipation(organizer, exchangeId, ids[6], "in", 2);
-  expect(entry).toMatchObject({version: 3, changedGivers: 1, participantCount: 6});
+  expect(entry).toMatchObject({version: 3, participantCount: 6});
+  // one or two changed givers could work out the newcomer's person; three or more cannot
+  expect(entry.changedGivers).toBeGreaterThanOrEqual(3);
   await expect(revealMyPerson(viewers[1], exchangeId, 3)).rejects.toMatchObject({code: "notFound"});
   const rows = await runForFamily(app.db, familyId, (tx) => tx.select({
     id: participants.personId, seen: participants.seenVersion,
   }).from(participants).where(and(eq(participants.familyId, familyId), eq(participants.exchangeId, exchangeId))));
   const current = new Map(await Promise.all(viewers.filter(({personId}) => personId !== ids[1]).map(async (viewer) =>
     [viewer.personId, (await revealMyPerson(viewer, exchangeId, 3)).person.id] as const)));
-  const predecessor = [...current].find(([, recipient]) => recipient === ids[6])![0];
-  expect(await drawNoticeIds(familyId, "plans-changed")).toEqual([changed, predecessor, ids[6]].sort());
+  const rematched = [...afterDropout].filter(([giver, recipient]) => current.get(giver) !== recipient).map(([giver]) => giver);
+  expect(rematched).toHaveLength(entry.changedGivers);
+  expect(await drawNoticeIds(familyId, "plans-changed")).toEqual([changed, ...rematched, ids[6]].sort());
   for (const row of rows) {
-    expect(row.seen).toBe([ids[1], changed, predecessor, ids[6]].includes(row.id) ? null : 3);
+    expect(row.seen).toBe([ids[1], changed, ...rematched, ids[6]].includes(row.id) ? null : 3);
   }
-  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true, oneLoop: true});
+  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
   verifyNoPairing([dropout, entry]);
+});
+
+it("adds a late joiner without re-matching the organizer who adds them", async () => {
+  const {organizer, exchangeId, ids, viewers, familyId} = await fixture({count: 9, active: 8});
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+  const before = new Map(await Promise.all(viewers.slice(0, 8).map(async (viewer) =>
+    [viewer.personId, (await revealMyPerson(viewer, exchangeId, 1)).person.id] as const)));
+  const entry = await changeParticipation(organizer, exchangeId, ids[8], "in", 1);
+  expect(entry).toMatchObject({version: 2, participantCount: 9, changedGivers: 3});
+  const after = new Map(await Promise.all(viewers.map(async (viewer) =>
+    [viewer.personId, (await revealMyPerson(viewer, exchangeId, 2)).person.id] as const)));
+  expect(after.get(organizer.personId)).toBe(before.get(organizer.personId));
+  const rematched = [...before].filter(([giver, recipient]) => after.get(giver) !== recipient).map(([giver]) => giver);
+  expect(rematched).toHaveLength(3);
+  expect(await drawNoticeIds(familyId, "plans-changed")).toEqual([...rematched, ids[8]].sort());
+  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
+  verifyNoPairing(entry);
+});
+
+it("asks before a late join whose only change would let someone work out a match", async () => {
+  const {organizer, exchangeId, ids, viewers, familyId} = await fixture({count: 5, active: 4});
+  await runForFamily(app.db, familyId, async (tx) => {
+    for (const [name, members] of [["Fir House", ids.slice(0, 2)], ["Birch House", ids.slice(2, 4)]] as const) {
+      const [household] = await tx.insert(households).values({familyId, name}).returning({id: households.id});
+      await tx.update(people).set({householdId: household.id}).where(inArray(people.id, [...members]));
+    }
+  });
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+  const before = (await revealMyPerson(organizer, exchangeId, 1)).person.id;
+  await expect(changeParticipation(organizer, exchangeId, ids[4], "in", 1))
+    .rejects.toMatchObject({code: "joinRevealing"});
+  expect(await organizerExchange(organizer, exchangeId)).toMatchObject({participantCount: 4, exchange: {version: 1}});
+  const entry = await changeParticipation(organizer, exchangeId, ids[4], "in", 1, {revealing: true});
+  expect(entry).toMatchObject({version: 2, participantCount: 5, changedGivers: 1});
+  expect((await revealMyPerson(organizer, exchangeId, 2)).person.id).toBe(before);
+  expect((await revealMyPerson(viewers[4], exchangeId, 2)).person.id).toBeTruthy();
+  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
+});
+
+it("rejects an impossible late join without offering a revealing change", async () => {
+  const {organizer, exchangeId, ids, familyId} = await fixture({count: 5, active: 4});
+  const joiningHouse = await runForFamily(app.db, familyId, async (tx) => {
+    const houses = await tx.insert(households).values([
+      {familyId, name: "Fir House"}, {familyId, name: "Birch House"},
+    ]).returning({id: households.id});
+    for (const [index, household] of houses.entries()) {
+      await tx.update(people).set({householdId: household.id})
+        .where(inArray(people.id, ids.slice(index * 2, index * 2 + 2)));
+    }
+    return houses[0].id;
+  });
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+  await runForFamily(app.db, familyId, (tx) => tx.update(people).set({householdId: joiningHouse})
+    .where(eq(people.id, ids[4])));
+
+  for (const revealing of [false, true]) {
+    await expect(changeParticipation(organizer, exchangeId, ids[4], "in", 1, {revealing}))
+      .rejects.toMatchObject({code: "repairImpossible"});
+    expect(await organizerExchange(organizer, exchangeId)).toMatchObject({participantCount: 4, exchange: {version: 1}});
+  }
+  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
+});
+
+it("rejects a late join requiring a non-private rematch of multiple givers", async () => {
+  const {organizer, exchangeId, ids} = await fixture({count: 5, active: 4});
+  await setKeepApart(organizer, exchangeId, ids[4], ids[1], "custom");
+  await setKeepApart(organizer, exchangeId, ids[4], ids[3], "custom");
+  vi.spyOn(solver, "solveDraw").mockReturnValueOnce(cycle(ids.slice(0, 4)));
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+
+  for (const revealing of [false, true]) {
+    await expect(changeParticipation(organizer, exchangeId, ids[4], "in", 1, {revealing}))
+      .rejects.toMatchObject({code: "repairImpossible"});
+    expect(await organizerExchange(organizer, exchangeId)).toMatchObject({participantCount: 4, exchange: {version: 1}});
+  }
+  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
 });
 
 it("only repairs a reported pairing after the owner opens it, and limits the change to two givers", async () => {
