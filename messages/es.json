@@ -253,7 +253,7 @@
     "addItem": "Agregar un artículo",
     "newLink": "Pegar un enlace",
     "newPhoto": "Agregar una foto",
-    "newNote": "Escribirlo",
+    "newNote": "Escríbelo tú",
     "editItem": "Editar",
     "editNamedItem": "Editar {title}",
     "deleteItem": "Quitarlo de mi lista",
@@ -367,13 +367,11 @@
     "onlyYou": "Solo tú puedes verlo",
     "openPerson": "Abrir la página de {name}",
     "addSomething": "Agregar algo",
-    "addNoteSub": "Como “tarjeta de regalo para café”",
-    "addLinkSub": "Desde la app o la página de una tienda",
-    "addPhotoTitle": "Tomar una foto",
-    "addPhotoSub": "De la cosa, o una captura de pantalla",
-    "photoShort": "Foto",
+    "addNoteSub": "Bastan unas palabras. También puedes agregar una foto.",
+    "addLinkSub": "Copia el enlace desde la app o la página de una tienda y pégalo abajo.",
+    "enterYourself": "¿Sin enlace? Escríbelo tú",
     "emptyTitle": "Agrega tu primera cosa",
-    "emptyLead": "Bastan unas palabras. Como “tarjeta de regalo para café”.",
+    "emptyLead": "Pega un enlace desde la app o la página de una tienda, o escríbelo tú.",
     "mySizes": "Mis tallas",
     "sizesEmpty": "Agrega tus tallas",
     "sizeSummary": "{label} {value}",
@@ -1115,9 +1113,10 @@
       "photoAlt": "Tu foto"
     },
     "paste": {
-      "title": "Pega un enlace",
+      "lead": "Copia el enlace desde la app o la página de una tienda y pégalo aquí. Solo uno por ahora.",
       "field": "Enlace al regalo",
       "placeholder": "Pégalo aquí",
+      "yourself": "O escríbelo tú",
       "clear": "Borrar el enlace",
       "loading": "Trayendo la foto de {store}",
       "wait": "Tarda unos segundos.",
@@ -1126,7 +1125,7 @@
       "first": "Primero pega un enlace",
       "noteField": "Agrega una nota: talla, color",
       "failed": "Ese enlace no abrió",
-      "failedSub": "Revísalo o vuelve y escribe unas palabras."
+      "failedSub": "Revísalo o escribe unas palabras."
     },
     "done": {
       "top": "TODO",

@@ -64,7 +64,7 @@ test("saves a removal when reloading before Undo expires", async ({page}) => {
   const connection = connectDatabase(process.env.DATABASE_URL!);
   try {
     await enterWishlists(page, "en");
-    await page.getByRole("link", {name: lists.newNote}).click();
+    await page.getByRole("link", {name: lists.enterYourself}).click();
     await page.getByLabel(lists.title).fill("Reload gift");
     await page.getByRole("button", {name: lists.saveItem}).click();
     const card = page.getByRole("article", {name: "Reload gift", exact: true});
@@ -93,7 +93,7 @@ for (const language of ["en", "es"] as const) {
     const familyId = await startFamily(page, language);
     try {
       await enterWishlists(page, language);
-      await page.getByRole("link", {name: lists.newNote}).click();
+      await page.getByRole("link", {name: lists.enterYourself}).click();
       await page.getByLabel(lists.title).fill("Winter puzzle");
       await page.getByRole("textbox", {name: lists.note, exact: true}).fill("Any pattern");
       await page.getByLabel(lists.price).fill("12,50");

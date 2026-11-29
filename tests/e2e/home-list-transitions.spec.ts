@@ -89,8 +89,7 @@ test.describe("removal while another action is pending", () => {
       await holder.query("BEGIN");
       await holder.query("SELECT id FROM items WHERE id = $1 FOR UPDATE", [fixture.gifts[0].id]);
       await remove(page, "Tea tin");
-      await page.getByRole("button", {name: lists.addSomething}).click();
-      await page.getByRole("dialog", {name: lists.addSomething}).getByRole("link", {name: new RegExp(lists.newLink)}).click();
+      await page.getByRole("link", {name: lists.addSomething}).click();
       let entered!: () => void;
       const blocked = new Promise<void>((resolve) => { entered = resolve; });
       const gate = new Promise<void>((resolve) => { release = resolve; });

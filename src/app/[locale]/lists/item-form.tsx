@@ -51,11 +51,18 @@ export async function preparePhoto(file: File) {
 
 const limit = (value: string, length: number) => [...value].slice(0, length).join("");
 
+/** A new thing written in yourself saves as a photo item once it has a photo. */
+function newItemKind(kind: ItemKind, editing: boolean, form: FormData): ItemKind {
+  const photo = form.get("photo");
+  return kind === "note" && !editing && photo instanceof Blob && photo.size > 0 ? "photo" : kind;
+}
+
 /**
  * `page` is a pushed page that returns to the list; `sheet` sits in the edit sheet over the list, saves
- * without leaving it, and offers to take the thing off the list.
+ * without leaving it, and offers to take the thing off the list. `alternative` sits under an empty link
+ * field: the quieter way to write the thing in yourself.
  */
-export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemove, footer}: {
+export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemove, footer, alternative}: {
   ownerId: string;
   kind: ItemKind;
   initial?: InitialItem;
@@ -63,13 +70,14 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   onSaved?: () => void;
   onRemove?: () => void;
   footer?: ReactNode;
+  alternative?: ReactNode;
 }) {
   const t = useTranslations("lists");
   const locale = useLocale();
   const formatter = useFormatter();
   const sheet = mode === "sheet";
   const [state, dispatch, pending] = useActionState<FormState, FormData>(
-    (previous, form) => runListAction(() => saveItem(ownerId, initial?.id ?? null, kind, sheet, previous, form)), {},
+    (previous, form) => runListAction(() => saveItem(ownerId, initial?.id ?? null, newItemKind(kind, Boolean(initial), form), sheet, previous, form)), {},
   );
   const [title, setTitle] = useState(initial?.title ?? "");
   const [price, setPrice] = useState(initial?.price ?? "");
@@ -153,7 +161,8 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
     dispatch(form);
   }
 
-  const photoRow = kind !== "note" && (
+  // A note being edited keeps no photo; a new one written in yourself may add one.
+  const photoRow = (kind !== "note" || !initial) && (
     <div className="flex flex-col gap-2">
       {/* at the largest text size the photo button drops under the picture */}
       <div className="flex items-center gap-4 max-[299px]:flex-col max-[299px]:items-start max-[299px]:gap-3">
@@ -208,7 +217,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
               void loadPreview(pasted);
             }}
           />
-          {!previewCard && (
+          {!previewCard && alternative && !link.trim() ? alternative : !previewCard && (
             <TextButton className="-mt-2 -ml-3 self-start" disabled={loading || !link.trim()} onClick={() => {
               requested.current = "";
               void loadPreview(link);
@@ -238,12 +247,13 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
           <input type="hidden" name="priceEdited" value={String(priceEdited)} />
         </>
       )}
-      {photoRow}
+      {kind !== "note" && photoRow}
       <TextField id={`${ids}-title`} label={t("title")} name="title" value={title} required={kind !== "link" || Boolean(initial)}
         maxLength={TITLE_LIMIT * 2} autoComplete="off" onChange={(event) => {
           touchedTitle.current = true;
           setTitle(limit(event.currentTarget.value, TITLE_LIMIT));
         }} />
+      {kind === "note" && photoRow}
       <TextField id={`${ids}-price`} label={t("price")} name="price" inputMode="decimal" value={price} maxLength={11}
         placeholder="$" onChange={(event) => {
           touchedPrice.current = true;

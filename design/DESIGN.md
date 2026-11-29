@@ -376,6 +376,9 @@ A pine card at the top of Home and Family: "You're giving to", the name stitched
 ### Gift item
 A 72px picture (18px corners), the item title, the store and price, then one of: a note on a track, a status line ("Someone is getting this"), an action ("I'm getting this", 48px ink pill), or a budget measure. On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
 
+### Adding a thing
+Assume a link. "Add something" on your list, and the first screen of onboarding's "Add one thing you'd like", open on the paste field, with a lead that says to copy the link from a store app or website. Pasting starts the preview. While the field is empty, the one quieter way sits right under it: "No link? Write it in yourself" (a text link on the list's page) or "Or write it in yourself" (a row in onboarding). Writing it in takes a few words and can add a photo. An empty list's gold card offers "Paste a link" as its button and the same text link below it. Nothing reads the clipboard; the person pastes.
+
 ### Buttons
 
 Heights below are minimums. Labels wrap and pills grow on narrow cards.

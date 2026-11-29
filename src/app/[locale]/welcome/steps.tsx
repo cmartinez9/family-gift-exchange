@@ -211,7 +211,10 @@ function pastedLink(value: string) {
 
 type Mode = "words" | "paste" | "photo";
 
-/** Add one thing you'd like (2.7 to 2.9): a few words, a pasted link, or a photo. */
+/**
+ * Add one thing you'd like (2.7 to 2.9): it starts at the paste field. Writing a few words or taking a photo
+ * is the quieter way under it.
+ */
 export function AddStep({ownerId, personOpened = false, replace = false, borrowedSessionId}: {
   ownerId: string; personOpened?: boolean; replace?: boolean; borrowedSessionId?: string;
 }) {
@@ -220,7 +223,9 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   const back = useTranslations("getIn.hello");
   const doneHref = borrowedSessionId ? `/welcome/done?borrowed=${borrowedSessionId}` : "/welcome/done";
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("words");
+  const [mode, setMode] = useState<Mode>("paste");
+  // Only a field someone came back to takes focus; the step itself opens on its title.
+  const [focusLink, setFocusLink] = useState(false);
   const [title, setTitle] = useState("");
   const [state, submit, pending] = useActionState(async (previous: FirstThingState, form: FormData): Promise<FirstThingState> => {
     try {
@@ -280,7 +285,7 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
 
   if (mode === "paste") {
     return <PasteLink ownerId={ownerId} personOpened={personOpened} submit={submit} pending={pending} error={error}
-      onBack={() => setMode("words")} backLabel={back("helperBack")} />;
+      focus={focusLink} onYourself={() => setMode("words")} later={<TextLink href={doneHref} replace={replace} className="self-center">{t("later")}</TextLink>} />;
   }
 
   return (
@@ -321,7 +326,10 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
             <Card flush className="rounded-item px-[18px] py-1">
               <Rows>
                 <button type="button" className={cn("fge-press flex min-h-16 w-full cursor-pointer items-center gap-3.5 text-left max-[299px]:py-2", stackRow)}
-                  onClick={() => setMode("paste")}>
+                  onClick={() => {
+                    setFocusLink(true);
+                    setMode("paste");
+                  }}>
                   <IconDisc icon="link" />
                   <span className={cn("flex-1 text-row-title", stackWords)}>{t("paste")}</span>
                   <Chevron />
@@ -341,10 +349,12 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   );
 }
 
-/** Paste a link (2.8, 2.9): the preview loads on its own, then a note. */
-function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backLabel}: {
+/**
+ * Paste a link (2.8, 2.9), the step's first screen: the preview loads on its own, then a note. Until there is a link, "Or write it in yourself" sits under the field.
+ */
+function PasteLink({ownerId, personOpened, submit, pending, error, focus, onYourself, later}: {
   ownerId: string; personOpened: boolean; submit: (data: FormData) => void; pending: boolean;
-  error: ReactNode; onBack: () => void; backLabel: string;
+  error: ReactNode; focus: boolean; onYourself: () => void; later: ReactNode;
 }) {
   const t = useTranslations("getIn.paste");
   const add = useTranslations("getIn.add");
@@ -362,8 +372,8 @@ function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backL
   const store = card?.store || (name ? name[0].toUpperCase() + name.slice(1) : "");
 
   useEffect(() => {
-    field.current?.focus();
-  }, []);
+    if (focus) field.current?.focus();
+  }, [focus]);
 
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => {
@@ -424,10 +434,10 @@ function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backL
         <Button type="submit" icon={ready ? "plus" : undefined} disabled={!ready || pending}>
           {ready ? add("add") : link.trim() ? t("waiting", {store: store || "…"}) : t("first")}
         </Button>
-        <TextButton className="self-center" onClick={onBack}>{backLabel}</TextButton>
+        {later}
       </>}>
         <WelcomeSteps step={4} waitingStep={personOpened ? undefined : 2} />
-        <PageTitle title={t("title")} />
+        <PageTitle title={add("title")} lead={t("lead")} />
         <input type="hidden" name="kind" value="link" />
         {card?.ticket && <input type="hidden" name="draft" value={card.ticket} />}
         <div className="flex flex-col gap-3 px-edge pt-4">
@@ -466,6 +476,16 @@ function PasteLink({ownerId, personOpened, submit, pending, error, onBack, backL
           {failed && <ErrorBlock title={t("failed")}>{t("failedSub")}</ErrorBlock>}
           {loading && <p className="text-body font-semibold">{t("note")}</p>}
           {error}
+          {(!link.trim() || failed) && (
+            <Card flush className="rounded-item px-[18px] py-1">
+              <button type="button" className={cn("fge-press flex min-h-16 w-full cursor-pointer items-center gap-3.5 text-left max-[299px]:py-2", stackRow)}
+                onClick={onYourself}>
+                <IconDisc icon="pencil" />
+                <span className={cn("flex-1 text-row-title", stackWords)}>{t("yourself")}</span>
+                <Chevron />
+              </button>
+            </Card>
+          )}
         </div>
       </Screen>
     </form>

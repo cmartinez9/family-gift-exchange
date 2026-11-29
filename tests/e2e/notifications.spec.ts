@@ -70,7 +70,7 @@ for (const language of ["en", "es"] as const) {
       const buyerId = roster.find(({displayName}) => displayName === "Noel")!.id;
       const dependentId = roster.find(({displayName}) => displayName === "Cedar")!.id;
       await page.goto(`/${language}/lists/${ownerId}`);
-      await page.getByRole("link", {name: lists.newNote}).click();
+      await page.getByRole("link", {name: lists.enterYourself}).click();
       await page.getByLabel(lists.title).fill("Private winter puzzle");
       await page.getByRole("textbox", {name: lists.note, exact: true}).fill("Blue box");
       await page.getByRole("button", {name: lists.saveItem}).click();

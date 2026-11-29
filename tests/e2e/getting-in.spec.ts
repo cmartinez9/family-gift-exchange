@@ -171,16 +171,17 @@ test("first visit: Marta opens her own key, makes a PIN, and is set up", async (
   await page.getByRole("switch", {name: t.sizes.noClothes}).click();
   await page.getByRole("button", {name: t.sizes.next}).click();
 
+  // The step opens on the paste field; writing it in yourself is the quieter way under it.
   await expect(page.getByRole("heading", {name: t.add.title})).toBeVisible();
+  await expect(page.getByLabel(t.paste.field)).toHaveValue("");
+  await expect(page.getByRole("button", {name: t.paste.yourself})).toBeVisible();
   await shot(page, "f2-2_7");
-  await page.getByRole("button", {name: t.add.paste}).click();
   await page.getByLabel(t.paste.field).fill("shop.example.com/fleece-robe");
+  await expect(page.getByRole("button", {name: t.paste.yourself})).toHaveCount(0);
   await expect(page.getByText("Getting the picture from Shop")).toBeVisible();
   await shot(page, "f2-2_8");
   await expect(page.getByRole("button", {name: t.add.add})).toBeEnabled({timeout: 30_000});
   await shot(page, "f2-2_9");
-  await page.getByRole("button", {name: t.hello.helperBack}).click();
-  await page.getByLabel(t.add.what).fill("Gift card for coffee");
   await page.getByRole("button", {name: t.add.add}).click();
 
   await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
@@ -459,6 +460,7 @@ test("regression: offline words and a large camera photo remain retryable and sa
   try {
     await signedIn(page.context(), f.sessions.Ana, origin);
     await page.goto("/en/welcome/list");
+    await page.getByRole("button", {name: t.paste.yourself}).click();
     await page.getByLabel(t.add.what).fill("Coffee with Grandma");
     await page.context().setOffline(true);
     await page.getByRole("button", {name: t.add.add, exact: true}).click();
@@ -471,6 +473,7 @@ test("regression: offline words and a large camera photo remain retryable and sa
     await expect.poll(async () => (await storedItems(f.familyId)).map(({title}) => title)).toContain("Coffee with Grandma");
 
     await page.goto("/en/welcome/list");
+    await page.getByRole("button", {name: t.paste.yourself}).click();
     const {default: sharp} = await import("sharp");
     const buffer = await sharp(randomBytes(3000 * 3000 * 3), {raw: {width: 3000, height: 3000, channels: 3}})
       .jpeg({quality: 96}).toBuffer();
@@ -506,7 +509,6 @@ test("regression: link preview and save recover from offline while preserving li
   try {
     await signedIn(page.context(), f.sessions.Ana, origin);
     await page.goto("/en/welcome/list");
-    await page.getByRole("button", {name: t.add.paste}).click();
     await page.context().setOffline(true);
     await page.getByLabel(t.paste.field).fill("shop.example.com/scarf");
     await expect(page.getByRole("alert").filter({hasText: t.paste.failed})).toBeVisible();
@@ -541,6 +543,7 @@ test("regression: another tab switching to Help Leo rejects Ana's old draft and 
     await page.getByRole("group", {name: t.sizes.tops}).getByText("S", {exact: true}).click();
     await expect.poll(async () => (await storedSizes(f.familyId, f.ids.Ana)).tops).toBe("S");
     await page.goto("/en/welcome/list");
+    await page.getByRole("button", {name: t.paste.yourself}).click();
     await page.getByLabel(t.add.what).fill("Ana's private draft");
     const other = await page.context().newPage();
     await other.goto("/en/account");
