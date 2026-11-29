@@ -435,7 +435,7 @@ Interface motion is quick and explains where you went; the moments are slow and 
 
 **The claim:** the card dyes pine from the button outward (clip-path circle, 440ms), and a knitted tag drops 70px on its strand and swings 20, -11, 7, -3, 5 degrees over 1000ms on cubic-bezier(0.25, 0.8, 0.3, 1). Undo lifts the tag 40px in 320ms and the dye recedes.
 
-**The draw:** no animation. "Draw names" goes straight to the sealed screen, so the organizer never sees anything that looks like who has whom.
+**The draw:** follow the [organizer's draw flow](../README.md#run-an-exchange).
 
 **Opening a key:** the link preview grows into the app in 460ms, then "HI ROSA!" knits in.
 

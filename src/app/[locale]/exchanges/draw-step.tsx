@@ -9,8 +9,7 @@ import {Screen} from "@/components/ui/screen";
 import {manage, type FormState} from "./actions";
 
 /**
- * Setup step 4. Before the draw, the check and the one "Draw names" button; once the names are drawn,
- * straight to the sealed screen. The organizer never sees who has whom, not even as an animation.
+ * Keep this organizer step free of roster-based visuals: even a shuffled loop can look like real pairings.
  */
 export function DrawStep({exchangeId, version, drawn, canDraw, check, sealed}: {
   exchangeId: string; version: number; drawn: boolean; canDraw: boolean; check: ReactNode; sealed: ReactNode;
