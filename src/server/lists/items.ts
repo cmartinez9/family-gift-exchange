@@ -304,8 +304,8 @@ export function refreshListItem(viewer: ListViewer, ownerId: string, itemId: str
 }
 
 /**
- * Reads the store's page for a link saved before it loaded, then fills in its generated details. A
- * failed read leaves the item as saved, including any uploaded photo, for the owner to refresh later.
+ * Resolves the preview for a link saved before it loaded, then fills in its generated details. A
+ * failed preview leaves the item as saved, including any uploaded photo, for the owner to refresh later.
  */
 export async function fillLinkPreview(
   viewer: ListViewer, ownerId: string, itemId: string, source: string, services: ItemServices = {},

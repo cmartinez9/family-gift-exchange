@@ -5,6 +5,10 @@ const trackingKeys = new Set([
   "fbclid", "gclid", "dclid", "msclkid", "igshid", "mc_cid", "mc_eid", "srsltid",
   "ref", "ref_", "tag", "linkcode", "ascsubtag", "camp", "creative", "creativeasin",
 ]);
+const storeTrackingKeys: [string, RegExp][] = [
+  ["amazon.com", /^(?:pd_rd_\w+|pf_rd_\w+|content-id|sp_csd|qid|sr|keywords|crid|sprefix|dib|dib_tag|_encoding|spia|social_share|starsleft|skiptwisterog|linkid)$/i],
+  ["walmart.com", /^(?:ath\w+|adsredirect|from|sid|wmlspartner|affiliates_ad_id|campaign_id|sourceid|veh|wl13|clickid|classtype|athena|wmlsclickid)$/i],
+];
 
 export class LinkError extends Error {
   constructor(readonly code: "invalid-link" | "unsafe-link") {
@@ -87,6 +91,19 @@ export function cleanLink(input: URL) {
     }
   }
   return url.href;
+}
+
+/** Store-specific cleanup helps reach product pages; never use its result as the saved item link. */
+export function cleanPageLink(input: URL) {
+  const host = urlHostname(input);
+  const store = storeTrackingKeys.find(([domain]) => host === domain || host.endsWith(`.${domain}`));
+  const url = new URL(store ? cleanLink(input) : input.href);
+  if (!store) return url;
+  for (const key of Array.from(url.searchParams.keys())) {
+    if (store[1].test(key)) url.searchParams.delete(key);
+  }
+  if (store[0] === "amazon.com") url.pathname = url.pathname.replace(/\/ref=[^/]*$/i, "");
+  return url;
 }
 
 export function safeStoredLink(value: string | null) {

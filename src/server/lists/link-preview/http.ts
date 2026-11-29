@@ -3,33 +3,105 @@ import {lookup} from "node:dns/promises";
 import {request as requestHttp} from "node:http";
 import {request as requestHttps} from "node:https";
 import {isIP} from "node:net";
-import {isPublicAddress, LinkError, relatedLink, urlHostname} from "./url";
+import type {Readable} from "node:stream";
+import {createBrotliDecompress, createGunzip, createInflate} from "node:zlib";
+import {cleanPageLink, isPublicAddress, LinkError, relatedLink, urlHostname} from "./url";
 
+/** The most image bytes copied; a larger image is dropped. */
 export const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
+/** The most page bytes read, after decompression; the rest of a longer page is left unread. */
+export const MAX_PAGE_BYTES = 3 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
+// An honest, browser-compatible identity. Stores refuse far more often when the request names no language.
+const requestHeaders = {
+  "Accept-Encoding": "gzip, deflate, br",
+  "Accept-Language": "en-US,en;q=0.9",
+  "User-Agent": "Mozilla/5.0 (compatible; Family-Gift-Exchange-Link-Preview/2.0)",
+};
+const accepts = {
+  page: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  // Plain `image/*`: an image server then sends its original format, which a fallback's miss check reads.
+  image: "image/*",
+};
+
 type Address = {address: string; family: number};
+export type PreviewKind = keyof typeof accepts;
 
 export type PreviewResponse = {
   status: number;
   contentType?: string;
   location?: string;
   body: Buffer;
+  /** The body stopped at the byte limit. */
+  truncated?: boolean;
 };
 
 export interface PreviewNetwork {
   lookup(hostname: string): Promise<Address[]>;
-  request(url: URL, address: Address, signal: AbortSignal, accept: string): Promise<PreviewResponse>;
+  request(url: URL, address: Address, signal: AbortSignal, kind: PreviewKind): Promise<PreviewResponse>;
+}
+
+function decoderFor(encoding: string | undefined) {
+  switch (encoding?.trim().toLowerCase() || "identity") {
+    case "identity": return undefined;
+    case "gzip": case "x-gzip": return createGunzip();
+    case "deflate": return createInflate();
+    case "br": return createBrotliDecompress();
+    default: return null;
+  }
+}
+
+/**
+ * Reads a response body, decompressing it, and stops once `limit` decoded bytes have arrived, so a small
+ * compressed response cannot expand without bound.
+ */
+export function readBody(source: Readable, encoding: string | undefined, limit: number) {
+  return new Promise<{body: Buffer; truncated: boolean}>((resolve, reject) => {
+    const decoder = decoderFor(encoding);
+    if (decoder === null) {
+      source.destroy();
+      reject(new Error("Unsupported content encoding"));
+      return;
+    }
+    const stream: Readable = decoder ? source.pipe(decoder) : source;
+    const chunks: Buffer[] = [];
+    let length = 0;
+    let done = false;
+    const finish = (truncated: boolean) => {
+      if (done) return;
+      done = true;
+      resolve({body: Buffer.concat(chunks, length), truncated});
+    };
+    source.on("error", (error) => done || reject(error));
+    if (decoder) decoder.on("error", (error) => done || reject(error));
+    stream.on("data", (chunk: Buffer) => {
+      if (done) return;
+      const room = limit - length;
+      if (chunk.length > room) {
+        chunks.push(chunk.subarray(0, room));
+        length = limit;
+        finish(true);
+        source.destroy();
+        decoder?.destroy();
+        return;
+      }
+      chunks.push(chunk);
+      length += chunk.length;
+    });
+    stream.on("end", () => finish(false));
+  });
 }
 
 const defaultNetwork: PreviewNetwork = {
   lookup: (hostname) => lookup(hostname, {all: true}),
-  request(url, address, signal, accept) {
+  request(url, address, signal, kind) {
     return new Promise((resolve, reject) => {
       const secure = url.protocol === "https:";
       const request = secure ? requestHttps : requestHttp;
       const hostname = urlHostname(url);
+      const limit = kind === "image" ? MAX_PREVIEW_BYTES : MAX_PAGE_BYTES;
       // Connect to the checked IP while preserving the site's Host and TLS identity.
       const outgoing = request({
         agent: false,
@@ -39,12 +111,7 @@ const defaultNetwork: PreviewNetwork = {
         path: url.pathname + url.search,
         servername: isIP(hostname) ? "" : hostname,
         signal,
-        headers: {
-          Host: url.host,
-          Accept: accept,
-          "Accept-Encoding": "identity",
-          "User-Agent": "Family-Gift-Exchange-Link-Preview/2.0",
-        },
+        headers: {Host: url.host, Accept: accepts[kind], ...requestHeaders},
       }, (response) => {
         const headers = {
           status: response.statusCode ?? 0,
@@ -56,24 +123,15 @@ const defaultNetwork: PreviewNetwork = {
           resolve({...headers, body: Buffer.alloc(0)});
           return;
         }
-        response.on("error", reject);
-        if (Number(response.headers["content-length"]) > MAX_PREVIEW_BYTES) {
+        const encoding = response.headers["content-encoding"];
+        if (kind === "image" && !encoding && Number(response.headers["content-length"]) > limit) {
           response.destroy();
           reject(new Error("Preview response exceeds the byte limit"));
           return;
         }
-        const chunks: Buffer[] = [];
-        let length = 0;
-        response.on("data", (chunk: Buffer) => {
-          length += chunk.length;
-          if (length > MAX_PREVIEW_BYTES) {
-            response.destroy();
-            reject(new Error("Preview response exceeds the byte limit"));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        response.on("end", () => resolve({...headers, body: Buffer.concat(chunks, length)}));
+        readBody(response, encoding, limit).then(({body, truncated}) => {
+          resolve({...headers, body, truncated});
+        }, reject);
       });
       outgoing.on("error", reject);
       outgoing.end();
@@ -118,24 +176,46 @@ export async function checkLinkHost(url: URL, signal: AbortSignal, network = def
   }
 }
 
+export type PreviewFetch = {
+  url: URL;
+  previous?: URL;
+  response?: PreviewResponse;
+};
+
+/**
+ * Follows a link's redirects, checking every address. A page longer than MAX_PAGE_BYTES is cut there;
+ * an image longer than MAX_PREVIEW_BYTES is dropped.
+ */
 export async function fetchPreview(
-  initial: URL, signal: AbortSignal, accept: string, network = defaultNetwork,
-): Promise<{url: URL; response?: PreviewResponse}> {
+  initial: URL, signal: AbortSignal, kind: PreviewKind, network = defaultNetwork,
+): Promise<PreviewFetch> {
   let url = initial;
+  let previous: URL | undefined;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const requestUrl = kind === "page" ? cleanPageLink(url) : url;
     let response;
     try {
-      const address = await checkedAddress(url, signal, network);
-      response = await beforeAbort(signal, () => network.request(url, address, signal, accept));
+      const address = await checkedAddress(requestUrl, signal, network);
+      response = await beforeAbort(signal, () => network.request(requestUrl, address, signal, kind));
     } catch (error) {
       if (error instanceof LinkError) throw error;
-      return {url};
+      return {url, previous};
     }
     if (!redirectStatuses.has(response.status) || !response.location) {
-      return {url, response: response.body.length <= MAX_PREVIEW_BYTES ? response : undefined};
+      return {url, previous, response: kind === "page" ? cutPage(response) : wholeImage(response)};
     }
-    if (hop === MAX_REDIRECTS) return {url};
-    url = relatedLink(response.location, url);
+    if (hop === MAX_REDIRECTS) return {url, previous};
+    previous = url;
+    url = relatedLink(response.location, requestUrl);
   }
-  return {url};
+  return {url, previous};
+}
+
+function cutPage(response: PreviewResponse): PreviewResponse {
+  if (response.body.length <= MAX_PAGE_BYTES) return response;
+  return {...response, body: response.body.subarray(0, MAX_PAGE_BYTES), truncated: true};
+}
+
+function wholeImage(response: PreviewResponse) {
+  return response.truncated || response.body.length > MAX_PREVIEW_BYTES ? undefined : response;
 }
