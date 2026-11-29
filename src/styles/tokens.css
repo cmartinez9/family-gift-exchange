@@ -187,9 +187,9 @@
   --motion-knit-word: 6ms;
   --motion-knit-word-pop: 220ms;
   --motion-knit-step: 14ms;
-  --motion-unravel: 300ms;
-  --motion-unravel-per-gift: 1700ms;
-  --motion-unravel-tap: 1100ms;
+  --motion-unravel: 220ms;
+  --motion-unravel-per-gift: 2500ms;
+  --motion-unravel-tap: 1800ms;
   --motion-knit-name: 7.5ms;
   --motion-ground-to-pine: 700ms;
   --motion-claim-dye: 440ms;
