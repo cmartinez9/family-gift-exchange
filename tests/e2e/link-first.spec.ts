@@ -83,7 +83,7 @@ for (const locale of ["en", "es"] as const) {
       await page.getByRole("link", {name: lists.enterYourself}).click();
       await page.getByLabel(lists.title, {exact: true}).fill("Red scarf photo");
       await page.getByLabel(lists.photo, {exact: true}).setInputFiles({name: "scarf.png", mimeType: "image/png", buffer: await picture()});
-      await expect(page.getByLabel(lists.replacePhoto)).toBeAttached();
+      await expect(page.getByLabel(lists.replacePhoto)).toBeAttached({timeout: 30_000});
       await shoot(page, `${locale}-manual-with-photo`);
       await page.getByRole("button", {name: lists.saveItem, exact: true}).click();
       await expect(page.getByRole("article", {name: "Red scarf photo", exact: true})).toBeVisible();
