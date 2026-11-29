@@ -108,7 +108,11 @@ pnpm db:migrate
 psql -X "$DATABASE_ADMIN_URL" -f scripts/provision-runtime.sql
 ```
 
-Rerun the SQL after migrations to reapply the role grants with the existing passwords. Build `DATABASE_URL` with the `fge_runtime` credentials and `DRAW_DATABASE_URL` with the separate `fge_draw_runtime` credentials. Use Neon's pooled host, the database name, and `sslmode=verify-full` for both. Set both variables as Sensitive in Vercel Preview and Production and as encrypted in Development.
+Rerun the SQL after migrations to reapply the role grants with the existing passwords.
+
+Production has its own database, `fge_prod`, in the same Neon project as the test site's database, `neondb`. Its admin URL is the same owner login with `fge_prod` as the database name; keep it in your local operator shell, not in Vercel. Every migration must now be run against both databases: run the commands above once with `DATABASE_ADMIN_URL` pointing at `neondb` and once pointing at `fge_prod`. The `fge_runtime` and `fge_draw_runtime` logins are shared by both databases, so no new passwords are needed. In Vercel, Production `DATABASE_URL` and `DRAW_DATABASE_URL` use `fge_prod`; Preview and Development use `neondb`.
+
+Build `DATABASE_URL` with the `fge_runtime` credentials and `DRAW_DATABASE_URL` with the separate `fge_draw_runtime` credentials. Use Neon's pooled host, the database name, and `sslmode=verify-full` for both. Set both variables as Sensitive in Vercel Preview and Production and as encrypted in Development.
 
 - Set `BLOB_READ_WRITE_TOKEN` from the private Blob store.
 - Generate separate random values for `AUTH_SECRET`, `ORGANIZER_INVITE_CODE`, and `CRON_SECRET` (for example, with `openssl rand -hex 32` for each). Generate `ASSIGNMENT_ENCRYPTION_KEY` with `openssl rand -base64 32`. Keep `AUTH_SECRET` and `ASSIGNMENT_ENCRYPTION_KEY` stable across deployments.
