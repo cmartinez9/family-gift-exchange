@@ -12,6 +12,7 @@ const EXIT = {"fge-push": "fge-push-out", "fge-back": "fge-back-out", "fge-tab":
  * red on almost every screen, pine only for what only you may see.
  *
  * - `tab` marks a tab root (Home, My list, Family): the shared tab bar shows, and the content stays clear of it.
+ *   The screen fills the phone less the tab bar's room, so a tab whose content fits does not scroll.
  * - `back` marks a pushed page: swiping from the left edge goes back to it.
  * - `actions` sit 34px above the bottom, over the home indicator; toasts float above them. At the largest
  *   text size they follow the content instead, so they never cover half the screen.
@@ -31,7 +32,7 @@ export function Screen({ground = "red", tab, tabHrefs, back, actions, children, 
 }) {
   const page = (
     <main aria-label={label} data-ground={ground} data-screen={tab ? "tab" : back ? "push" : "root"}
-      className={cn("fge-screen relative flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] flex-col text-snow-white",
+      className={cn("fge-screen relative flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-var(--tab-bar-room,0px))] flex-col text-snow-white",
         ground === "pine" ? "bg-pine" : "bg-sweater-red", className)}>
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
       <div className="flex flex-1 flex-col">{children}</div>

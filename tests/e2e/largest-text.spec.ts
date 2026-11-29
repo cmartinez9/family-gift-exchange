@@ -128,6 +128,9 @@ async function family(browser: Browser, origin: string, status: "setup" | "drawn
       position: 0, url: "https://www.target.com/p/wool-socks/-/A-12345",
       preview: {title: "Wool socks", pending: Date.now()}});
     return `/lists/${ids.Ana}`;
+  }, async giftDayAhead(days: number) {
+    const giftDay = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    await database.db.update(exchanges).set({giftDay}).where(eq(exchanges.id, exchangeId));
   }, async longList() {
     await database.db.insert(items).values({familyId, ownerId: ids.Beto, kind: "note", title: longTitle, position: 0});
     return `/lists/${ids.Beto}`;
@@ -631,6 +634,45 @@ for (const locale of ["en", "es"] as const) {
           }
         } finally {
           await page.context().close();
+        }
+      });
+    }
+
+    // Home's countdown and band are a static header the cards scroll under, except at the largest text size,
+    // where they scroll away so the cards keep the screen. A Home that fits the phone does not scroll at all.
+    for (const [width, height] of [[195, 422], [375, 548], [390, 844]] as const) {
+      test(`Home's countdown header stays put and the page scrolls only as far as its cards at ${width}px`, async ({browser, baseURL}) => {
+        const f = await family(browser, new URL(baseURL!).origin, "drawn");
+        const page = await f.open("Rosa", {...largest, viewport: {width, height}, reducedMotion: "reduce",
+          locale: locale === "en" ? "en-US" : "es-US"});
+        try {
+          await f.giftDayAhead(21);
+          await page.goto(`/${locale}`);
+          const header = page.locator("[data-home-header]");
+          await expect(header.locator("[data-countdown]")).toBeVisible();
+          await settle(page);
+          const room = await page.evaluate(() => {
+            const end = document.querySelector("main [data-variant='home']")!.getBoundingClientRect().bottom + scrollY;
+            const clearance = Number.parseFloat(getComputedStyle(document.body).paddingBottom);
+            return {height: document.documentElement.scrollHeight, needed: Math.max(innerHeight, Math.ceil(end + clearance))};
+          });
+          // the page ends where the cards and the tab bar's room end: no extra scroll, and none when they fit
+          expect(Math.abs(room.height - room.needed)).toBeLessThanOrEqual(1);
+          const start = (await header.boundingBox())!.y;
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(room.height - height);
+          const top = (await header.boundingBox())!.y;
+          if (width < 300) expect(top, "the header scrolls away at the largest text size").toBeCloseTo(start - (room.height - height), 0);
+          else expect(top, "the header stays at the top").toBeCloseTo(Math.max(0, start - (room.height - height)), 0);
+          if (width === 375) {
+            // focus never lands behind the header: the scroll padding keeps it below
+            await page.locator("main [data-variant='home'] a").first().focus();
+            const focused = await page.evaluate(() => document.activeElement!.getBoundingClientRect().top);
+            expect(focused).toBeGreaterThanOrEqual((await header.boundingBox())!.y + (await header.boundingBox())!.height - 1);
+          }
+          await page.screenshot({path: test.info().outputPath(`${locale}-home-scrolled-${width}.png`)});
+        } finally {
+          await f.close();
         }
       });
     }

@@ -354,7 +354,9 @@ The reference frame is 390 by 844. The measurements below describe that regular 
 - **One edge:** everything sits 20px from the screen edge: titles, cards, buttons, sheets' content. Cards are 350px wide at the reference width and adapt with the viewport.
 - **Rhythm:** a 4px base. 8px inside a group, 12px between cards, 24px between groups and before a section heading, 16px under a heading.
 - **Top:** the phone owns the status bar; the shell respects its safe area. The screen's top row is Home's season label and avatar, a step bar in onboarding and setup, or a back row on pushed pages.
-- **Bottom:** the main action sits 34px above the bottom, over the home indicator. Tab screens keep content clear of the floating tab bar (72px, 26px from the bottom).
+- **Bottom:** the main action sits 34px above the bottom, over the home indicator. Tab screens keep content clear of the floating tab bar (72px, 26px from the bottom), and give that room back to the screen, so a tab whose content fits the phone does not scroll at all.
+- **Home's header:** Home's countdown, with its date and place line, and the zigzag band under it stay put at the top while the cards scroll under them; the season and your avatar above scroll away. Focus stays clear of the header and of the tab bar. At the largest text size and on a phone turned sideways the header scrolls with the page, so the cards keep the screen.
+- **Ends:** scrolling past the top or bottom stops there; the screen never drags to show empty ground or cut off the header.
 - **Spanish:** let it wrap onto more lines; never shrink it to fit.
 
 ## Navigation
