@@ -27,7 +27,7 @@ const messages = {en, es} as const;
 const longTitle = "PREMIUM NOISE CANCELLING WIRELESS HEADPHONES WITH RECHARGEABLE BATTERY AND COMFORTABLE EAR CUSHIONS FOR MUSIC MOVIES AND TRAVEL ".repeat(2).slice(0, 200);
 
 /** A family with a drawn exchange (Christian has opened his person, Rosa has not), or one still in setup. */
-async function family(browser: Browser, origin: string, status: "setup" | "drawn", organizerName = "Christian") {
+async function family(browser: Browser, origin: string, status: "setup" | "drawn", organizerName = "Christian", place = "Ana's house") {
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   const familyId = randomUUID();
   const exchangeId = randomUUID();
@@ -49,7 +49,7 @@ async function family(browser: Browser, origin: string, status: "setup" | "drawn
   // the family still setting up has a longer name, so Home's season label runs to more lines
   const name = status === "drawn" ? "Christmas 2026" : "Nochebuena-con-los-abuelos-2026";
   await database.db.insert(exchanges).values({familyId, id: exchangeId, name, giftDay: "2026-12-24",
-    giftTime: "19:00", place: "Ana's house", budgetAmount: "50", listDeadline: "2026-12-10", status,
+    giftTime: "19:00", place, budgetAmount: "50", listDeadline: "2026-12-10", status,
     ...status === "drawn" ? {drawVersion: 1, seal: drawSeal(key, familyId, exchangeId, 1, next)} : {}});
   await database.db.insert(participants).values(playing.map((personId) => ({familyId, exchangeId, personId, status: "in" as const,
     seenVersion: status === "drawn" && (personId === ids.Christian || personId === ids.Beto) ? 1 : null})));
@@ -640,9 +640,10 @@ for (const locale of ["en", "es"] as const) {
 
     // Home's countdown and band are a static header the cards scroll under, except at the largest text size,
     // where they scroll away so the cards keep the screen. A Home that fits the phone does not scroll at all.
-    for (const [width, height] of [[195, 422], [375, 548], [390, 844]] as const) {
+    for (const [width, height, longPlace] of [[195, 422, false], [375, 548, false], [390, 844, false], [320, 480, true]] as const) {
       test(`Home's countdown header stays put and the page scrolls only as far as its cards at ${width}px`, async ({browser, baseURL}) => {
-        const f = await family(browser, new URL(baseURL!).origin, "drawn");
+        const place = longPlace ? "Martinez Community Center, upstairs in the large celebration room, 1234 North Evergreen Avenue, Springfield, Illinois. Please use the garden entrance and meet us near the covered patio by the kitchen.".slice(0, 200) : "Ana's house";
+        const f = await family(browser, new URL(baseURL!).origin, "drawn", "Christian", place);
         const page = await f.open("Rosa", {...largest, viewport: {width, height}, reducedMotion: "reduce",
           locale: locale === "en" ? "en-US" : "es-US"});
         try {
@@ -651,6 +652,12 @@ for (const locale of ["en", "es"] as const) {
           const header = page.locator("[data-home-header]");
           await expect(header.locator("[data-countdown]")).toBeVisible();
           await settle(page);
+          const scrollAway = width < 300 || longPlace;
+          await expect(header).toHaveCSS("position", scrollAway ? "static" : "sticky");
+          if (longPlace) {
+            await expect(header).toContainText(place);
+            expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--home-header-height"))).toBe("");
+          }
           const room = await page.evaluate(() => {
             const end = document.querySelector("main [data-variant='home']")!.getBoundingClientRect().bottom + scrollY;
             const clearance = Number.parseFloat(getComputedStyle(document.body).paddingBottom);
@@ -662,7 +669,7 @@ for (const locale of ["en", "es"] as const) {
           await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
           await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(room.height - height);
           const top = (await header.boundingBox())!.y;
-          if (width < 300) expect(top, "the header scrolls away at the largest text size").toBeCloseTo(start - (room.height - height), 0);
+          if (scrollAway) expect(top, "the header scrolls away to keep the cards usable").toBeCloseTo(start - (room.height - height), 0);
           else expect(top, "the header stays at the top").toBeCloseTo(Math.max(0, start - (room.height - height)), 0);
           if (width === 375) {
             // focus never lands behind the header: the scroll padding keeps it below

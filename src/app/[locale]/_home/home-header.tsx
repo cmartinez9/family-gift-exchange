@@ -18,7 +18,8 @@ export function HomeHeader({children}: {children: ReactNode}) {
       const shell = getComputedStyle(document.body);
       const clearance = parseFloat(shell.paddingTop) + parseFloat(shell.paddingBottom);
       const height = element.offsetHeight;
-      const scrollAway = height + clearance > window.innerHeight / 2;
+      const cardRoom = window.innerHeight - height - clearance;
+      const scrollAway = cardRoom < window.innerHeight * 0.4;
       element.style.position = scrollAway ? "static" : "";
       if (scrollAway) root.style.removeProperty("--home-header-height");
       else root.style.setProperty("--home-header-height", `${height}px`);

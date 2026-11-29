@@ -56,11 +56,22 @@ it("lets a tall header scroll away on a short portrait viewport", async () => {
   expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("");
 });
 
-it("counts tab clearance and both safe areas toward the half-viewport limit", async () => {
-  headerHeight = 284;
+it("keeps the normal header sticky on a small Safari viewport", async () => {
+  vi.stubGlobal("innerHeight", 548);
+  document.body.style.paddingTop = "0px";
+  document.body.style.paddingBottom = "98px";
   const header = await render();
   expect(header.style.position).toBe("");
-  headerHeight = 285;
+  expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("180px");
+});
+
+it("reserves at least 40 percent for cards after tab clearance and both safe areas", async () => {
+  vi.stubGlobal("innerHeight", 800);
+  headerHeight = 342;
+  const header = await render();
+  expect(header.style.position).toBe("");
+  expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("342px");
+  headerHeight = 343;
   await act(async () => notifyResize());
   expect(header.style.position).toBe("static");
   expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("");
