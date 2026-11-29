@@ -267,7 +267,6 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       giftSvg.current.style.transform = tug ? `translate(${r1(1.6 * tug)}px, ${r1(-2.2 * tug)}px) rotate(${round2(0.6 * tug)}deg)` : "";
     }
 
-    const idleEnd: Point = [left + columnX(COLS - 1), GIFT_TOP + rowY(0)];
     let end: Point;
     if (s.knit) {
       const {start, from, at} = s.knit;
@@ -299,12 +298,11 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
     };
     const tail = {c1: [right + TAIL.c1[0], TAIL.c1[1]] as Point, c2: [right + TAIL.c2[0], TAIL.c2[1]] as Point, end: [right + TAIL.end[0], TAIL.end[1]] as Point};
     const mix = (a: Point, b: Point): Point => [lerp(a[0], b[0], blend), lerp(a[1], b[1], blend)];
-    const p0 = blend < 1 ? mix(idleEnd, end) : end;
     const p3 = mix(tail.end, exit);
     // the yarn moves: out of the gift toward the edge while pulling, back in toward the needle while knitting
     if (s.knit) s.crimpPhase += dt * CRIMP.flow;
     else if ((s.held || s.tap) && !s.opened) s.crimpPhase -= dt * CRIMP.flow;
-    const d = strandPath(p0, mix(tail.c1, pulled.c1), mix(tail.c2, pulled.c2), p3, CRIMP.amplitude, s.crimpPhase);
+    const d = strandPath(end, mix(tail.c1, pulled.c1), mix(tail.c2, pulled.c2), p3, CRIMP.amplitude, s.crimpPhase);
     path.setAttribute("d", d);
     if (ply.current) {
       ply.current.setAttribute("d", d);
@@ -357,7 +355,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       const [x, y] = s.cutFrom.map(Math.round), reach = Math.ceil(Math.hypot(Math.max(x, s.width - x), Math.max(y, (stage.current?.offsetHeight ?? 844) - y)));
       pine.style.opacity = "1";
       pine.animate([{clipPath: `circle(0px at ${x}px ${y}px)`}, {clipPath: `circle(${reach}px at ${x}px ${y}px)`}],
-        {duration: DURATION.groundToPine, easing: EASE.pine, fill: "forwards"});
+        {duration: DURATION.groundToPine, easing: EASE.pine});
     }
     fade("[data-reveal-head]", [{opacity: 1}, {opacity: 0}], {duration: 250});
     fade("[data-reveal-lead]", [{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}], {duration: 400, delay: 350, easing: EASE.interface});

@@ -94,6 +94,23 @@ function yarnTip() {
 }
 
 describe("UnravelReveal", () => {
+  it("keeps the early hold's yarn tip at the stitch being pulled", async () => {
+    const {gift, progress} = await render();
+    const restingTip = yarnTip();
+    const cell = Number(gift.querySelector("svg")!.getAttribute("width")) / 17;
+    await act(async () => gift.dispatchEvent(new KeyboardEvent("keydown", {key: " ", bubbles: true})));
+    expect(yarnTip()).toEqual(restingTip);
+    await tick(1016);
+    await tick(1100.78125);
+    const tip = yarnTip();
+    expect(Number(progress.getAttribute("aria-valuenow"))).toBe(4);
+    expect(tip[0]).toBeCloseTo(restingTip[0] - 12 * cell, 1);
+    expect(tip[1]).toBe(restingTip[1]);
+    const row = container.querySelector(".fge-kr")!;
+    expect(row.children[1].getAttribute("data-gone")).toBe("true");
+    expect(row.children[0].getAttribute("data-gone")).toBe("false");
+  });
+
   it.each([
     [" ", "gift"], ["Enter", "gift"], [" ", "window"], ["Enter", "window"],
   ])("pauses a %s hold on %s blur and lets it resume", async (key, target) => {
@@ -186,5 +203,38 @@ describe("UnravelReveal", () => {
     await tick(5210);
     expect(yarnTip()[0]).toBeGreaterThan(expected[0]);
     expect(onRevealed).toHaveBeenCalledOnce();
+  });
+
+  it("limits pine clipping to the spread's active duration", async () => {
+    const {host, onRevealed} = await tapReveal();
+    const pine = container.querySelector<HTMLElement>("[data-pine]")!;
+    const animate = vi.spyOn(pine, "animate");
+    await tick(1000 + DURATION.unravelTap);
+    await tick(5000);
+    const [keyframes, options] = animate.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions];
+    expect(keyframes.every((keyframe) => typeof keyframe.clipPath === "string")).toBe(true);
+    expect(options.duration).toBe(DURATION.groundToPine);
+    const fillsAfterEnd = options.fill === "forwards" || options.fill === "both";
+    expect(fillsAfterEnd).toBe(false);
+    expect(pine.style.opacity).toBe("1");
+    expect(pine.style.clipPath).toBe("");
+    host.style.height = "1600px";
+    await act(async () => notifyResize());
+    expect(pine.style.opacity).toBe("1");
+    expect(onRevealed).toHaveBeenCalledOnce();
+  });
+
+  it("opens reduced-motion reveals with opaque, unclipped pine immediately", async () => {
+    vi.stubGlobal("matchMedia", () => ({matches: true}));
+    const {tap, host, onRevealed} = await render();
+    const pine = container.querySelector<HTMLElement>("[data-pine]")!;
+    const animate = vi.spyOn(pine, "animate");
+    await act(async () => tap.click());
+    expect(host.dataset.reveal).toBe("revealed");
+    expect(pine.style.opacity).toBe("1");
+    expect(pine.style.clipPath).toBe("");
+    expect(animate).not.toHaveBeenCalled();
+    expect(onRevealed).toHaveBeenCalledOnce();
+    expect(frames.size).toBe(0);
   });
 });
