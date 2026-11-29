@@ -104,6 +104,7 @@ test("organizer can set and clear budgets before a draw and edit drawn and locke
     await expect(page.getByText("Gift budget: $40.00", {exact: true})).toBeVisible();
     expect(await state(f.exchangeId)).toMatchObject({status: "locked", budget_amount: "40.00"});
     await capture(page, info, "open-budget-saved");
+    await info.attach("locked-exchange-state", {body: JSON.stringify(await state(f.exchangeId), null, 2), contentType: "application/json"});
   } finally {
     await database.query("delete from families where id = $1", [f.familyId]);
   }
