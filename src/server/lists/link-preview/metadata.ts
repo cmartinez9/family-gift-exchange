@@ -1,5 +1,5 @@
 import {parse, type DefaultTreeAdapterTypes} from "parse5";
-import {storePageMetadata, type PageParts} from "./store-pages";
+import {amazonPriceIds, storePageMetadata, type PageParts} from "./store-pages";
 import {asText, displayPrice, first, record, type RecordValue} from "./values";
 
 export type ProductMetadata = {
@@ -74,7 +74,9 @@ export function botWall(status: number, html: string): BotWall | undefined {
   if (status === 403 || status === 429) return "refused";
 }
 
-const storeIds = new Set(["productTitle", "landingImage", "imgBlkFront", "ebooksImgBlkFront", "bylineInfo"]);
+const storeIds = new Set([
+  "productTitle", "landingImage", "imgBlkFront", "ebooksImgBlkFront", "bylineInfo", ...amazonPriceIds,
+]);
 
 export function readProductMetadata(html: string, page?: URL): ProductMetadata {
   const document = parse(html);

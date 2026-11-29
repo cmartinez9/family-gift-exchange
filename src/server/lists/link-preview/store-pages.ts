@@ -31,8 +31,42 @@ function largestImage(value: string | undefined) {
   }
 }
 
+const classes = (element: DefaultTreeAdapterTypes.Element) => attribute(element, "class")?.split(/\s+/) ?? [];
+
+/** The first element at or under `node`, in page order, that `test` accepts. */
+function find(
+  node: DefaultTreeAdapterTypes.Node, test: (element: DefaultTreeAdapterTypes.Element) => boolean,
+): DefaultTreeAdapterTypes.Element | undefined {
+  if ("tagName" in node && test(node)) return node;
+  if (!("childNodes" in node)) return;
+  for (const child of node.childNodes) {
+    const found = find(child, test);
+    if (found) return found;
+  }
+}
+
+/** The ids of Amazon's buy-box price blocks, the main one first. A product nobody sells new leaves them empty. */
+export const amazonPriceIds = ["corePrice_feature_div", "corePriceDisplay_desktop_feature_div", "corePrice_desktop"];
+
 /**
- * Amazon's name, picture and brand can live in page markup without Open Graph or JSON-LD.
+ * The price Amazon asks in its buy box: its "price to pay", never the struck-out list price beside it. The
+ * screen-reader copy can be blank, and then the visible digits carry it.
+ */
+function amazonPrice({ids}: PageParts) {
+  for (const id of amazonPriceIds) {
+    const block = ids.get(id);
+    const price = block && find(block, (element) =>
+      classes(element).some((name) => name === "priceToPay" || name === "apex-pricetopay-value"));
+    if (!price) continue;
+    const spoken = find(price, (element) => classes(element).includes("a-offscreen"));
+    const shown = find(price, (element) => attribute(element, "aria-hidden") === "true");
+    const text = words(spoken && deepText(spoken)) ?? words(shown && deepText(shown))?.replace(/\s+/g, "");
+    if (text) return text;
+  }
+}
+
+/**
+ * Amazon's name, picture, price and brand can live in page markup without Open Graph or JSON-LD.
  */
 function amazonPage({ids}: PageParts): StoreFields {
   const picture = ids.get("landingImage") ?? ids.get("imgBlkFront") ?? ids.get("ebooksImgBlkFront");
@@ -42,6 +76,7 @@ function amazonPage({ids}: PageParts): StoreFields {
     title: words(ids.has("productTitle") ? deepText(ids.get("productTitle")!) : undefined),
     image: webImage(attribute(picture, "data-old-hires")) ?? webImage(largestImage(attribute(picture, "data-a-dynamic-image"))) ??
       webImage(attribute(picture, "src")),
+    price: displayPrice(amazonPrice({ids}), "USD"),
     brand: asText(brand),
   };
 }
@@ -73,18 +108,28 @@ export function storePageMetadata(page: URL, parts: PageParts): StoreFields {
   return {};
 }
 
-/** A store's public product picture can remain available even when its page image cannot be copied. */
-export type StoreImage = {url: string; minSide: number; type?: RegExp};
+/**
+ * A store's public product picture can remain available even when its page image cannot be copied. `more`
+ * lists other addresses to try in order when the first gives no usable picture.
+ */
+export type StoreImage = {url: string; more?: string[]; minSide: number; type?: RegExp};
+
+/**
+ * UNIQLO's image server names a picture by color, and a product comes only in some colors: none is in every
+ * product, and a link without `colorDisplayCode` does not say one. These are tried in order, the most common
+ * first: black, white, navy, off white, dark gray, gray, natural, beige.
+ */
+const uniqloColors = ["09", "00", "69", "01", "08", "03", "30", "32"];
 
 export function storeImageFor(store: {icon: string; productId?: string}, page: URL): StoreImage | undefined {
   const id = store.productId;
   if (!id) return;
-  const color = page.searchParams.get("colorDisplayCode") ?? "00";
-  if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && /^\d{2}$/.test(color) && /^\/us\//i.test(page.pathname)) {
-    return {
-      url: `https://image.uniqlo.com/UQ/ST3/us/imagesgoods/${id}/item/usgoods_${color}_${id}_3x4.jpg`,
-      minSide: 40, type: /^image\/jpe?g\b/i,
-    };
+  const color = page.searchParams.get("colorDisplayCode");
+  if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && (color === null || /^\d{2}$/.test(color)) &&
+    /^\/us\//i.test(page.pathname)) {
+    const [url, ...more] = (color === null ? uniqloColors : [color])
+      .map((code) => `https://image.uniqlo.com/UQ/ST3/us/imagesgoods/${id}/item/usgoods_${code}_${id}_3x4.jpg`);
+    return {url, more, minSide: 40, type: /^image\/jpe?g\b/i};
   }
   // Amazon's image server answers a product's main picture by ASIN; an unknown ASIN gets a 1×1 GIF.
   if (store.icon === "amazon" && /^[A-Z\d]{10}$/.test(id)) {

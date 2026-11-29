@@ -379,6 +379,7 @@
     "sizeSummary": "{label} {value}",
     "noPicture": "Couldn’t get a picture from {store}.",
     "fromStore": "From {store}",
+    "untitledLink": "Something from {store}",
     "tookOff": "Took off {title}",
     "added": "Added to your list",
     "pictureComing": "Getting the picture from {store}",
