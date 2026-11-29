@@ -34,7 +34,7 @@ function previewText(value: string | undefined) {
 
 const site = (url: URL) => urlHostname(url).split(".").slice(-2).join(".");
 
-type ImageRules = Partial<Omit<StoreImage, "url">>;
+type ImageRules = Partial<Omit<StoreImage, "url" | "more">>;
 
 async function copyImage(
   source: string | undefined, page: URL, signal: AbortSignal, network?: PreviewNetwork, rules: ImageRules = {},
@@ -75,9 +75,13 @@ export async function resolveLinkPreview(input: string, network?: PreviewNetwork
   let image = await copyImage(metadata?.image, pageUrl, signal, network, {minSide: 16});
   let picture: string | undefined = image ? metadata?.imageSource : undefined;
   const storeImage = image ? undefined : storeImageFor(store, landed);
-  if (storeImage) {
-    image = await copyImage(storeImage.url, pageUrl, signal, network, storeImage);
-    if (image) picture = "store-image";
+  for (const source of storeImage ? [storeImage.url, ...storeImage.more ?? []] : []) {
+    if (signal.aborted) break;
+    image = await copyImage(source, pageUrl, signal, network, storeImage);
+    if (image) {
+      picture = "store-image";
+      break;
+    }
   }
   const favicon = !image && store.icon === "store"
     ? await copyImage(metadata?.icon, pageUrl, signal, network)

@@ -108,18 +108,28 @@ export function storePageMetadata(page: URL, parts: PageParts): StoreFields {
   return {};
 }
 
-/** A store's public product picture can remain available even when its page image cannot be copied. */
-export type StoreImage = {url: string; minSide: number; type?: RegExp};
+/**
+ * A store's public product picture can remain available even when its page image cannot be copied. `more`
+ * lists other addresses to try in order when the first gives no usable picture.
+ */
+export type StoreImage = {url: string; more?: string[]; minSide: number; type?: RegExp};
+
+/**
+ * UNIQLO's image server names a picture by color, and a product comes only in some colors: none is in every
+ * product, and a link without `colorDisplayCode` does not say one. These are tried in order, the most common
+ * first: black, white, navy, off white, dark gray, gray, natural, beige.
+ */
+const uniqloColors = ["09", "00", "69", "01", "08", "03", "30", "32"];
 
 export function storeImageFor(store: {icon: string; productId?: string}, page: URL): StoreImage | undefined {
   const id = store.productId;
   if (!id) return;
-  const color = page.searchParams.get("colorDisplayCode") ?? "00";
-  if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && /^\d{2}$/.test(color) && /^\/us\//i.test(page.pathname)) {
-    return {
-      url: `https://image.uniqlo.com/UQ/ST3/us/imagesgoods/${id}/item/usgoods_${color}_${id}_3x4.jpg`,
-      minSide: 40, type: /^image\/jpe?g\b/i,
-    };
+  const color = page.searchParams.get("colorDisplayCode");
+  if (store.icon === "uniqlo" && /^\d{6}$/.test(id) && (color === null || /^\d{2}$/.test(color)) &&
+    /^\/us\//i.test(page.pathname)) {
+    const [url, ...more] = [...new Set([color ?? uniqloColors[0], ...uniqloColors])]
+      .map((code) => `https://image.uniqlo.com/UQ/ST3/us/imagesgoods/${id}/item/usgoods_${code}_${id}_3x4.jpg`);
+    return {url, more, minSide: 40, type: /^image\/jpe?g\b/i};
   }
   // Amazon's image server answers a product's main picture by ASIN; an unknown ASIN gets a 1×1 GIF.
   if (store.icon === "amazon" && /^[A-Z\d]{10}$/.test(id)) {
