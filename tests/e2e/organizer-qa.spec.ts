@@ -182,7 +182,7 @@ test("F11: a locked-out member's PIN request outranks the sole organizer's quest
     await locked.getByRole("link", {name: "Marco", exact: true}).click();
     for (let i = 0; i < 5; i++) {
       await typePin(locked, "1111");
-      if (i < 4) await expect(locked.getByRole("heading", {name: en.getIn.enter.title, exact: true})).toBeVisible();
+      if (i < 4) await expect(locked.getByRole("main").getByRole("alert")).toContainText(`${4 - i} more tr`);
     }
     await expect(locked.getByRole("heading", {name: "Let's take a break", exact: true})).toBeVisible();
     await locked.getByRole("button", {name: "Ask Elena for a new PIN", exact: true}).click();
@@ -199,6 +199,38 @@ test("F11: a locked-out member's PIN request outranks the sole organizer's quest
     await other.goto("/en");
     await expect(other.getByRole("main")).not.toContainText("Marco asked");
     await record(info, "f11-persisted-request", {requests: (await f.database.db.select().from(pinResetRequests).where(eq(pinResetRequests.familyId, f.familyId))).map(r => ({person: f.names[f.ids.indexOf(r.personId)], pending: !r.answeredAt})), noticeRecipients: (await f.notices()).filter(n => n.template === "pin-reset-request").map(n => f.names[f.ids.indexOf(n.personId!)])});
+  } finally {await f.close();}
+});
+
+test("F11 boundary: assigning a helper removes an unjoined person's pending reset from Home", async ({browser}, info) => {
+  const f = await family(browser, true);
+  try {
+    // Start before the draw, when helpers can still be assigned.
+    await f.database.db.update(exchanges).set({status: "setup", drawVersion: 0, seal: null}).where(eq(exchanges.id, f.exchangeId));
+    const organizer = await f.device(0), guest = await f.device();
+    await guest.goto(`/en/sign-in?family=${f.familyId}&person=${f.ids[1]}`);
+    await guest.getByRole("button", {name: "Ask Elena for help", exact: true}).click();
+    await guest.getByRole("dialog", {name: "Who needs help?"}).getByRole("button", {name: "Marco", exact: true}).click();
+    await expect(guest.getByRole("status").filter({hasText: "Elena"})).toContainText("Elena has been asked");
+    await organizer.goto("/en");
+    await expect(organizer.getByRole("heading", {name: "Marco asked for a new PIN", exact: true})).toBeVisible();
+    await shot(organizer, info, "f11-before-helper");
+    await organizer.goto("/en/family");
+    const row = organizer.getByRole("listitem").filter({has: organizer.getByRole("heading", {name: "Marco", exact: true})});
+    await row.locator("summary").filter({hasText: "Edit Marco"}).click();
+    await row.getByLabel("Who helps on their own device?").selectOption({label: "Elena"});
+    await row.getByRole("button", {name: en.auth.save, exact: true}).click();
+    await expect(row.getByRole("status")).toHaveText("Saved.");
+    await expect(row.getByText("Looked after by Elena", {exact: true})).toBeVisible();
+    for (const [locale, m] of [["en", en], ["es", es]] as const) {
+      await organizer.goto(`/${locale}`);
+      await expect(organizer.getByRole("heading", {name: m.homeScreen.listTitle, exact: true})).toBeVisible();
+      await expect(organizer.getByRole("link", {name: /new key|llave nueva/})).toHaveCount(0);
+      await shot(organizer, info, `f11-after-helper-${locale}`);
+    }
+    const requests = await f.database.db.select().from(pinResetRequests).where(eq(pinResetRequests.familyId, f.familyId));
+    expect(requests).toEqual([expect.objectContaining({personId: f.ids[1], answeredAt: null})]);
+    await record(info, "f11-helper-request-state", {pendingRequestRetained: true, person: "Marco", helper: "Elena", actionableHomeCard: false});
   } finally {await f.close();}
 });
 
