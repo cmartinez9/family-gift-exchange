@@ -377,7 +377,7 @@ A pine card at the top of Home and Family: "You're giving to", the name stitched
 A 72px picture (18px corners), the item title, the store and price, then one of: a note on a track, a status line ("Someone is getting this"), an action ("I'm getting this", 48px ink pill), or a budget measure. On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
 
 ### Adding a thing
-Assume a link. "Add something" on your list, and the first screen of onboarding's "Add one thing you'd like", open on the paste field, with a lead that says to copy the link from a store app or website. Pasting starts the preview. While the field is empty, the one quieter way sits right under it: "No link? Write it in yourself" (a text link on the list's page) or "Or write it in yourself" (a row in onboarding). Writing it in takes a few words and can add a photo. An empty list's gold card offers "Paste a link" as its button and the same text link below it. Nothing reads the clipboard; the person pastes.
+See [Wishlists and gifts](../README.md#wishlists-and-gifts) for the list and onboarding flows. Do not read the clipboard automatically; the person initiates the paste.
 
 ### Buttons
 
@@ -393,7 +393,7 @@ Heights below are minimums. Labels wrap and pills grow on narrow cards.
 - **Pressed:** scale 0.97 and 6% darker, 120ms.
 
 ### Sheets
-Yarn white, 34px top corners, a 40 by 5px grabber, a 28px title and a 48px close disc, content 20px in, 34px bottom padding, over the red-tinted scrim. They rise in 420ms, follow your finger when dragged, and close past 30% of their height or on a flick; tapping the scrim, the close disc or Escape also closes. Sheets are for a short choice or a short form that keeps its context (add something, edit, ask, confirm). A full task gets a page.
+Yarn white, 34px top corners, a 40 by 5px grabber, a 28px title and a 48px close disc, content 20px in, 34px bottom padding, over the red-tinted scrim. They rise in 420ms, follow your finger when dragged, and close past 30% of their height or on a flick; tapping the scrim, the close disc or Escape also closes. Sheets are for a short choice or a short form that keeps its context (edit, ask, confirm). A full task gets a page.
 
 ### Toasts
 An ink pill, at least 60px high, with a gold icon, an 18px message and an optional gold "Undo" (48px target). It floats above the tab bar, or above the screen's own buttons, never over them. See [Accessibility](#accessibility) for long-message scrolling at enlarged text sizes. Undo replaces confirm dialogs for anything reversible: taking something off your list, "I'm getting this", dismissing the home-screen card.

@@ -98,7 +98,6 @@ export function Chevron() {
   return <Icon name="chevron" size={22} className="text-[var(--fg-muted)]" />;
 }
 
-/** A 48px disc that holds one icon (the leading slot of rows, the option rows of the add sheet). */
 export function IconDisc({icon, size = 48, iconSize = 22, className}: {
   icon: Parameters<typeof Icon>[0]["name"]; size?: number; iconSize?: number; className?: string;
 }) {

@@ -211,10 +211,6 @@ function pastedLink(value: string) {
 
 type Mode = "words" | "paste" | "photo";
 
-/**
- * Add one thing you'd like (2.7 to 2.9): it starts at the paste field. Writing a few words or taking a photo
- * is the quieter way under it.
- */
 export function AddStep({ownerId, personOpened = false, replace = false, borrowedSessionId}: {
   ownerId: string; personOpened?: boolean; replace?: boolean; borrowedSessionId?: string;
 }) {
@@ -349,9 +345,6 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   );
 }
 
-/**
- * Paste a link (2.8, 2.9), the step's first screen: the preview loads on its own, then a note. Until there is a link, "Or write it in yourself" sits under the field.
- */
 function PasteLink({ownerId, personOpened, submit, pending, error, focus, onYourself, later}: {
   ownerId: string; personOpened: boolean; submit: (data: FormData) => void; pending: boolean;
   error: ReactNode; focus: boolean; onYourself: () => void; later: ReactNode;

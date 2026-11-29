@@ -11,10 +11,6 @@ import {ItemForm} from "../../../item-form";
 const TITLES = {link: "newLink", note: "newNote"} as const;
 const LEADS = {link: "addLinkSub", note: "addNoteSub"} as const;
 
-/**
- * Adding starts with a link: "Add something" opens the paste field. Writing it in yourself (`note`), with an
- * optional photo, is the quieter way offered under that field.
- */
 export default async function NewItemPage({params, searchParams}: {
   params: Promise<{personId: string}>;
   searchParams: Promise<{kind?: string}>;

@@ -20,12 +20,6 @@ import {ItemThumb, missesPicture, type ListItemView} from "../item-view";
 import {PictureWatch} from "../picture-watch";
 import {commitPendingRemovals, removeWithUndo, usePendingRemovals} from "../pending-removals";
 
-/**
- * Your own list (or the list of someone you help): words first, one big "Add something", your sizes, then
- * each thing. Adding starts from a pasted link; writing it in yourself, with or without a
- * photo, is the quieter way below the link field. Tapping a thing opens it in a sheet over the list. Taking
- * something off has Undo instead of a confirm: it disappears at once.
- */
 export function OwnList({ownerId, items, sizes, closeLabel}: {
   ownerId: string;
   items: readonly ListItemView[];
