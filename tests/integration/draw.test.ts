@@ -399,6 +399,45 @@ it("asks before a late join whose only change would let someone work out a match
   expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
 });
 
+it("rejects an impossible late join without offering a revealing change", async () => {
+  const {organizer, exchangeId, ids, familyId} = await fixture({count: 5, active: 4});
+  const joiningHouse = await runForFamily(app.db, familyId, async (tx) => {
+    const houses = await tx.insert(households).values([
+      {familyId, name: "Fir House"}, {familyId, name: "Birch House"},
+    ]).returning({id: households.id});
+    for (const [index, household] of houses.entries()) {
+      await tx.update(people).set({householdId: household.id})
+        .where(inArray(people.id, ids.slice(index * 2, index * 2 + 2)));
+    }
+    return houses[0].id;
+  });
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+  await runForFamily(app.db, familyId, (tx) => tx.update(people).set({householdId: joiningHouse})
+    .where(eq(people.id, ids[4])));
+
+  for (const revealing of [false, true]) {
+    await expect(changeParticipation(organizer, exchangeId, ids[4], "in", 1, {revealing}))
+      .rejects.toMatchObject({code: "repairImpossible"});
+    expect(await organizerExchange(organizer, exchangeId)).toMatchObject({participantCount: 4, exchange: {version: 1}});
+  }
+  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
+});
+
+it("rejects a late join requiring a non-private rematch of multiple givers", async () => {
+  const {organizer, exchangeId, ids} = await fixture({count: 5, active: 4});
+  await setKeepApart(organizer, exchangeId, ids[4], ids[1], "custom");
+  await setKeepApart(organizer, exchangeId, ids[4], ids[3], "custom");
+  vi.spyOn(solver, "solveDraw").mockReturnValueOnce(cycle(ids.slice(0, 4)));
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+
+  for (const revealing of [false, true]) {
+    await expect(changeParticipation(organizer, exchangeId, ids[4], "in", 1, {revealing}))
+      .rejects.toMatchObject({code: "repairImpossible"});
+    expect(await organizerExchange(organizer, exchangeId)).toMatchObject({participantCount: 4, exchange: {version: 1}});
+  }
+  expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
+});
+
 it("only repairs a reported pairing after the owner opens it, and limits the change to two givers", async () => {
   const {organizer, exchangeId, viewers} = await fixture();
   await runDraw(organizer, exchangeId, {expectedVersion: 0});

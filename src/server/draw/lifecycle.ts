@@ -6,7 +6,7 @@ import {
 import {publishDraw, type DrawEvents} from "./events";
 import {selectRoster} from "./exchange";
 import {participantIds, recordId} from "./inputs";
-import {addToDraw, insertIntoDraw, removeFromDraw, repairDraw, repairReportedPair} from "./repair";
+import {addToDraw, insertIntoDraw, removeFromDraw, repairReportedPair} from "./repair";
 import {drawReports} from "./schema";
 import {drawSeal, encryptionKey} from "./sealing";
 import {checkRules, inspectDraw, maximumPeople, solveDraw} from "./solver";
@@ -131,8 +131,8 @@ export async function checkSealedDraw(viewer: DrawViewer, id: string) {
 }
 
 /**
- * A dropout or late joiner after the draw. A late joiner gets a private change (see addToDraw); when the rules
- * leave none, this refuses with `joinRevealing` until the organizer accepts the smallest change with `revealing`.
+ * A dropout or late joiner after the draw. A late joiner gets a private change (see addToDraw), or a one-giver
+ * insertion accepted with `revealing` after `joinRevealing`. If neither is possible, this refuses with `repairImpossible`.
  */
 export async function changeParticipation(
   viewer: DrawViewer, id: string, person: string, status: "in" | "out", expectedVersion: number,
@@ -178,9 +178,11 @@ export async function changeParticipation(
       const privacy = await joinPrivacy(tx, familyId, exchange, snapshot, viewer.personId);
       const checkTime = deadline(1500);
       let updated = addToDraw(rules, previous, personId, privacy, checkTime);
-      if (!updated && !revealing) throw new DrawError("joinRevealing");
-      updated ??= insertIntoDraw(rules, previous, personId, privacy.keep)
-        ?? repairDraw(rules, previous, [personId], checkTime);
+      if (!updated) {
+        updated = insertIntoDraw(rules, previous, personId, privacy.keep);
+        if (!updated) throw new DrawError("repairImpossible");
+        if (!revealing) throw new DrawError("joinRevealing");
+      }
       return writeRepair(tx, familyId, exchange, snapshot, previous, updated, events);
     }
     snapshot.roster = snapshot.roster.filter(({id}) => id !== personId);
