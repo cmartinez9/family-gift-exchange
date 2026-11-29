@@ -112,7 +112,7 @@ test("a typed link saves with the first tap while the link field is focused", as
     expect(Date.now() - started).toBeLessThan(10_000);
     const saved = await seed(familyId, (tx) => tx.select({url: items.url}).from(items).where(eq(items.ownerId, rosa)));
     expect(saved).toEqual([{url: "https://gifts.invalid/winter/wool-socks"}]);
-    const socks = page.getByRole("article", {name: "wool socks"});
+    const socks = page.getByRole("article", {name: "Wool Socks"});
     await expect(socks.getByText(lists.noPicture.replace("{store}", "gifts.invalid"))).toBeVisible({timeout: 40_000});
     await expect(page.getByText(coming("gifts.invalid"))).toHaveCount(0);
   } finally {

@@ -81,7 +81,7 @@ describe("saving a pasted link at once", () => {
     }, save.services);
     expect(save.resolve).not.toHaveBeenCalled();
     expect(added).toMatchObject({
-      title: "fleece robe", store: "Target", url: "https://www.target.com/p/fleece-robe/-/A-12345",
+      title: "Fleece Robe", store: "Target", url: "https://www.target.com/p/fleece-robe/-/A-12345",
       price: null, hasPhoto: false, pictureComing: true,
     });
     expect((await getWishlist(owner, ownerId)).items).toContainEqual(added);
@@ -121,7 +121,7 @@ describe("saving a pasted link at once", () => {
 
   it.each([
     {title: "Target"},
-    {title: "fleece robe"},
+    {title: "Fleece Robe"},
     {price: ""},
     {title: "Target", price: " "},
   ])("preserves explicitly supplied fields matching generated defaults: %j", async (input) => {
@@ -208,7 +208,7 @@ describe("saving a pasted link at once", () => {
       warn.mockRestore();
       const settled = (await getWishlist(owner, ownerId)).items.find(({id}) => id === added.id);
       expect(settled).toMatchObject({
-        title: "wool socks", store: "shop.example.com", url: "https://shop.example.com/winter/wool-socks",
+        title: "Wool Socks", store: "shop.example.com", url: "https://shop.example.com/winter/wool-socks",
         hasPhoto: false, pictureComing: false,
       });
       expect(save.files.size).toBe(0);
@@ -255,7 +255,7 @@ describe("saving a pasted link at once", () => {
     save.resolve.mockImplementation(async () => robe());
     const added = await addListItem(owner, ownerId, {kind: "link", link: "https://www.target.com/p/fleece-robe/-/A-12345"}, save.services);
     await fillLinkPreview(buyer, ownerId, added.id, "https://www.target.com/p/fleece-robe/-/A-12345", save.services);
-    expect((await getWishlist(owner, ownerId)).items.find(({id}) => id === added.id)).toMatchObject({title: "fleece robe", hasPhoto: false});
+    expect((await getWishlist(owner, ownerId)).items.find(({id}) => id === added.id)).toMatchObject({title: "Fleece Robe", hasPhoto: false});
     expect(save.resolve).not.toHaveBeenCalled();
 
     await save.runLater();

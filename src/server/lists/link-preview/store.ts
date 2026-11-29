@@ -1,12 +1,18 @@
 import {urlHostname} from "./url";
 
+const minorWords = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with"]);
+
+/** A name from a link's words. An all-lowercase slug is capitalized; a slug the store cased keeps its case. */
 function words(value = "") {
   try {
     value = decodeURIComponent(value);
   } catch {
     return "";
   }
-  return value.replace(/[-_+]+/g, " ").replace(/\s+/g, " ").trim();
+  const text = value.replace(/[-_+]+/g, " ").replace(/\s+/g, " ").trim();
+  if (/\p{Lu}/u.test(text)) return text;
+  return text.split(" ").map((word, index) => index > 0 && minorWords.has(word) ? word
+    : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
 export function storeFor(url: URL) {
@@ -36,7 +42,9 @@ export function storeFor(url: URL) {
     return {name: "Costco", icon: "costco", title: words(product?.[1]), productId: product?.[2]};
   }
   if (on("bestbuy.com")) {
-    const product = /\/site\/(?:([^/]+)\/)?(\d+)\.p(?:\/|$)/i.exec(page);
+    // Older links are /site/<name>/<sku>.p; newer ones are /product/<name>/<product code>/sku/<sku>.
+    const product = /\/site\/(?:([^/]+)\/)?(\d+)\.p(?:\/|$)/i.exec(page) ??
+      /\/product\/([^/]+)\/[a-z\d]+(?:\/sku\/(\d+))?(?:\/|$)/i.exec(page);
     const currentSlug = slug.at(-1)?.replace(/\.(?:html?|p)$/i, "") ?? "";
     return {
       name: "Best Buy",
@@ -49,11 +57,14 @@ export function storeFor(url: URL) {
     const product = /\/product\/([^/]+?)-(\d+)(?:\/|$)/i.exec(page);
     return {name: "LEGO", icon: "lego", title: words(product?.[1]), productId: product?.[2]};
   }
-  const lastWord = slug.findLast((part) => /[a-z]/i.test(part) && part !== "index");
+  const lastWord = slug.findLast((part) => /[a-z]/i.test(part) && part !== "index")
+    ?.replace(/\.(?:html?|aspx?|php)$/i, "");
+  // A store's product number at the end of a longer name (Abercrombie's …-graphic-tee-60575380) is not part of it.
+  const named = lastWord?.replace(/^(.*[a-z].*[-_+].*?)[-_+]\d{5,}$/i, "$1");
   return {
     name: host.replace(/^www\./, ""),
     icon: "store",
-    title: words(lastWord?.replace(/\.(?:html?|aspx?|php)$/i, "")),
+    title: words(named),
     productId: undefined,
   };
 }
