@@ -517,7 +517,7 @@ it("keeps sole-organizer recovery truthful after PIN lockout", async () => {
 });
 
 it.each([true, false])("offers Face ID first to a returning person only when they set it up (%s)", async (faceId) => {
-  server.peopleWithFaceId.mockResolvedValue(new Set(faceId ? ["rosa"] : []));
+  server.peopleWithFaceId.mockResolvedValue(new Set(faceId ? ["rosa"] : ["ana"]));
   for (const screen of [await SignInFlow({}), await SignInScreen({})]) {
     await render(screen);
     const faceTile = [...container.querySelectorAll("button")].some((node) => node.getAttribute("aria-label") === en.auth.signInFaceId);
@@ -526,4 +526,45 @@ it.each([true, false])("offers Face ID first to a returning person only when the
     expect(links).toContain(faceId ? en.getIn.back.usePin : en.getIn.back.pin);
     expect(links).not.toContain(faceId ? en.getIn.back.pin : en.getIn.back.usePin);
   }
+});
+
+it.each([{enrolled: ["rosa"]}, {enrolled: ["ana"]}, {enrolled: ["rosa", "ana"]}, {enrolled: []}])("routes a shared browser through the name chooser with Face ID enrolled for $enrolled", async ({enrolled}) => {
+  vi.useFakeTimers();
+  server.rememberedFamily.mockResolvedValue(routeFamilyId);
+  server.peopleOnDevice.mockResolvedValue(["rosa", "ana"]);
+  server.peopleWithFaceId.mockResolvedValue(new Set(enrolled));
+  await render(await SignInScreen({}));
+  expect(container.querySelector(`button[aria-label="${en.auth.signInFaceId}"]`)).toBeNull();
+  const signIn = [...container.querySelectorAll("a")].find((node) => node.textContent === en.auth.signIn);
+  expect(signIn?.getAttribute("href")).toBe(`/sign-in?family=${routeFamilyId}&all=1`);
+
+  const chooser = new URL(signIn!.getAttribute("href")!, "https://example.test");
+  await render(await SignInFlow({search: Object.fromEntries(chooser.searchParams)}));
+  expect(container.querySelector("h1")?.textContent).toBe(en.getIn.who.title);
+  const names = [...container.querySelectorAll<HTMLAnchorElement>("li a")].map((node) => ({
+    name: node.querySelector(".text-row-title")!.textContent!, href: node.getAttribute("href")!,
+  }));
+  expect(names.map(({name}) => name)).toEqual(["Rosa", "Ana"]);
+
+  for (const {name, href} of names) {
+    const selected = new URL(href, "https://example.test");
+    await render(await SignInFlow({search: Object.fromEntries(selected.searchParams)}));
+    expect(container.textContent).toContain(en.getIn.enter.lead.replace("{name}", name));
+    actions.enterPin.mockResolvedValue({error: "pinLocked", minutes: 2});
+    for (const digit of "4268") await tap(digit);
+    await act(async () => { vi.advanceTimersByTime(260); });
+    expect(container.querySelector("h1")?.textContent).toBe(en.getIn.locked.title);
+    expect(Boolean(link(en.getIn.locked.face))).toBe(enrolled.includes(selected.searchParams.get("person")!));
+    await render(null);
+  }
+});
+
+it.each([false, true])("keeps Face ID available on an unknown browser with a remembered family: %s", async (familyKnown) => {
+  server.rememberedFamily.mockResolvedValue(familyKnown ? routeFamilyId : null);
+  server.peopleOnDevice.mockResolvedValue([]);
+  server.peopleWithFaceId.mockResolvedValue(new Set());
+  await render(await SignInScreen({}));
+  expect(container.querySelector(`button[aria-label="${en.auth.signInFaceId}"]`)).not.toBeNull();
+  const usePin = [...container.querySelectorAll("a")].find((node) => node.textContent === en.getIn.back.usePin);
+  expect(usePin?.getAttribute("href")).toBe(familyKnown ? `/sign-in?family=${routeFamilyId}` : "/sign-in");
 });

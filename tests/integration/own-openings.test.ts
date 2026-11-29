@@ -1,11 +1,12 @@
 import {randomBytes, randomUUID} from "node:crypto";
-import {eq, sql} from "drizzle-orm";
+import {and, eq, sql} from "drizzle-orm";
 import {afterAll, beforeAll, expect, it, vi} from "vitest";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, people} from "../../src/server/db/schema";
 import {createExchange, ownRevealOpenings, revealMyPerson, runDraw, setParticipants} from "../../src/server/draw";
 import {disputeUsedKey, issueKey, redeemKey, signInDevice, signInWithPin, type Device} from "../../src/server/auth/access";
 import {hideBorrowedPerson, returnBorrowedPhone} from "../../src/server/auth/borrowed";
+import {authEvents} from "../../src/server/auth/schema";
 import {account, disputeSession, endSessions, ownSessionIds} from "../../src/server/auth/security";
 import {digest, findViewer, parseSession, secret} from "../../src/server/auth/session";
 import {requireIssuedKey} from "../helpers/issued-key";
@@ -80,8 +81,8 @@ async function fixture() {
   const luciaPhone = phone();
   const organizer = await resolve((await tx(familyId, (t) => signInDevice(t, familyId, ids.Elena, phone(), new Date()))).cookie);
   const lucia = await resolve((await tx(familyId, (t) => signInDevice(t, familyId, ids.Lucia, luciaPhone, new Date()))).cookie);
-  const key = async (name: (typeof names)[number]) =>
-    requireIssuedKey(await tx(familyId, (t) => issueKey(t, organizer, ids[name], "share", pepper, new Date()))).token!;
+  const key = async (name: (typeof names)[number], kind: "share" | "reset" = "share") =>
+    requireIssuedKey(await tx(familyId, (t) => issueKey(t, organizer, ids[name], kind, pepper, new Date()))).token!;
   const redeem = (token: string, device: Device, lendTo?: typeof lucia) => tx(familyId, (t) => redeemKey(t, {
     familyId, value: token, typed: false, pin, confirmation: pin, pepper, device, currentViewer: lendTo ?? null, now: new Date(),
     lend: Boolean(lendTo),
@@ -134,7 +135,7 @@ it("keeps your own opening on your own phone across sign-out and sign-in (repro 
   await expect(tx(f.familyId, (t) => disputeSession(t, again, other.sessionId, new Date()))).resolves.toBe(true);
 });
 
-it("keeps your own first key opened on a relative's phone out of other devices (repro B)", async () => {
+it.each(["both", "session", "key"] as const)("keeps borrowed openings private until their own key is disputed, linked by %s (repro B)", async (reference) => {
   const f = await fixture();
   const rosaKey = await f.key("Rosa");
   const borrowed = await resolve((await f.redeem(rosaKey, f.luciaPhone, f.lucia)).session!.cookie);
@@ -159,7 +160,34 @@ it("keeps your own first key opened on a relative's phone out of other devices (
   // once Rosa says she never opened her key, that borrowed sign-in may have been someone else after all
   await expect(tx(f.familyId, (t) => disputeUsedKey(t, f.familyId, rosaKey, false, pepper, phone(), new Date())))
     .resolves.toEqual({success: "keyDisputed"});
+  if (reference !== "both") {
+    await admin.db.update(authEvents).set(reference === "key" ? {sessionId: null} : {keyId: null}).where(and(
+      eq(authEvents.familyId, f.familyId), eq(authEvents.personId, f.ids.Rosa), eq(authEvents.kind, "keyDisputed"),
+    ));
+  }
   expect(await openedElsewhere(own)).toEqual([borrowed.sessionId]);
   const {activity: after} = await tx(f.familyId, (t) => account(t, own));
   expect(after.filter(({sessionId}) => sessionId === borrowed.sessionId).every(({own: mine}) => !mine)).toBe(true);
+});
+
+it("keeps a legitimate borrowed opening private after an unrelated replacement-key dispute and recovery", async () => {
+  const f = await fixture();
+  const borrowed = await resolve((await f.redeem(await f.key("Rosa"), f.luciaPhone, f.lucia)).session!.cookie);
+  await revealMyPerson(borrowed, f.exchangeId, 1);
+  await tx(f.familyId, (t) => hideBorrowedPerson(t, borrowed, new Date()));
+  await tx(f.familyId, (t) => returnBorrowedPhone(t, borrowed, new Date()));
+
+  const replacement = await f.key("Rosa", "reset");
+  await f.redeem(replacement, phone());
+  await expect(tx(f.familyId, (t) => disputeUsedKey(t, f.familyId, replacement, false, pepper, phone(), new Date())))
+    .resolves.toEqual({success: "keyDisputed"});
+  const own = await resolve((await f.redeem(await f.key("Rosa", "reset"), phone())).session!.cookie);
+
+  expect(await ownRevealOpenings(own)).toEqual([expect.objectContaining({sessionId: borrowed.sessionId, disputed: false})]);
+  expect(await openedElsewhere(own)).toEqual([]);
+  const {activity} = await tx(f.familyId, (t) => account(t, own));
+  const onLucias = activity.filter(({sessionId}) => sessionId === borrowed.sessionId);
+  expect(onLucias.map(({kind}) => kind).sort()).toEqual(["keyUsed", "newDevice"]);
+  expect(onLucias.every(({own: mine}) => mine)).toBe(true);
+  await expect(tx(f.familyId, (t) => disputeSession(t, own, borrowed.sessionId, new Date()))).resolves.toBe(false);
 });

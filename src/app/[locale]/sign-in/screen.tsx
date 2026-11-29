@@ -52,10 +52,6 @@ export async function SignInHelp({familyId, personId}: {familyId?: string; perso
   return family ? familyHelp(family, personId) : null;
 }
 
-/**
- * The sign-in a page can embed (the bare app address): Face ID first when someone this browser remembers has
- * set it up, otherwise the way to the PIN. The full flow lives at /sign-in.
- */
 export async function SignInScreen({search = {}}: {search?: Search}) {
   const t = await getTranslations("getIn.back");
   const auth = await getTranslations("auth");
@@ -67,16 +63,17 @@ export async function SignInScreen({search = {}}: {search?: Search}) {
     </section>
   );
   const family = await loadFamily(search);
-  const pinHref = family ? `/sign-in?family=${family.familyId}` : "/sign-in";
+  const shared = family && family.known.length > 1;
+  const pinHref = family ? `/sign-in?family=${family.familyId}${shared ? "&all=1" : ""}` : "/sign-in";
   // a browser that remembers nobody here can't tell who is holding it, and Face ID finds the person itself
-  const face = !family || !family.known.length || family.known.some((id) => family.faceIds.has(id));
+  const face = !family || !family.known.length || (!shared && family.faceIds.has(family.known[0]));
   return (
     <section className="flex flex-col items-center gap-2">
       <RefreshSession />
       {face ? <>
         <FaceIdTile />
         <TextLink href={pinHref}>{t("usePin")}</TextLink>
-      </> : <ButtonLink href={pinHref}>{t("pin")}</ButtonLink>}
+      </> : <ButtonLink href={pinHref}>{shared ? auth("signIn") : t("pin")}</ButtonLink>}
       {family && familyHelp(family)}
     </section>
   );

@@ -8,25 +8,22 @@ import {revalidateViewer} from "./session";
 
 type AccountEventKind = Exclude<typeof authEvents.$inferSelect.kind, "keyOpenedElsewhere">;
 
-/**
- * The sessions that were this person and nobody else, so what they did is never "another device" and never
- * asked about with "That wasn't me": every sign-in on the device this session is on, before or after any
- * sign-out, and the person's own key opened on a relative's phone in the borrowed-phone flow. A borrowed
- * sign-in stops counting as theirs once they report a key opening after it ("I never opened it"): then
- * someone else may have had their key, and that sign-in can be reported too.
- */
 export async function ownSessionIds(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "personId" | "sessionId">) {
   const {familyId, personId, sessionId} = viewer;
   const mine = await tx.select({
-    id: sessions.id, deviceHash: sessions.deviceHash, lentBy: sessions.lentBySessionId, createdAt: sessions.createdAt,
+    id: sessions.id, deviceHash: sessions.deviceHash, lentBy: sessions.lentBySessionId,
   }).from(sessions).where(and(eq(sessions.familyId, familyId), eq(sessions.personId, personId)));
   const current = mine.find(({id}) => id === sessionId);
   if (!current) return new Set<string>();
-  const doubts = await tx.select({at: authEvents.at}).from(authEvents).where(and(
-    eq(authEvents.familyId, familyId), eq(authEvents.personId, personId), eq(authEvents.kind, "keyDisputed"),
-  ));
+  const doubts = await tx.select({sessionId: authEvents.sessionId, keySessionId: personalKeys.usedSessionId})
+    .from(authEvents).leftJoin(personalKeys, and(
+      eq(personalKeys.familyId, authEvents.familyId), eq(personalKeys.personId, authEvents.personId), eq(personalKeys.id, authEvents.keyId),
+    )).where(and(
+      eq(authEvents.familyId, familyId), eq(authEvents.personId, personId), eq(authEvents.kind, "keyDisputed"),
+    ));
   return new Set(mine.filter((session) => session.deviceHash === current.deviceHash
-    || (session.lentBy !== null && !doubts.some(({at}) => at >= session.createdAt))).map(({id}) => id));
+    || (session.lentBy !== null && !doubts.some(({sessionId, keySessionId}) => sessionId === session.id || keySessionId === session.id)))
+    .map(({id}) => id));
 }
 
 export async function account(tx: FamilyTransaction, viewer: Viewer) {
