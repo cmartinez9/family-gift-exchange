@@ -14,7 +14,7 @@ import {BudgetMeasure, ItemCard} from "@/components/ui/item-card";
 import {FairIsleBand, KnitField} from "@/components/ui/knit/knit-svg";
 import {KnitMotif} from "@/components/ui/knit/knit-motif";
 import {MOTIFS} from "@/components/ui/knit/knit";
-import {StitchedText} from "@/components/ui/knit/stitched-text";
+import {StitchedName, StitchedText} from "@/components/ui/knit/stitched-text";
 import {ModeBanner} from "@/components/ui/mode-banner";
 import {ClaimCard} from "@/components/ui/motion/claim";
 import {EdgeSwipeBack} from "@/components/ui/motion/edge-swipe";
@@ -112,6 +112,26 @@ describe("stitched lettering", () => {
     const markup = html(<StitchedText text="José" cell={7.5} />);
     expect(markup).toContain('data-stitched="fallback"');
     expect(markup).toContain(">José<");
+    expect(markup).not.toContain("<svg");
+  });
+
+  it("stitches a long name a word at a time, so it wraps between words and never inside one", () => {
+    const markup = html(<StitchedName text="Ana Maria Del Rio" cell={10} knit />);
+    // the name is read once, whole; each word is its own stitched block that can move to the next line
+    expect(markup.match(/<span class="sr-only">/g)).toHaveLength(5);
+    expect(markup).toContain('<span class="sr-only">Ana Maria Del Rio</span>');
+    expect(markup.match(/<span aria-hidden="true" class="flex max-w-full">/g)).toHaveLength(4);
+    expect(markup.match(/<svg/g)).toHaveLength(4);
+    expect(markup).toContain("flex-wrap");
+    // one word is stitched as it always was
+    expect(html(<StitchedName text="Rosa" cell={10} />)).toBe(html(<StitchedText text="Rosa" cell={10} className="max-w-full [&>svg]:h-auto [&>svg]:max-w-full" />));
+  });
+
+  it("sets a name with letters not drawn yet at the reveal's title size, not as one giant word", () => {
+    const markup = html(<StitchedName text="Rosa María Villanueva de Ortega" cell={10} knit />);
+    expect(markup).toContain('data-stitched="fallback"');
+    expect(markup).toContain("text-title");
+    expect(markup).not.toContain("font-size");
     expect(markup).not.toContain("<svg");
   });
 
@@ -397,6 +417,8 @@ describe("motion and feedback", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Your person is ready");
     expect(container.querySelector("button[aria-label='The knitted gift']")).not.toBeNull();
     expect([...container.querySelectorAll("button")].some((button) => button.textContent === "Or tap here to open it")).toBe(true);
+    // the tap sits right under the words, so it is on the first screen before any step's own buttons
+    expect(container.querySelector("[data-reveal-head]")?.lastElementChild?.textContent).toBe("Or tap here to open it");
     const progress = container.querySelector("[role=progressbar]")!;
     expect(progress.getAttribute("aria-label")).toBe("Unravelling");
     expect(progress.getAttribute("aria-valuenow")).toBe("0");

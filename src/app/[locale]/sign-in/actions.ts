@@ -126,7 +126,11 @@ export async function noticeUsedKeyLink(raw: string, openingId: string): Promise
 }
 
 export type CodeResult = AuthResult & {
-  key?: {personId: string; name: string; familyName: string; available: boolean; usedAt: string | null; usedDevice?: string; preview?: string; openingId?: string};
+  key?: {
+    personId: string; name: string; familyName: string; available: boolean; usedAt: string | null; usedDevice?: string; preview?: string; openingId?: string;
+    /** A first key starts onboarding; a replacement (PIN reset) key does not. */
+    first?: boolean;
+  };
 };
 
 export async function previewCode(familyId: string, code: string): Promise<CodeResult> {

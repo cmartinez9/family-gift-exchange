@@ -176,11 +176,30 @@ for (const [pin, language] of [["1987", "en"], ["1225", "es"]] as const) {
   });
 }
 
-test("replacement key saves a date PIN and signs back in", async ({page, baseURL}) => {
-  const f = await fixture(new URL(baseURL!).origin, true);
+for (const language of ["en", "es"] as const) {
+  test(`replacement key shows no onboarding steps, saves a date PIN and signs back in in ${language}`, async ({page, baseURL}) => {
+    const f = await fixture(new URL(baseURL!).origin, true);
+    const t = words(language).getIn;
+    // Marta joined long ago: her new key only replaces the PIN, so there is no "Step 1 of 4" to show her
+    const progress = page.getByText(t.steps.progress.replace("{step}", "1").replace("{total}", "4"));
+    try {
+      await page.goto(f.key.replace("/en/key/", `/${language}/key/`));
+      await expect(page.getByRole("heading", {name: t.hello.title, exact: true})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await page.getByRole("button", {name: t.hello.yes, exact: true}).click();
+      await expect(page.getByRole("heading", {name: t.pin.makeTitle, exact: true})).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await shot(page, `replacement-key-pin-${language}`);
+      await saveAndReturn(page, f.familyId, "2512", language);
+    } finally { await remove(f.familyId); }
+  });
+}
+
+test("a first key still shows onboarding's first step", async ({page, baseURL}) => {
+  const f = await fixture(new URL(baseURL!).origin);
   try {
     await begin(page, f.key, "en");
-    await saveAndReturn(page, f.familyId, "2512", "en");
+    await expect(page.getByText(en.getIn.steps.progress.replace("{step}", "1").replace("{total}", "4"))).toBeVisible();
   } finally { await remove(f.familyId); }
 });
 

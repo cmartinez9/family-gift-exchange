@@ -7,7 +7,7 @@ import {Button} from "@/components/ui/button";
 import {ErrorBlock} from "@/components/ui/blocks";
 import {Card} from "@/components/ui/card";
 import {Icon} from "@/components/ui/icon";
-import {StitchedText} from "@/components/ui/knit/stitched-text";
+import {StitchedName} from "@/components/ui/knit/stitched-text";
 import {haptic} from "@/components/ui/motion/haptic";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {PageTitle} from "@/components/ui/page-header";
@@ -82,7 +82,7 @@ export function HandBack({name, owner, shown, sealed, borrowedSessionId}: {name:
       <WelcomeSteps step={3} waitingStep={shown ? undefined : 2} />
       <div className="flex flex-col items-center gap-3.5 px-edge pt-10 text-center">
         <h1 className="text-section">{t("backTitle")}<span className="sr-only"> {owner}</span></h1>
-        <StitchedText text={owner} cell={10} knit className="max-w-full [&>svg]:h-auto [&>svg]:max-w-full" />
+        <StitchedName text={owner} cell={10} knit />
       </div>
       <KnitIn className="flex flex-col gap-3.5 px-edge pt-[30px]">
         <div role="status"><Note icon="lock">{shown ? t("hidden", {name}) : t("nothingShown", {name})}</Note></div>
@@ -94,7 +94,7 @@ export function HandBack({name, owner, shown, sealed, borrowedSessionId}: {name:
 
 /**
  * Rosa's all set (9.5): the last onboarding screen on someone else's phone. Its one button ends Rosa's
- * session there and loads the owner's Home afresh, replacing this page in the history.
+ * session there and loads the owner's Home afresh, in the owner's language, replacing this page in the history.
  */
 export function BorrowedAllSet({name, owner, organizer}: {name: string; owner: string; organizer: string}) {
   const t = useTranslations("borrowed");
@@ -107,14 +107,15 @@ export function BorrowedAllSet({name, owner, organizer}: {name: string; owner: s
     <Screen actions={<>
       <Button disabled={pending} onClick={() => start(async () => {
         setFailed(false);
+        let home = locale;
         try {
-          await returnPhone();
+          home = (await returnPhone()).language;
         } catch {
           setFailed(true);
           return;
         }
         haptic("success");
-        window.location.replace(`/${locale}`);
+        window.location.replace(`/${home}`);
       })}>{t("signOut", {name})}</Button>
       {failed && <p role="alert" className="text-center text-body font-semibold">{t("signOutFailed", {name})}</p>}
     </>}>

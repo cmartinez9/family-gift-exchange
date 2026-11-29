@@ -93,7 +93,8 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
 
   if (view === "reveal") {
     return (
-      <Screen ground="red" back={back} actions={continuation}>
+      // the reveal owns the screen: a step's way on waits under the gift, so the gift and its tap come first
+      <Screen ground="red" back={back}>
         {steps}
         {incoming.length > 0 && (
           // a question for you can be answered before you open your own person
@@ -122,6 +123,7 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
           </div>
         )}
         {exchangeFacts}
+        {continuation && <div className="flex flex-col gap-2 px-edge pt-4 pb-[34px]">{continuation}</div>}
       </Screen>
     );
   }
