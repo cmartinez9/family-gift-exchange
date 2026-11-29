@@ -281,6 +281,7 @@ function AskSheet({open, onClose, context, name}: {open: boolean; onClose: () =>
   const ui = useTranslations("ui");
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Suggestion | null>(null);
+  const suggestionFor = (value: string) => SUGGESTIONS.find((key) => value === t(`person.suggestionText.${key}`)) ?? null;
   const [state, submit, pending] = useActionState(
     (previous: FormState, data: FormData) => memberAction(context, {kind: "ask"}, previous, data), {});
   const id = useId();
@@ -310,12 +311,11 @@ function AskSheet({open, onClose, context, name}: {open: boolean; onClose: () =>
       </div>
       <form id={id} action={submit} className="flex flex-col gap-3.5">
         {/* the idea, not its words: the reader sees it in their own language */}
-        <input type="hidden" name="suggestion" value={picked ?? ""} />
+        <input type="hidden" name="suggestion" value={suggestionFor(text) ?? ""} />
         <TextArea label={t("askLabel")} hint={t("person.askLanguageNote")} name="text" required maxLength={500} rows={3} value={text}
           onChange={(event) => {
             setText(event.target.value);
-            // edited words are sent exactly as written
-            if (picked && event.target.value !== t(`person.suggestionText.${picked}`)) setPicked(null);
+            setPicked(suggestionFor(event.target.value));
           }} />
         {state.error && <ErrorBlock title={state.error} />}
         <Button type="submit" variant="card" icon="message" disabled={pending}>{t("askButton")}</Button>

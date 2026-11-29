@@ -159,11 +159,21 @@ it("sends a tapped question idea as the idea, and edited words as written", asyn
   };
 
   await act(async () => chip().click());
+  expect(chip().getAttribute("aria-pressed")).toBe("true");
   expect(textarea().value).toBe(es.draw.person.suggestionText.size);
   let sent = await submit();
   expect(sent.get("suggestion")).toBe("size");
   expect(sent.get("text")).toBe(es.draw.person.suggestionText.size);
 
+  await act(async () => chip().click());
+  expect(chip().getAttribute("aria-pressed")).toBe("false");
+  expect(textarea().value).toBe(es.draw.person.suggestionText.size);
+  sent = await submit();
+  expect(sent.get("suggestion")).toBe("size");
+  expect(sent.get("text")).toBe(es.draw.person.suggestionText.size);
+
+  await act(async () => chip().click());
+  expect(chip().getAttribute("aria-pressed")).toBe("true");
   const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
   await act(async () => {
     setValue.call(textarea(), "¿Qué talla de suéter usas?");
@@ -173,6 +183,19 @@ it("sends a tapped question idea as the idea, and edited words as written", asyn
   sent = await submit();
   expect(sent.get("suggestion")).toBe("");
   expect(sent.get("text")).toBe("¿Qué talla de suéter usas?");
+
+  for (const key of ["size", "color", "have"] as const) {
+    await act(async () => {
+      setValue.call(textarea(), es.draw.person.suggestionText[key]);
+      textarea().dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    for (const other of ["size", "color", "have"] as const) {
+      expect(button(es.draw.person.suggestions[other]).getAttribute("aria-pressed")).toBe(String(other === key));
+    }
+    sent = await submit();
+    expect(sent.get("suggestion")).toBe(key);
+    expect(sent.get("text")).toBe(es.draw.person.suggestionText[key]);
+  }
 });
 
 it("announces the name that arrives during the normal-motion tap animation", async () => {
