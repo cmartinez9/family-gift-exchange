@@ -11,7 +11,7 @@ import {digest, findViewer, parseSession, secret} from "../../src/server/auth/se
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, people} from "../../src/server/db/schema";
 import {requireIssuedKey} from "../helpers/issued-key";
-import {settled, signInWithPin} from "../helpers/pin-pad";
+import {expectHome, settled, signInWithPin} from "../helpers/pin-pad";
 
 // Your phones with a Sign out on each other phone (U2), and the Face ID switch on You (U4).
 // Each screen is checked with axe and saved at 390 by 844 in Playwright's output directory.
@@ -440,7 +440,8 @@ test("a shared passkey stops signing in on both phones while their sessions stay
     await cdpB.send("WebAuthn.addCredential", {authenticatorId: authB.authenticatorId, credential: credentials[0]});
     await b.goto("/en");
     await b.getByRole("button", {name: en.auth.signInFaceId}).click();
-    await expect(b).toHaveURL(/\/en\/account/);
+    await expectHome(b);
+    await b.goto("/en/account");
     await expect(b.getByRole("switch", {name: t.you.faceId})).toHaveAttribute("aria-checked", "true");
     await expect(b.getByText(/Turning it off also turns it off on devices sharing this passkey/)).toBeVisible();
     await b.getByRole("switch", {name: t.you.faceId}).click();
@@ -455,7 +456,8 @@ test("a shared passkey stops signing in on both phones while their sessions stay
     await independent.clearCookies();
     await c.goto("/en");
     await c.getByRole("button", {name: en.auth.signInFaceId}).click();
-    await expect(c).toHaveURL(/\/en\/account/);
+    await expectHome(c);
+    await c.goto("/en/account");
     await expect(c.getByRole("switch", {name: t.you.faceId})).toHaveAttribute("aria-checked", "true");
     await shot(c, "independent-passkey-still-signs-in");
     // Restore the platform copy if the browser's credential-deletion signal removed it.

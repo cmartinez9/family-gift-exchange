@@ -19,7 +19,7 @@ const actions = vi.hoisted(() => ({
 const server = vi.hoisted(() => ({
   getViewer: vi.fn(), requireViewer: vi.fn(), organizerContacts: vi.fn(), peopleOnDevice: vi.fn(), signInFamily: vi.fn(),
   rememberedFamily: vi.fn(), currentDeviceHash: vi.fn(), currentDeviceKind: vi.fn(),
-  inspectKey: vi.fn(), activePerson: vi.fn(), keySender: vi.fn(),
+  inspectKey: vi.fn(), activePerson: vi.fn(), keySender: vi.fn(), peopleWithFaceId: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth", () => ({getViewer: server.getViewer, requireViewer: server.requireViewer}));
@@ -28,6 +28,7 @@ vi.mock("@/server/auth/access", async (importOriginal) => ({
 }));
 vi.mock("@/server/auth/account", () => ({
   organizerContacts: server.organizerContacts, peopleOnDevice: server.peopleOnDevice, keySender: server.keySender,
+  peopleWithFaceId: server.peopleWithFaceId,
 }));
 vi.mock("@/server/auth/families", () => ({signInFamily: server.signInFamily}));
 vi.mock("@/server/auth/request", () => ({
@@ -62,6 +63,7 @@ beforeEach(() => {
   server.keySender.mockResolvedValue("Christian");
   server.organizerContacts.mockResolvedValue(familyOrganizers);
   server.peopleOnDevice.mockResolvedValue(["rosa"]);
+  server.peopleWithFaceId.mockResolvedValue(new Set(["rosa"]));
   const names = [{id: "rosa", name: "Rosa"}, {id: "ana", name: "Ana"}];
   server.signInFamily.mockResolvedValue({name: "Martinez", names, helpNames: names, organizers: familyOrganizers});
   container = document.createElement("div");
@@ -512,4 +514,16 @@ it("keeps sole-organizer recovery truthful after PIN lockout", async () => {
   expect(container.textContent).toContain(en.auth.feedback.organizerRecovery);
   expect([...container.querySelectorAll("button")].some((button) => button.textContent?.startsWith("Ask "))).toBe(false);
   expect(actions.forgotPin).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("offers Face ID first to a returning person only when they set it up (%s)", async (faceId) => {
+  server.peopleWithFaceId.mockResolvedValue(new Set(faceId ? ["rosa"] : []));
+  for (const screen of [await SignInFlow({}), await SignInScreen({})]) {
+    await render(screen);
+    const faceTile = [...container.querySelectorAll("button")].some((node) => node.getAttribute("aria-label") === en.auth.signInFaceId);
+    const links = [...container.querySelectorAll("a")].map((node) => node.textContent);
+    expect(faceTile).toBe(faceId);
+    expect(links).toContain(faceId ? en.getIn.back.usePin : en.getIn.back.pin);
+    expect(links).not.toContain(faceId ? en.getIn.back.pin : en.getIn.back.usePin);
+  }
 });

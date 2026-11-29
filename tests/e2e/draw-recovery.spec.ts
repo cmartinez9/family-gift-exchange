@@ -7,14 +7,14 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {exchanges, families, households, keepApart, participants, people} from "../../src/server/db/schema";
-import {pinCredentials} from "../../src/server/auth/schema";
+import {pinCredentials, sessionDisputes} from "../../src/server/auth/schema";
 import {hashPin} from "../../src/server/auth/pin";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {disputeSession} from "../../src/server/auth/security";
 import {assignments, drawRuleSnapshots, practiceFamilies} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {modelOneLoop, possibleDraws} from "../helpers/possible-draws";
-import {openKey, signInWithPin, skipFaceId} from "../helpers/pin-pad";
+import {expectHome, openKey, signInWithPin, signOut, skipFaceId} from "../helpers/pin-pad";
 import {openPerson as reveal} from "../helpers/open-person";
 
 // Seed only the starting state: a known, encrypted cycle in a disposable database.
@@ -95,6 +95,7 @@ async function reportOpening(page: Page) {
   await page.goto("/en/account");
   const section = page.locator("section").filter({has: page.getByRole("heading", {name: "Your person opened on other devices"})});
   await section.getByRole("button", {name: "That wasn't me"}).click();
+  await page.getByRole("dialog").getByRole("button", {name: "Yes, report it", exact: true}).click();
 }
 
 async function capture(page: Page, info: TestInfo, name: string) {
@@ -142,6 +143,8 @@ for (const recovery of ["local repair", "confirmed redraw"] as const) {
   });
 
   test(`six-person organizer recovers a disputed own reveal through ${recovery}`, async ({browser}, info) => {
+    // five members sign back in and each lands on Home, which loads their whole season
+    test.setTimeout(90_000);
     const f = await fixture(browser, 6);
     try {
       expect(await open(f.devices[0].page, f.member)).toBe("Person B");
@@ -168,7 +171,7 @@ for (const recovery of ["local repair", "confirmed redraw"] as const) {
       for (let index = 1; index < 6; index++) {
         const member = f.devices[index].page;
         await signInWithPin(member, f.familyId, f.names[index], "4268");
-        await expect(member.getByRole("heading", {name: f.names[index], exact: true})).toBeVisible();
+        await expectHome(member);
         await open(member, f.member);
       }
       await page.goto(`${f.manage}?check=1`);
@@ -178,6 +181,51 @@ for (const recovery of ["local repair", "confirmed redraw"] as const) {
     } finally { await f.close(); }
   });
 }
+
+// QA F1: your own reveal on your own phone is never "another device", and "That wasn't me" asks before it acts.
+test("an opening on your own phone before a sign-out stays yours; another phone's can be reported only after a confirm", async ({browser}, info) => {
+  const f = await fixture(browser, 4);
+  try {
+    const own = f.devices[1].page;
+    await open(own, f.member);
+    await signOut(own);
+    await signInWithPin(own, f.familyId, f.names[1], "4268");
+    await expectHome(own);
+    await own.goto("/en/account");
+    const section = own.locator("section").filter({has: own.getByRole("heading", {name: en.auth.revealActivity})});
+    await expect(section.getByText(en.auth.noRevealActivity)).toBeVisible();
+    await expect(section.getByRole("button", {name: en.auth.notMe})).toHaveCount(0);
+    await own.screenshot({path: info.outputPath("own-phone-after-sign-in.png"), fullPage: true});
+
+    // a genuinely different phone still shows up, and reporting it asks first
+    const other = await f.device(1);
+    await open(other.page, f.member);
+    await own.reload();
+    await expect(section.getByText(/^Recovery Christmas: opened on iPhone\.$/)).toHaveCount(1);
+    for (const locale of ["en", "es"] as const) {
+      const t = (locale === "en" ? en : es);
+      await own.goto(`/${locale}/account`);
+      const card = own.locator("section").filter({has: own.getByRole("heading", {name: t.auth.revealActivity})});
+      await card.getByRole("button", {name: t.auth.notMe, exact: true}).click();
+      const sheet = own.getByRole("dialog", {name: t.getIn.wasThat.confirmTitle});
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByText(t.getIn.wasThat.confirmRedraw)).toBeVisible();
+      await expect(sheet.getByText(t.getIn.wasThat.confirmDevice.replace("{device}", "iPhone"))).toBeVisible();
+      await own.screenshot({path: info.outputPath(`${locale}-not-me-confirm.png`)});
+      await sheet.getByRole("button", {name: t.getIn.wasThat.cancel, exact: true}).click();
+      await expect(sheet).toBeHidden();
+    }
+    // Cancel changed nothing: no report, the other phone is still signed in, the draw is untouched
+    await expect(own).not.toHaveURL(/reported=1/);
+    expect(await f.database.db.select().from(sessionDisputes).where(eq(sessionDisputes.familyId, f.familyId))).toEqual([]);
+    await other.page.goto("/en/account");
+    await expect(other.page.getByRole("heading", {name: f.names[1], exact: true})).toBeVisible();
+    const [exchange] = await f.database.db.select({version: exchanges.drawVersion}).from(exchanges).where(eq(exchanges.id, f.exchangeId));
+    expect(exchange.version).toBe(1);
+  } finally {
+    await f.close();
+  }
+});
 
 test("organizer cannot infer a repaired recipient from their match, question retention, opened count, and loop proof", async ({browser}, info) => {
   const f = await fixture(browser, 6, 4);
@@ -527,6 +575,7 @@ test("reporting a session during a real link fetch prevents its pending wishlist
     expect(completed).toBe(false);
     const section = reporter.page.locator("section").filter({has: reporter.page.getByRole("heading", {name: "Your person opened on other devices"})});
     await section.getByRole("button", {name: "That wasn't me"}).click();
+    await reporter.page.getByRole("dialog").getByRole("button", {name: "Yes, report it", exact: true}).click();
     await expect(reporter.page).toHaveURL(/reported=1/);
     await response;
     await expect(page.getByRole("main").getByRole("alert")).toHaveText("You can’t make this change.");

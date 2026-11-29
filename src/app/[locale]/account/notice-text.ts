@@ -17,9 +17,12 @@ const ICONS: Record<AuthEvent["kind"], IconName> = {
   deviceSignedOut: "phone", faceIdOff: "faceid",
 };
 
-/** Whether "That wasn't me" can act on this event: never your own session, never a safety event. */
+/**
+ * Whether "That wasn't me" can act on this event: never a safety event, and never your own sign-in, whether
+ * on this device (before or after a sign-out) or with your own key on a relative's phone (see `ownSessionIds`).
+ */
 export function disputable(event: AuthEvent, viewer: Viewer) {
-  return !event.disputed && event.sessionId !== viewer.sessionId && !NOT_DISPUTABLE.has(event.kind);
+  return !event.disputed && !event.own && event.sessionId !== viewer.sessionId && !NOT_DISPUTABLE.has(event.kind);
 }
 
 /** The words and icon of a notice. */

@@ -62,7 +62,7 @@ export default async function NoticePage({params}: {params: Promise<{eventId: st
 
   return (
     <Screen actions={<>
-      <NotMeButton eventId={event.id} />
+      <NotMeButton report={{eventId: event.id}} device={text.device} issuance={text.issuance || event.kind === "keyUsed"} />
       <ButtonLink href="/account/notices" transition="back" variant="outline">{t("yes")}</ButtonLink>
     </>}>
       <PageTitle title={text.issuance ? t("expected") : t("title")} className="pt-10" />

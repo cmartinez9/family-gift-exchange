@@ -80,6 +80,7 @@ async function reportOtherOpening(page: Page) {
   await page.goto("/en/account");
   const section = page.locator("section").filter({has: page.getByRole("heading", {name: "Your person opened on other devices"})});
   await section.getByRole("button", {name: "That wasn't me", exact: true}).click();
+  await page.getByRole("dialog").getByRole("button", {name: "Yes, report it", exact: true}).click();
   await expect(page).toHaveURL(/reported=1/);
 }
 async function noticeEvidence(f: Awaited<ReturnType<typeof family>>, info: TestInfo, label: string) {

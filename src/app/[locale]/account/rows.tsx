@@ -15,7 +15,7 @@ import {Sheet} from "@/components/ui/sheet";
 import {toast} from "@/components/ui/toast";
 import {Bullet, useFaceId} from "../sign-in/get-in";
 import type {AuthResult} from "../sign-in/actions";
-import {faceIdOff, reportEvent, setLanguage, signOut, signOutPhone} from "./actions";
+import {faceIdOff, reportEvent, reportSession, setLanguage, signOut, signOutPhone} from "./actions";
 import styles from "./rows.module.css";
 
 /** The leading 44px ink disc of a settings row. */
@@ -231,15 +231,42 @@ export function ActForm({action, className, children}: {action: () => Promise<Au
   );
 }
 
-/** "That wasn't me" (11.5): reports the event; the server signs out what it reached and comes back here. */
-export function NotMeButton({eventId}: {eventId: string}) {
+/**
+ * "That wasn't me" (11.5, and on You for an opening of your person): first a sheet that says what reporting
+ * does, because it can't be undone. It signs out the device and anything linked to it and, if your person
+ * was opened there, draws again for you and some others. Cancel changes nothing.
+ */
+export function NotMeButton({report, device, issuance = false, opened = false, variant, className}: {
+  report: {eventId: string} | {sessionId: string};
+  /** The device, without "a": "iPhone". */
+  device: string;
+  /** About a key someone made or sent: reporting cancels the key. */
+  issuance?: boolean;
+  /** Your person was opened there for certain, rather than perhaps. */
+  opened?: boolean;
+  variant?: "outline";
+  className?: string;
+}) {
   const t = useTranslations("getIn.wasThat");
+  const ui = useTranslations("ui");
   const feedback = useTranslations("auth.feedback");
-  const [state, submit, pending] = useActionState(async () => reportEvent(eventId), {} as AuthResult);
+  const [open, setOpen] = useState(false);
+  const [state, submit, pending] = useActionState(
+    async () => ("eventId" in report ? reportEvent(report.eventId) : reportSession(report.sessionId)), {} as AuthResult);
   return (
-    <form action={submit} className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {state.error && <ErrorBlock title={feedback(state.error as Parameters<typeof feedback>[0])} />}
-      <Button type="submit" disabled={pending}>{t("notMe")}</Button>
-    </form>
+      <Button variant={variant} className={className} disabled={pending} onClick={() => setOpen(true)}>{t("notMe")}</Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("confirmTitle")} closeLabel={ui("close")}>
+        <ul className="flex flex-col gap-3.5">
+          <Bullet icon="phone">{issuance ? t("confirmKey") : t("confirmDevice", {device})}</Bullet>
+          <Bullet icon="gift">{opened ? t("confirmRedraw") : t("confirmMaybeRedraw")}</Bullet>
+        </ul>
+        <form action={submit} onSubmit={() => setOpen(false)}>
+          <Button type="submit" variant="danger" disabled={pending}>{t("confirmYes")}</Button>
+        </form>
+        <TextButton className="self-center" onClick={() => setOpen(false)}>{t("cancel")}</TextButton>
+      </Sheet>
+    </div>
   );
 }

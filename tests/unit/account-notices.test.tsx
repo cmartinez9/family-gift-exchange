@@ -15,7 +15,10 @@ const server = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth", () => ({requireViewer: server.requireViewer}));
 vi.mock("@/server/auth/account", () => ({youSummary: server.youSummary, mySizes: server.mySizes}));
-vi.mock("@/server/auth/security", () => ({account: server.account, actFor: vi.fn(), disputeEvent: vi.fn(), endSessions: vi.fn()}));
+vi.mock("@/server/auth/security", () => ({
+  account: server.account, actFor: vi.fn(), disputeEvent: vi.fn(), endSessions: vi.fn(), ownSessionIds: async () => new Set(),
+}));
+vi.mock("@/server/auth/webauthn", () => ({faceIdPinWindow: async () => false}));
 vi.mock("@/server/auth/request", () => ({currentDeviceKind: async () => "iphone", clearSession: vi.fn()}));
 vi.mock("@/server/auth/access", () => ({lockFamily: vi.fn()}));
 vi.mock("@/server/auth/session", () => ({revalidateViewer: vi.fn(), uuidPattern: /^[a-z]+$/}));
@@ -134,4 +137,18 @@ it("keeps read reset requests linked to Family", async () => {
   expect(notice?.getAttribute("href")).toBe("/family");
   expect(notice?.textContent).toContain("Ana needs a new PIN");
   expect(server.markNotificationRead).not.toHaveBeenCalled();
+});
+
+it("asks \"Was that you?\" only about sign-ins that were not your own", async () => {
+  const at = new Date("2030-12-01");
+  server.account.mockResolvedValue({name: "Diego", helpers: [], activity: [
+    // the same phone before a sign-out, or your own key on a relative's phone
+    {id: "mine", kind: "newDevice", at, deviceKind: "iphone", sessionId: "earlier", disputed: null, own: true},
+    {id: "theirs", kind: "newDevice", at, deviceKind: "android", sessionId: "elsewhere", disputed: null, own: false},
+  ]});
+  const page = await NoticesPage();
+  await act(async () => root.render(intl(page)));
+  const rows = [...container.querySelectorAll('[data-notice="newDevice"]')];
+  expect(rows.map((row) => row.textContent?.includes(en.getIn.notices.wasThatYou))).toEqual([false, true]);
+  expect(rows.map((row) => row.querySelector("a")?.getAttribute("href") ?? null)).toEqual([null, "/account/notices/theirs"]);
 });

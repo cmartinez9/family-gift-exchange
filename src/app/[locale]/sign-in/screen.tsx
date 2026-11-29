@@ -10,7 +10,7 @@ import {AppLink} from "@/components/ui/navigation";
 import {BackRow, PageTitle} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
 import {getViewer} from "@/server/auth";
-import {peopleOnDevice} from "@/server/auth/account";
+import {peopleOnDevice, peopleWithFaceId} from "@/server/auth/account";
 import {signInFamily} from "@/server/auth/families";
 import {currentDeviceHash, rememberedFamily} from "@/server/auth/request";
 import {uuidPattern} from "@/server/auth/session";
@@ -33,6 +33,7 @@ async function loadFamily(search: Search) {
       ...family,
       organizer: family.organizers[0]?.name ?? "",
       known: device ? await peopleOnDevice(tx, familyId, device) : [],
+      faceIds: await peopleWithFaceId(tx, familyId, family.names.map(({id}) => id)),
     };
   });
   return found && {familyId, ...found};
@@ -52,8 +53,8 @@ export async function SignInHelp({familyId, personId}: {familyId?: string; perso
 }
 
 /**
- * The sign-in a page can embed (the bare app address): Face ID first, then the way to the PIN.
- * The full flow lives at /sign-in.
+ * The sign-in a page can embed (the bare app address): Face ID first when someone this browser remembers has
+ * set it up, otherwise the way to the PIN. The full flow lives at /sign-in.
  */
 export async function SignInScreen({search = {}}: {search?: Search}) {
   const t = await getTranslations("getIn.back");
@@ -67,11 +68,15 @@ export async function SignInScreen({search = {}}: {search?: Search}) {
   );
   const family = await loadFamily(search);
   const pinHref = family ? `/sign-in?family=${family.familyId}` : "/sign-in";
+  // a browser that remembers nobody here can't tell who is holding it, and Face ID finds the person itself
+  const face = !family || !family.known.length || family.known.some((id) => family.faceIds.has(id));
   return (
     <section className="flex flex-col items-center gap-2">
       <RefreshSession />
-      <FaceIdTile />
-      <TextLink href={pinHref}>{t("usePin")}</TextLink>
+      {face ? <>
+        <FaceIdTile />
+        <TextLink href={pinHref}>{t("usePin")}</TextLink>
+      </> : <ButtonLink href={pinHref}>{t("pin")}</ButtonLink>}
       {family && familyHelp(family)}
     </section>
   );
@@ -103,7 +108,7 @@ async function UnauthenticatedSignIn({search}: {search: Search}) {
 }
 
 async function FamilySignIn({family, search}: {family: NonNullable<Awaited<ReturnType<typeof loadFamily>>>; search: Search}) {
-  const {familyId, names, helpNames, organizer, known} = family;
+  const {familyId, names, helpNames, organizer, known, faceIds} = family;
   const familyUrl = `/sign-in?family=${familyId}`;
   if (search.join === "1") return <CodeEntry familyId={familyId} backHref={familyUrl} sender={null} organizer={organizer} names={helpNames} />;
 
@@ -112,7 +117,8 @@ async function FamilySignIn({family, search}: {family: NonNullable<Awaited<Retur
     if (selected.needsNewKey) {
       return <NeedsKey familyId={familyId} personId={selected.id} name={selected.name} organizer={organizer} backHref={`${familyUrl}&all=1`} />;
     }
-    return <SignInWithPin familyId={familyId} personId={selected.id} name={selected.name} organizer={organizer} backHref={`${familyUrl}&all=1`} />;
+    return <SignInWithPin familyId={familyId} personId={selected.id} name={selected.name} organizer={organizer} backHref={`${familyUrl}&all=1`}
+      faceId={faceIds.has(selected.id)} />;
   }
 
   // welcome back (10.1): this browser has only ever been one person here
@@ -120,23 +126,31 @@ async function FamilySignIn({family, search}: {family: NonNullable<Awaited<Retur
   if (mine.length === 1 && search.all !== "1") {
     const [me] = mine;
     return <WelcomeBack name={me.name} pinHref={`${familyUrl}&person=${me.id}`} othersHref={`${familyUrl}&all=1`}
-      help={<AskForHelp organizer={organizer} asker={{familyId, personId: me.id}} />} />;
+      faceId={faceIds.has(me.id)} help={<AskForHelp organizer={organizer} asker={{familyId, personId: me.id}} />} />;
   }
   return <WhoIsUsing names={names} familyUrl={familyUrl}
     help={<AskForHelp organizer={organizer} asker={{familyId, names: helpNames}} />} />;
 }
 
-async function WelcomeBack({name, pinHref, othersHref, help}: {name: string; pinHref: string; othersHref: string; help: ReactNode}) {
+/**
+ * Welcome back (10.1): Face ID first for someone who set it up; for anyone else the PIN is the way in, and
+ * Face ID, which could only fail, is not offered.
+ */
+async function WelcomeBack({name, pinHref, othersHref, faceId, help}: {
+  name: string; pinHref: string; othersHref: string; faceId: boolean; help: ReactNode;
+}) {
   const t = await getTranslations("getIn.back");
   const hello = await getTranslations("getIn.hello");
   return (
     <Screen actions={<>
-      <TextLink href={pinHref} className="self-center">{t("usePin")}</TextLink>
+      {faceId
+        ? <TextLink href={pinHref} className="self-center">{t("usePin")}</TextLink>
+        : <ButtonLink href={pinHref} transition="push">{t("pin")}</ButtonLink>}
       <TextLink href={othersHref} className="self-center">{t("notMe", {name})}</TextLink>
       {help}
     </>}>
       <div className="pt-10"><Greeting heading top={t("hi")} bottom={hello("name", {name})} /></div>
-      <FaceIdTile />
+      {faceId && <FaceIdTile />}
     </Screen>
   );
 }

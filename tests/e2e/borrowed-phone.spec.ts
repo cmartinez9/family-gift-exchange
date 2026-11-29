@@ -710,6 +710,7 @@ test("reporting a compromised lending phone revokes its borrower and repairs Ros
     await owner.goto("/en/account");
     const activity = owner.locator("section").filter({has: owner.getByRole("heading", {name: en.auth.revealActivity})});
     await activity.getByRole("button", {name: en.auth.notMe}).click();
+    await owner.getByRole("dialog").getByRole("button", {name: en.getIn.wasThat.confirmYes, exact: true}).click();
     await expect(owner).toHaveURL(/reported=1/);
     expect((await f.sessionsOf("Rosa"))[0].revokedAt).not.toBeNull();
     expect(await f.version()).toBe(2);

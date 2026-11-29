@@ -8,19 +8,43 @@ import {revalidateViewer} from "./session";
 
 type AccountEventKind = Exclude<typeof authEvents.$inferSelect.kind, "keyOpenedElsewhere">;
 
+/**
+ * The sessions that were this person and nobody else, so what they did is never "another device" and never
+ * asked about with "That wasn't me": every sign-in on the device this session is on, before or after any
+ * sign-out, and the person's own key opened on a relative's phone in the borrowed-phone flow. A borrowed
+ * sign-in stops counting as theirs once they report a key opening after it ("I never opened it"): then
+ * someone else may have had their key, and that sign-in can be reported too.
+ */
+export async function ownSessionIds(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "personId" | "sessionId">) {
+  const {familyId, personId, sessionId} = viewer;
+  const mine = await tx.select({
+    id: sessions.id, deviceHash: sessions.deviceHash, lentBy: sessions.lentBySessionId, createdAt: sessions.createdAt,
+  }).from(sessions).where(and(eq(sessions.familyId, familyId), eq(sessions.personId, personId)));
+  const current = mine.find(({id}) => id === sessionId);
+  if (!current) return new Set<string>();
+  const doubts = await tx.select({at: authEvents.at}).from(authEvents).where(and(
+    eq(authEvents.familyId, familyId), eq(authEvents.personId, personId), eq(authEvents.kind, "keyDisputed"),
+  ));
+  return new Set(mine.filter((session) => session.deviceHash === current.deviceHash
+    || (session.lentBy !== null && !doubts.some(({at}) => at >= session.createdAt))).map(({id}) => id));
+}
+
 export async function account(tx: FamilyTransaction, viewer: Viewer) {
   const {familyId, personId} = viewer;
   const person = await activePerson(tx, familyId, personId);
   const helpers = await tx.select({id: people.id, name: people.displayName}).from(people).where(and(
     eq(people.familyId, familyId), eq(people.helperId, personId), isNull(people.removedAt),
   )).orderBy(people.displayName);
-  const activity = await tx.select({
+  const rows = await tx.select({
     id: authEvents.id, kind: sql<AccountEventKind>`${authEvents.kind}`, at: authEvents.at, deviceKind: authEvents.deviceKind,
     sessionId: authEvents.sessionId, disputed: sessionDisputes.eventId,
   }).from(authEvents).leftJoin(sessionDisputes, and(
     eq(sessionDisputes.familyId, authEvents.familyId), eq(sessionDisputes.eventId, authEvents.id),
   )).where(and(eq(authEvents.familyId, familyId), eq(authEvents.personId, personId), ne(authEvents.kind, "keyOpenedElsewhere")))
     .orderBy(desc(authEvents.at)).limit(50);
+  const mine = await ownSessionIds(tx, viewer);
+  // a sign-in of yours, on this device or through your own key on a relative's phone, is not someone else's
+  const activity = rows.map((event) => ({...event, own: event.sessionId !== null && mine.has(event.sessionId)}));
   return {name: person?.displayName ?? "", helpers, activity};
 }
 
@@ -93,6 +117,7 @@ export async function disputeSession(tx: FamilyTransaction, viewer: Viewer, targ
   const {familyId, personId} = viewer;
   await lockFamily(tx, familyId);
   if (!await revalidateViewer(tx, viewer) || targetId === viewer.sessionId) return false;
+  if ((await ownSessionIds(tx, viewer)).has(targetId)) return false;
   const [target] = await tx.select({at: sessions.createdAt, deviceKind: sessions.deviceKind}).from(sessions).where(and(
     eq(sessions.familyId, familyId), eq(sessions.personId, personId), eq(sessions.id, targetId),
   ));
@@ -130,6 +155,7 @@ export async function disputeEvent(tx: FamilyTransaction, viewer: Viewer, eventI
       || event.kind === "resetPreparedWithoutRequest" || event.kind === "resetSent";
     targetId = issuance ? key?.issuedBySessionId ?? null : targetId ?? key?.sessionId ?? null;
   }
+  if (event.sessionId && (await ownSessionIds(tx, viewer)).has(event.sessionId)) return false;
   const disputedSessionId = targetId;
   const familySessions = disputedSessionId ? await tx.select({
     id: sessions.id, personId: sessions.personId, hash: sessions.deviceHash, passkeyId: sessions.passkeyId, createdAt: sessions.createdAt,

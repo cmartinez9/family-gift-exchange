@@ -993,7 +993,8 @@
       "hi": "¡HOLA,",
       "faceTile": "Face ID",
       "usePin": "Usar mi PIN",
-      "notMe": "¿No eres {name}?"
+      "notMe": "¿No eres {name}?",
+      "pin": "Entrar con mi PIN"
     },
     "who": {
       "title": "¿Quién lo está usando?",
@@ -1240,7 +1241,14 @@
       "body": "Si no fuiste tú, cerraremos la sesión de ese {device} y de todo lo que esté ligado.",
       "bodyKey": "Si no fuiste tú, cancelaremos esa llave y cerraremos todo lo que abrió.",
       "notMe": "No fui yo",
-      "yes": "Sí, fui yo"
+      "yes": "Sí, fui yo",
+      "confirmTitle": "¿Avisar que no fuiste tú?",
+      "confirmDevice": "Cerraremos la sesión en ese dispositivo ({device}) y en todo lo que esté ligado.",
+      "confirmKey": "Cancelaremos esa llave y cerraremos todo lo que abrió.",
+      "confirmRedraw": "Tu persona se sortea de nuevo y otras personas también reciben una persona nueva, así que cambia a quién le regalan. Quien ya haya comprado quizá tenga que empezar otra vez.",
+      "confirmMaybeRedraw": "Si abrieron a tu persona ahí, se sortea de nuevo y otras personas también reciben una persona nueva, así que cambia a quién le regalan.",
+      "confirmYes": "Sí, avisar",
+      "cancel": "Cancelar"
     },
     "safe": {
       "title": "Listo. Ya está seguro.",

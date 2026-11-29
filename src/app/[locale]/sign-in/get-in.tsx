@@ -115,7 +115,7 @@ export function useFaceId(enroll: boolean, onDone: () => void, onFail?: () => vo
  * Welcome back (10.1): the phone's own Face ID panel, as a button. From the home-screen icon it asks by
  * itself, the way banking apps do; in a browser tab it waits for a tap.
  */
-export function FaceIdTile({next = "/account?face=1"}: {next?: string}) {
+export function FaceIdTile({next = "/"}: {next?: string}) {
   const t = useTranslations("getIn.back");
   const auth = useTranslations("auth");
   const router = useRouter();
@@ -139,7 +139,7 @@ export function FaceIdTile({next = "/account?face=1"}: {next?: string}) {
 }
 
 /** "Use Face ID instead": the same sign-in, as a text link. */
-export function FaceIdLink({label, next = "/account?face=1", opening}: {label: string; next?: string; opening?: KeyOpening}) {
+export function FaceIdLink({label, next = "/", opening}: {label: string; next?: string; opening?: KeyOpening}) {
   const auth = useTranslations("auth");
   const router = useRouter();
   const {failed, pending, begin} = useFaceId(false, () => router.replace(next), undefined, opening);
@@ -284,7 +284,7 @@ export function KeyAlreadyOpened({familyId, value, typed, entry, organizer, noti
   const recovery = recipient === null || result.error === "organizerRecovery";
 
   if (locked !== null) return <Locked minutes={locked} name={entry.name} familyId={familyId} personId={entry.personId} organizer={organizer}
-    onRetry={() => setLocked(null)} opening={{value, typed, openingId}} />;
+    onRetry={() => setLocked(null)} opening={{value, typed, openingId}} faceId={entry.faceId === true} />;
 
   return (
     <Screen>
@@ -327,8 +327,10 @@ export function KeyAlreadyOpened({familyId, value, typed, entry, organizer, noti
 // ---------------------------------------------------------------------------------------------
 
 /** Enter your PIN (10.2), with "Forgot?" (10.3) and the rest after five tries (10.4). */
-export function SignInWithPin({familyId, personId, name, organizer, backHref}: {
+export function SignInWithPin({familyId, personId, name, organizer, backHref, faceId = false}: {
   familyId: string; personId: string; name: string; organizer: string; backHref: string;
+  /** This person has Face ID somewhere, so the rest after five tries may offer it. */
+  faceId?: boolean;
 }) {
   const t = useTranslations("getIn.enter");
   const back = useTranslations("getIn.back");
@@ -336,7 +338,7 @@ export function SignInWithPin({familyId, personId, name, organizer, backHref}: {
 
   if (view.kind === "locked") {
     return <Locked minutes={view.minutes} name={name} familyId={familyId} personId={personId} organizer={organizer}
-      onRetry={() => setView({kind: "pin"})} />;
+      onRetry={() => setView({kind: "pin"})} faceId={faceId} />;
   }
   if (view.kind === "forgot") {
     return <Forgot familyId={familyId} personId={personId} organizer={organizer} doneHref={backHref}
@@ -413,10 +415,13 @@ function Forgot({familyId, personId, organizer, doneHref, onKeep}: {
   );
 }
 
-/** Let's take a break (10.4): the minutes stitched, what is safe, and the ways forward. */
-function Locked({minutes, name, familyId, personId, organizer, onRetry, opening}: {
+/**
+ * Let's take a break (10.4): the minutes stitched, what is safe, and the ways forward. Face ID is one of them
+ * only for someone who has set it up.
+ */
+function Locked({minutes, name, familyId, personId, organizer, onRetry, opening, faceId}: {
   minutes: number; name: string; familyId: string; personId: string; organizer: string; onRetry: () => void;
-  opening?: KeyOpening;
+  opening?: KeyOpening; faceId: boolean;
 }) {
   const t = useTranslations("getIn.locked");
   const forgot = useTranslations("getIn.forgot");
@@ -447,7 +452,7 @@ function Locked({minutes, name, familyId, personId, organizer, onRetry, opening}
           setResult({...response, at: new Date()});
         })}>{t("ask", {organizer: helper})}</Button>
       )}
-      <FaceIdLink label={t("face")} opening={opening} />
+      {faceId && <FaceIdLink label={t("face")} opening={opening} />}
     </>}>
       {remaining > 0 ? <div className="flex flex-col items-center gap-3 pt-[26px] text-snow-white" role="img"
         aria-label={`${t("tryAgainIn")} ${remaining} ${t("minutes", {count: remaining})}`}>

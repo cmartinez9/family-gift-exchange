@@ -7,7 +7,7 @@ import {authEvents, authLimits, passkeys, personalKeys, pinCredentials, pinReset
 import {createSession, digest, revalidateViewer, secret, seasonSeconds, uuidPattern} from "./session";
 import {clearedAttempts, day, failedAttempt, hashPin, keyedHash, pinProblem, verifyPin} from "./pin";
 import {validCodePreview} from "./code-preview";
-import {organizerContacts} from "./account";
+import {organizerContacts, peopleWithFaceId} from "./account";
 import {recordUsedKeyOpening} from "./used-key-notice";
 
 export type DeviceKind = "iphone" | "ipad" | "android" | "computer" | "other";
@@ -107,6 +107,8 @@ export async function describeKey(tx: FamilyTransaction, key: typeof personalKey
     available: !key.revokedAt && !key.usedAt && key.expiresAt > now,
     /** A first key, which can also be opened on a relative's signed-in phone; a replacement key cannot. */
     first: key.kind !== "reset",
+    /** Whether a used key's PIN screen may offer Face ID instead. */
+    faceId: key.usedAt ? (await peopleWithFaceId(tx, familyId, [person.id])).has(person.id) : false,
   };
 }
 

@@ -142,7 +142,8 @@ for (const exit of ["navigation", "Done", "home"] as const) {
       // Marta's first key offers to help her on this phone (9.1); going back leaves it alone
       else await helping.getByRole("button", {name: "Go back", exact: true}).click();
       await expect(helping).toHaveURL(exit === "home" ? /\/en$/ : /\/en\/sign-in$/);
-      await expect(helping.getByRole("button", {name: en.auth.signInFaceId, exact: true})).toBeVisible();
+      // Rosa never set up Face ID, so signing back in starts with her PIN
+      await expect(helping.getByRole("link", {name: en.getIn.back.pin, exact: true})).toBeVisible();
       await expect(helping.getByRole("region", {name: "Helping mode"})).toHaveCount(0);
       await shot(helping, `revoked-helping-${exit}`);
     } finally {

@@ -143,7 +143,7 @@ test("a printed used code records once through a wrong PIN and successful sign-i
     await typePin(page, "1111");
     await expect(page.getByRole("main").getByRole("alert")).toContainText("4 more tries");
     await typePin(page, pin);
-    await expect(page).toHaveURL(/\/en\/account(?:\?.*)?$/);
+    await expect(page).toHaveURL(/\/en$/);
     await notices(f, 1);
     await capture(page, "used-code-pin-success");
     await evidence(f);
@@ -166,7 +166,7 @@ test("successful PIN sign-in records the opening when the initial browser POST n
     await expect.poll(() => dropped).toBe(1);
     await notices(f, 0);
     await typePin(page, pin);
-    await expect(page).toHaveURL(/\/en\/account(?:\?.*)?$/);
+    await expect(page).toHaveURL(/\/en$/);
     await notices(f, 1);
     await page.goto("/en/account/notices");
     await expect(page.getByRole("button", {name: /Your key was opened on another device/})).toHaveCount(1);
@@ -209,7 +209,7 @@ for (const dropped of [true, false]) {
       await notices(f, dropped ? 0 : 1);
       await capture(page, "locked-with-key-context");
       await page.getByRole("button", {name: t.locked.face, exact: true}).click();
-      await expect(page).toHaveURL(/\/en\/account(?:\?.*)?$/);
+      await expect(page).toHaveURL(/\/en$/);
       await notices(f, 1);
       expect((await f.state()).notices[0].dedupeKey).toContain(openingId);
       await page.goto("/en/account/notices");
@@ -238,7 +238,7 @@ for (const typed of [false, true]) {
       await expect(page.getByRole("heading", {name: t.used.title})).toBeVisible();
       await notices(f, 1);
       await typePin(page, pin);
-      await expect(page).toHaveURL(/\/en\/account(?:\?.*)?$/);
+      await expect(page).toHaveURL(/\/en$/);
       await notices(f, 1);
       await capture(page, "stale-expired-preview-recovered");
       await evidence(f);
@@ -252,7 +252,7 @@ test("successive resets retain older phones, deliberate sign-out clears this pho
   try {
     await page.goto(`/en/sign-in?family=${f.familyId}&person=${f.member.id}`);
     await typePin(page, pin);
-    await expect(page).toHaveURL(/\/en\/account$/);
+    await expect(page).toHaveURL(/\/en$/);
     const currentId = parseSession((await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value)!.id;
     const first = await f.issue("reset");
     await page.goto(`/en/key/${f.familyId}~${first.token}`);
@@ -286,7 +286,7 @@ test("successive resets retain older phones, deliberate sign-out clears this pho
     const returned = await recovery.newPage();
     await returned.goto(`${baseURL}/en/sign-in?family=${f.familyId}&person=${f.member.id}`);
     await typePin(returned, "6842");
-    await expect(returned).toHaveURL(/\/en\/account$/);
+    await expect(returned).toHaveURL(/\/en$/);
     expect((await f.state()).sessions.every(({resetNoticeEligible}) => !resetNoticeEligible)).toBe(true);
     await page.goto("/en/account/notices");
     await capture(page, "successive-reset-notices");
@@ -334,7 +334,7 @@ test("two fresh phones opening the same unused link produce only one notice when
     await expect(page.getByRole("heading", {name: t.used.title})).toBeVisible();
     await notices(f, 1);
     await typePin(page, pin);
-    await expect(page).toHaveURL(/\/en\/account$/);
+    await expect(page).toHaveURL(/\/en$/);
     await owner.goto(`${baseURL}/en/account/notices`);
     await capture(owner, "stale-opening-owner-inbox");
     await owner.goto(`${baseURL}/en/account/activity`);
@@ -375,7 +375,7 @@ for (const typed of [false, true]) {
       await notices(f, 1);
       expect((await f.state()).events.filter(({kind}) => kind === "resetUsed")).toHaveLength(1);
       await typePin(page, "5379");
-      await expect(page).toHaveURL(/\/en\/account(?:\?.*)?$/);
+      await expect(page).toHaveURL(/\/en$/);
       await notices(f, 1);
       expect((await f.state()).sessions.every(({resetNoticeEligible}) => !resetNoticeEligible)).toBe(true);
       await page.goto("/en/account/notices");

@@ -88,7 +88,7 @@ vi.mock("../../src/app/[locale]/exchanges/close-season-sheet", async () => {
 });
 vi.mock("@/server/auth/request", async (original) => ({
   ...await original<typeof import("../../src/server/auth/request")>(), clearSession: signedIn.clearSession,
-  currentDeviceKind: async () => "iphone",
+  currentDeviceKind: async () => "iphone", currentDeviceHash: async () => null,
 }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(`redirect:${url}`); },

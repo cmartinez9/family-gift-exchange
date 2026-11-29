@@ -91,7 +91,7 @@ export async function enterPin(familyId: string, personId: string, _: AuthResult
     return state ? {error, ...state} : {error};
   }
   await setSession(familyId, result.session.cookie);
-  redirect(`/${await getLocale()}/account`);
+  redirect(`/${await getLocale()}`);
 }
 
 export async function forgotPin(familyId: string, personId: string): Promise<AuthResult> {
@@ -127,7 +127,7 @@ export async function noticeUsedKeyLink(raw: string, openingId: string): Promise
 
 export type CodeResult = AuthResult & {
   key?: {
-    personId: string; name: string; familyName: string; available: boolean; usedAt: string | null; usedDevice?: string; preview?: string; openingId?: string;
+    personId: string; name: string; familyName: string; available: boolean; usedAt: string | null; usedDevice?: string; preview?: string; openingId?: string; faceId?: boolean;
     /** A first key starts onboarding; a replacement (PIN reset) key does not. */
     first?: boolean;
   };

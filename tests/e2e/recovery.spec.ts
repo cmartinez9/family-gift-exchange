@@ -66,13 +66,19 @@ async function redeem(page: Page, url: string, name: string, chosenPin = pin) {
 const login = (page: Page, familyId: string, name: string, chosenPin = pin) => signInWithPin(page, familyId, name, chosenPin);
 const wrongPin = (page: Page) => page.getByRole("alert").filter({hasText: "That PIN didn't match"});
 const needsKey = (page: Page) => page.getByRole("alert").filter({hasText: "This name needs a new key"});
-const signedInAs = (page: Page, name: string) => expect(page.getByRole("heading", {name, exact: true})).toBeVisible();
+/** Signing in opens Home; You shows whose account it is. */
+async function signedInAs(page: Page, name: string) {
+  await expect(page.getByRole("heading", {name: "Home", exact: true}).or(page.getByRole("heading", {name, exact: true}))).toBeVisible();
+  if (!new URL(page.url()).pathname.endsWith("/account")) await page.goto("/en/account");
+  await expect(page.getByRole("heading", {name, exact: true})).toBeVisible();
+}
 
 /** Opens the notice about a phone that signed in as you, and says it wasn't you. */
 async function notMe(page: Page, device: RegExp = /signed in as you/) {
   await page.goto("/en/account/notices");
   await page.getByRole("link", {name: device}).first().click();
   await page.getByRole("button", {name: "That wasn't me"}).click();
+  await page.getByRole("dialog").getByRole("button", {name: "Yes, report it", exact: true}).click();
 }
 
 async function capture(page: Page, info: TestInfo, name: string) {
