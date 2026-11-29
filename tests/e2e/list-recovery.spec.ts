@@ -171,7 +171,7 @@ test("recovers offline order, item draft, preview, budget and size saves and per
     await savedPost(page, async () => (await edit(page)).getByRole("button", {name: lists.moveUp}).click());
     await expect(page.getByRole("article").first()).toHaveAttribute("aria-label", "Tea tin");
     await savedPost(page, async () => (await edit(page, "Motor driver")).getByRole("button", {name: lists.refresh}).click());
-    await expect(card(page, "stepper motor driver")).toBeVisible();
+    await expect(card(page, "Stepper Motor Driver")).toBeVisible();
 
     await page.goto(`${fixture.path}/items/new?kind=link`);
     await page.waitForLoadState("networkidle");
@@ -184,7 +184,7 @@ test("recovers offline order, item draft, preview, budget and size saves and per
     await page.getByLabel(lists.url).fill(productUrl);
     await page.getByRole("button", {name: lists.preview, exact: true}).click();
     const preview = page.getByRole("region", {name: lists.previewTitle});
-    await expect(preview.getByText("stepper motor driver", {exact: true})).toBeVisible();
+    await expect(preview.getByText("Stepper Motor Driver", {exact: true})).toBeVisible();
     await expect(preview.getByText(lists.noPicture.replace("{store}", "shop.invalid"))).toBeVisible();
     await expect(preview.getByRole("link", {name: lists.openProduct})).toHaveAttribute("href", productUrl);
 

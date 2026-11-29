@@ -48,7 +48,8 @@ function textIn(element: DefaultTreeAdapterTypes.Element) {
   return element.childNodes.map((node) => "value" in node ? node.value : "").join("").trim();
 }
 
-export type BotWall = "refused" | "amazon" | "perimeterx" | "datadome" | "kasada" | "cloudflare" | "akamai";
+export type BotWall =
+  "refused" | "amazon" | "perimeterx" | "datadome" | "kasada" | "cloudflare" | "akamai" | "fastly" | "istl";
 
 const walls: [BotWall, RegExp][] = [
   ["amazon", /automated access to amazon data|validatecaptcha|enter the characters you see below|<title[^>]*>\s*robot check/i],
@@ -59,6 +60,8 @@ const walls: [BotWall, RegExp][] = [
   ["kasada", /kasada challenge/i],
   ["cloudflare", /<title[^>]*>\s*(?:just a moment|attention required)|\/cdn-cgi\/challenge-platform/i],
   ["akamai", /<title[^>]*>\s*access denied|errors\.edgesuite\.net/i],
+  // Fastly's scripts also load on real product pages; only the challenge title identifies its refusal.
+  ["fastly", /<title[^>]*>\s*client challenge\s*</i],
 ];
 
 /** Names the robot check or refusal a store answered with, if it did. */
@@ -66,6 +69,8 @@ export function botWall(status: number, html: string): BotWall | undefined {
   for (const [name, pattern] of walls) if (pattern.test(html)) return name;
   // Kasada's script also runs on real pages, but alone it is the whole of a refusal page.
   if (html.length < 20_000 && /window\.KPSDK\s*=/.test(html)) return "kasada";
+  // Nordstrom's interstitial: an untitled page of script that marks itself `istlWasHere`.
+  if (/window\[["']istlWasHere["']\]\s*=\s*true/.test(html) && !/<title[^>]*>\s*[^<\s]/i.test(html)) return "istl";
   if (status === 403 || status === 429) return "refused";
 }
 

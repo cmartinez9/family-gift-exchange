@@ -100,12 +100,13 @@ describe("preview address checks", () => {
 describe("preview content and fallback", () => {
   it.each([
     ["amazon.com/Wool-Scarf/dp/B123456789?tag=affiliate", "Amazon", "Wool Scarf", "B123456789"],
-    ["www.etsy.com/listing/12345/woven-basket", "Etsy", "woven basket", "12345"],
+    ["www.etsy.com/listing/12345/woven-basket", "Etsy", "Woven Basket", "12345"],
     ["www.walmart.com/ip/Fuzzy-Blanket/12345", "Walmart", "Fuzzy Blanket", "12345"],
     ["www.target.com/p/Winter-Mug/-/A-12345", "Target", "Winter Mug", "12345"],
-    ["www.costco.com/winter-boots.product.12345.html", "Costco", "winter boots", "12345"],
-    ["www.bestbuy.com/site/music-player/12345.p", "Best Buy", "music player", "12345"],
-    ["www.lego.com/en-us/product/winter-workshop-12345", "LEGO", "winter workshop", "12345"],
+    ["www.costco.com/winter-boots.product.12345.html", "Costco", "Winter Boots", "12345"],
+    ["www.bestbuy.com/site/music-player/12345.p", "Best Buy", "Music Player", "12345"],
+    ["www.bestbuy.com/product/music-player-and-dock/J39H378SKW/sku/1234567", "Best Buy", "Music Player and Dock", "1234567"],
+    ["www.lego.com/en-us/product/winter-workshop-12345", "LEGO", "Winter Workshop", "12345"],
   ])("creates a store card for %s when the page is blocked", async (input, store, title, productId) => {
     const preview = await resolveLinkPreview(input, fakeNetwork());
     expect(preview).toMatchObject({store, title, productId, url: `https://${input.split("?")[0]}`});
@@ -186,7 +187,7 @@ describe("saving a link before its page loads", () => {
   it("names the store and the item from the link alone, without requesting the page", async () => {
     const network = fakeNetwork();
     await expect(linkPreviewFromUrl("https://www.target.com/p/fleece-robe/-/A-12345?utm_source=x", network)).resolves.toEqual({
-      url: "https://www.target.com/p/fleece-robe/-/A-12345", title: "fleece robe", price: null,
+      url: "https://www.target.com/p/fleece-robe/-/A-12345", title: "Fleece Robe", price: null,
       store: "Target", icon: "target", productId: "12345",
     });
     await expect(linkPreviewFromUrl("Look at this mug https://shop.example.com/p/123", network))
@@ -234,6 +235,8 @@ describe("store refusals", () => {
     ["kohls-akamai", "akamai"],
     ["lego-cloudflare", "cloudflare"],
     ["costco-kasada", "kasada"],
+    ["abercrombie-fastly", "fastly"],
+    ["nordstrom-interstitial", "istl"],
   ])("recognizes the %s page even when it is served with status 200", async (name, kind) => {
     expect(botWall(200, await wall(name))).toBe(kind);
   });
@@ -250,6 +253,62 @@ describe("store refusals", () => {
     expect(botWall(200, page)).toBeUndefined();
     expect(botWall(403, "")).toBe("refused");
     expect(botWall(429, "")).toBe("refused");
+  });
+
+  it("treats a real page that embeds Fastly's challenge script, or marks itself istl, as real", async () => {
+    const script = "<script src=\"/_fs-ch-1T1wmsGaOgGaSxcX/challenge.js\"></script>" +
+      "<script>window['istlWasHere'] = true;</script>";
+    const page = (await fixture("product")).replace("</head>", `${script}</head>`);
+    expect(botWall(200, page)).toBeUndefined();
+    const png = await picture(32);
+    const network = fakeNetwork((url) => url.pathname === "/scarf.png"
+      ? {body: png, contentType: "image/png"}
+      : {body: Buffer.from(page)});
+    const preview = await resolveLinkPreview("https://shop.example.com/scarf", network);
+    expect(preview).toMatchObject({title: "Frost & Flannel Scarf", price: "28.50", brand: "Snowday"});
+    expect(preview.image).toBeDefined();
+  });
+
+  it.each([
+    [
+      "abercrombie-fastly",
+      "https://www.abercrombie.com/shop/us/p/minnesota-vikings-vintage-inspired-graphic-tee-60575380" +
+        "?categoryId=615535627&faceout=model&seq=03&gridProductPosition=18",
+      "Minnesota Vikings Vintage Inspired Graphic Tee",
+    ],
+    [
+      "nordstrom-interstitial",
+      "https://www.nordstrom.com/s/fields-flip-flop-men/8205113?origin=category-personalizedsort" +
+        "&breadcrumb=Home%2FMen%2FShoes%2FSandals+%26+Flip-Flops&color=4444455MG2",
+      "Fields Flip Flop Men",
+    ],
+  ])("never names an item from the %s challenge, and names it from the link instead", async (name, link, title) => {
+    const challenge = Buffer.from(await wall(name));
+    const network = fakeNetwork(() => ({body: challenge}));
+    await expect(linkPreviewFromUrl(link, network)).resolves.toMatchObject({title, url: link});
+    const preview = await resolveLinkPreview(link, network);
+    expect(preview).toMatchObject({title, url: link, price: null, icon: "store"});
+    expect(preview.image).toBeUndefined();
+    expect(preview.favicon).toBeUndefined();
+    expect(network.request).toHaveBeenCalledTimes(1);
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: new URL(link).hostname, outcome: "bot wall", picture: "none",
+    }));
+  });
+
+  it.each([404, 200])("names a Walmart item from its link when Walmart answers %s with its not-found page", async (status) => {
+    const notFound = Buffer.from(await fixture("walmart-not-found"));
+    const link = "https://www.walmart.com/ip/Great-Value-String-Low-Moisture-Part-Skim-Mozzarella-Cheese-12-oz-Bag-12-Sticks/" +
+      "364923224?classType=REGULAR&athbdg=L1200";
+    const network = fakeNetwork(() => ({status, body: notFound}));
+    const preview = await resolveLinkPreview(link, network);
+    expect(preview).toMatchObject({
+      url: link, title: "Great Value String Low Moisture Part Skim Mozzarella Cheese 12 oz Bag 12 Sticks",
+      store: "Walmart", productId: "364923224", price: null,
+    });
+    expect(preview.title).not.toMatch(/find|404|walmart/i);
+    expect(preview.image).toBeUndefined();
+    expect(network.request.mock.calls[0][0].href).toBe(link.split("?")[0]);
   });
 
   it("never fills an item from Walmart's robot check, and keeps the product link it redirected from", async () => {
@@ -377,10 +436,33 @@ describe("public store pictures", () => {
         : {body: placeholder, contentType: "image/png"};
     });
     const found = await resolveLinkPreview("https://www.bestbuy.com/site/airpods-pro-2/6447382.p?skuId=6447382", network);
-    expect(found).toMatchObject({store: "Best Buy", title: "airpods pro 2", productId: "6447382"});
+    expect(found).toMatchObject({store: "Best Buy", title: "Airpods Pro 2", productId: "6447382"});
     expect(found.image).toBeDefined();
     const missing = await resolveLinkPreview("https://www.bestbuy.com/site/gift/9999999.p", network);
     expect(missing.image).toBeUndefined();
+  });
+
+  it("fetches Best Buy's picture by SKU from its newer product address, after the page times out", async () => {
+    const overall = new AbortController();
+    const page = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(overall.signal).mockReturnValueOnce(page.signal);
+    const jpeg = await picture(400, 400, "jpeg");
+    const network = fakeNetwork((url) => url.hostname === "pisces.bbystatic.com" && url.pathname.endsWith("/6691/6691914_sd.jpg")
+      ? {body: jpeg, contentType: "image/jpeg"}
+      : {status: 404});
+    network.lookup.mockReturnValueOnce(new Promise(() => {}));
+    const link = "https://www.bestbuy.com/product/sonos-era-100-sl-wifi-and-bluetooth-wireless-all-in-one-speaker-pair-white/" +
+      "J39H378SKW/sku/6691914";
+    const preview = resolveLinkPreview(link, network);
+    page.abort(new DOMException("Timed out", "TimeoutError"));
+    await expect(preview).resolves.toMatchObject({
+      store: "Best Buy", productId: "6691914", url: link,
+      title: "Sonos Era 100 Sl Wifi and Bluetooth Wireless All in One Speaker Pair White",
+    });
+    expect((await preview).image).toBeDefined();
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "www.bestbuy.com", outcome: "timeout", picture: "store-image",
+    }));
   });
 
   it("asks for no public picture once the page gave one, or for a store without one", async () => {
