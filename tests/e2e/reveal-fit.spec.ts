@@ -6,12 +6,15 @@ import {eq} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {exchanges, families, participants, people} from "../../src/server/db/schema";
 import {pinCredentials} from "../../src/server/auth/schema";
+import {issueKey} from "../../src/server/auth/access";
 import {hashPin} from "../../src/server/auth/pin";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {assignments, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
+import {requireIssuedKey} from "../helpers/issued-key";
+import {openKey} from "../helpers/pin-pad";
 
 // The first reveal on a phone's first screen: "Or tap here to open it" is there without scrolling, for anyone
 // who cannot press and hold, on the smallest and largest iPhones and at the largest text size (the browser
@@ -39,7 +42,7 @@ async function family(browser: Browser) {
   await database.db.insert(families).values({id: familyId, name: `Martinez family ${familyId.slice(0, 4)}`});
   await database.db.insert(people).values(names.map((name) => ({familyId, id: ids[name], displayName: name,
     role: name === "Christian" ? "organizer" as const : "member" as const})));
-  await database.db.insert(pinCredentials).values(playing.map((personId) => ({familyId, personId, pinHash, joinedAt, changedAt: joinedAt})));
+  await database.db.insert(pinCredentials).values([ids.Christian, ids.Beto].map((personId) => ({familyId, personId, pinHash, joinedAt, changedAt: joinedAt})));
   await database.db.insert(exchanges).values({familyId, id: exchangeId, name: "Christmas 2026", giftDay: "2026-12-24",
     giftTime: "19:00", place: "Ana's house", budgetAmount: "50", status: "drawn", drawVersion: 1,
     seal: drawSeal(key, familyId, exchangeId, 1, next)});
@@ -52,6 +55,19 @@ async function family(browser: Browser) {
   const contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
   const origin = new URL(test.info().project.use.baseURL!).origin;
   return {familyId, exchangeId,
+    async firstKey(options: BrowserContextOptions, language: "en" | "es") {
+      const session = await runForFamily(database.db, familyId, (tx) => createSession(tx, familyId, ids.Christian, digest(secret()), "iphone", new Date()));
+      const organizer = {familyId, personId: ids.Christian, actingAs: ids.Christian, sessionId: session.id, isOrganizer: true};
+      const issued = requireIssuedKey(await runForFamily(database.db, familyId, (tx) =>
+        issueKey(tx, organizer, ids.Rosa, "share", process.env.E2E_AUTH_SECRET!, new Date())));
+      const context = await browser.newContext(options);
+      contexts.push(context);
+      const page = await context.newPage();
+      await openKey(page, `${origin}/${language}/key/${familyId}~${issued.token}`, "5281", language);
+      await page.getByRole("link", {name: (language === "en" ? en : es).auth.notNow, exact: true}).click();
+      await expect(page).toHaveURL(new RegExp(`/${language}/welcome$`));
+      return page;
+    },
     async signedIn(name: Name, options: BrowserContextOptions) {
       const token = secret();
       const session = await runForFamily(database.db, familyId, (tx) => createSession(tx, familyId, ids[name], digest(token), "iphone", new Date()));
@@ -96,8 +112,8 @@ for (const language of ["en", "es"] as const) {
           ["welcome", "Rosa", `/${language}/welcome`],
           ["exchange", "Beto", `/${language}/exchanges/${f.exchangeId}`],
         ] as const) {
-          const page = await f.signedIn(who, options);
-          await page.goto(path);
+          const page = where === "welcome" ? await f.firstKey(options, language) : await f.signedIn(who, options);
+          if (where !== "welcome") await page.goto(path);
           await expect(page.getByRole("heading", {name: t.draw.person.revealReady, exact: true})).toBeVisible();
           const tap = page.getByRole("button", {name: t.draw.person.revealTap, exact: true});
           await expect(tap).toBeVisible();
@@ -105,6 +121,16 @@ for (const language of ["en", "es"] as const) {
           await page.screenshot({path: join(folder, `${where}-${size.name}-${language}.png`)});
           expect(await reachable(page, t.draw.person.revealTap), `${where}: the tap fallback is on screen`).toBe(true);
           expect(await page.evaluate(() => window.scrollY)).toBe(0);
+          if (where === "welcome" && size.name === "375x667" && language === "en") {
+            // Releasing an attempted hold must leave the accessible tap fallback usable too.
+            const gift = await page.getByRole("button", {name: t.draw.person.revealGift, exact: true}).boundingBox();
+            expect(gift).not.toBeNull();
+            await page.mouse.move(gift!.x + gift!.width / 2, gift!.y + gift!.height / 2);
+            await page.mouse.down();
+            await page.waitForTimeout(120);
+            await page.mouse.up();
+            expect(await reachable(page, t.draw.person.revealTap)).toBe(true);
+          }
           if (where === "welcome") {
             // the step's way on waits under the gift, out of the way, and is still there for someone who scrolls
             const sizesLink = page.getByRole("link", {name: t.getIn.sizes.title, exact: true});

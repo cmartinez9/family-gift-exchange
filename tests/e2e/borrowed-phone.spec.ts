@@ -482,6 +482,42 @@ test("an owner who uses Spanish is asked in Spanish and gets their Home back in 
   }
 });
 
+for (const owner of ["en", "es"] as const) {
+  test(`an expired borrowed sign-in restores the ${owner} owner's language before reveal and after hand-back`, async ({browser}) => {
+    test.setTimeout(120_000);
+    const language = owner === "en" ? "es" : "en";
+    const t = words(language);
+    for (const hidden of [false, true]) {
+      const f = await family(browser, {languages: {Ana: owner, Rosa: language}});
+      try {
+        const ana = await f.signedIn("Ana");
+        const {page} = ana;
+        await page.emulateMedia({reducedMotion: "reduce"});
+        await handOver(page, await f.keyFor("Rosa"), language, undefined, owner);
+        if (hidden) {
+          await page.getByRole("button", {name: t.draw.person.revealTap}).click();
+          await page.getByRole("button", {name: fill(t.borrowed.hide, {person: "Beto"})}).click();
+          await page.getByRole("button", {name: fill(t.borrowed.ownerHas, {owner: "Ana"})}).click();
+          await expect(page).toHaveURL(new RegExp(`/${language}/welcome/sizes(?:\\?.*)?$`));
+          await expect(page.getByRole("button", {name: t.getIn.sizes.next, exact: true})).toBeVisible();
+        }
+        await f.expireRosa();
+        if (hidden) await page.getByRole("button", {name: t.getIn.sizes.next, exact: true}).click();
+        else await page.getByRole("button", {name: t.draw.person.revealTap}).click();
+        await expect(page).toHaveURL(new RegExp(`/${owner}$`));
+        await expect(page.locator("html")).toHaveAttribute("lang", owner);
+        const cookies = await page.context().cookies();
+        expect(cookies.find(({name}) => name === "__Host-fge-session")?.value).toBe(ana.sessionCookie);
+        expect(cookies.find(({name}) => name === "__Host-fge-borrowed")).toBeUndefined();
+        if (!hidden) expect(await f.seen("Rosa")).toBeNull();
+        await shot(page, `expired-${owner}-owner-home-${hidden ? "after-hand-back" : "before-reveal"}`);
+        await page.goto(`/${owner}/account`);
+        await expect(page.getByRole("heading", {name: "Ana", exact: true})).toBeVisible();
+      } finally { await f.close(); }
+    }
+  });
+}
+
 test("the borrowed-phone screens reflow at the largest text size", async ({browser}) => {
   test.setTimeout(120_000);
   const f = await family(browser);
