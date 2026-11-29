@@ -1,12 +1,19 @@
 import "server-only";
+import sharp from "sharp";
 import {processListPhoto} from "../photo-storage";
 import {TITLE_LIMIT} from "../validation";
 import {checkLinkHost, fetchPreview, type PreviewNetwork} from "./http";
-import {isBotWall, readProductMetadata} from "./metadata";
+import {botWall, readProductMetadata} from "./metadata";
 import {storeFor} from "./store";
-import {cleanLink, parseLink, relatedLink} from "./url";
+import {storeImageFor, type StoreImage} from "./store-pages";
+import {cleanLink, parseLink, relatedLink, urlHostname} from "./url";
 
 export {LinkError} from "./url";
+
+/** The whole preview, pictures included. Saving never waits on it (see `fillLinkPreview`). */
+const PREVIEW_MS = 8000;
+/** The store's page alone, so a store that never answers still leaves time for its public picture. */
+const PAGE_MS = 5000;
 
 export type LinkPreview = {
   url: string;
@@ -25,35 +32,66 @@ function previewText(value: string | undefined) {
   return cleaned ? [...cleaned].slice(0, TITLE_LIMIT).join("") : null;
 }
 
-async function copyImage(source: string | undefined, page: URL, signal: AbortSignal, network?: PreviewNetwork) {
+const site = (url: URL) => urlHostname(url).split(".").slice(-2).join(".");
+
+type ImageRules = Partial<Omit<StoreImage, "url">>;
+
+async function copyImage(
+  source: string | undefined, page: URL, signal: AbortSignal, network?: PreviewNetwork, rules: ImageRules = {},
+) {
   if (!source || signal.aborted) return undefined;
   try {
     const image = relatedLink(source, page);
-    const {response} = await fetchPreview(image, signal, "image/*", network);
-    if (response?.status === 200 && !response.contentType?.startsWith("text/")) {
-      return await processListPhoto(response.body);
+    const {response} = await fetchPreview(image, signal, "image", network);
+    if (response?.status !== 200 || response.contentType?.startsWith("text/")) return undefined;
+    if (rules.type && !rules.type.test(response.contentType ?? "")) return undefined;
+    if (rules.minSide) {
+      const {width = 0, height = 0} = await sharp(response.body).metadata();
+      if (Math.min(width, height) < rules.minSide) return undefined;
     }
+    return await processListPhoto(response.body);
   } catch {
     // A missing, unsafe or unreadable image leaves an otherwise valid card intact.
   }
 }
 
 export async function resolveLinkPreview(input: string, network?: PreviewNetwork): Promise<LinkPreview> {
+  const started = Date.now();
   const {url, sharedTitle} = parseLink(input);
-  const signal = AbortSignal.timeout(5000);
-  const page = await fetchPreview(url, signal, "text/html, application/xhtml+xml", network);
-  const store = storeFor(page.url);
-  const html = page.response?.body.toString("utf8") ?? "";
-  const readable = page.response?.status === 200 && html.length >= 100 &&
-    (!page.response.contentType || /(?:html|xhtml)/i.test(page.response.contentType)) &&
-    !isBotWall(page.response.status, html);
-  const metadata = readable ? readProductMetadata(html) : undefined;
-  const image = await copyImage(metadata?.image, page.url, signal, network);
+  const signal = AbortSignal.timeout(PREVIEW_MS);
+  const page = await fetchPreview(url, AbortSignal.any([signal, AbortSignal.timeout(PAGE_MS)]), "page", network);
+  const response = page.response;
+  const html = response?.body.toString("utf8") ?? "";
+  const wall = response ? botWall(response.status, html) : undefined;
+  // A store that refuses by redirecting to its robot check (Walmart's /blocked) keeps the product's own link.
+  const landed = wall && page.previous && site(page.previous) === site(page.url) ? page.previous : page.url;
+  const store = storeFor(landed);
+  const readable = response?.status === 200 && html.length >= 100 && !wall &&
+    (!response.contentType || /(?:html|xhtml)/i.test(response.contentType));
+  const metadata = readable ? readProductMetadata(html, landed) : undefined;
+  let image = await copyImage(metadata?.image, landed, signal, network, {minSide: 16});
+  let picture: string | undefined = image ? metadata?.imageSource : undefined;
+  const storeImage = image ? undefined : storeImageFor(store);
+  if (storeImage) {
+    image = await copyImage(storeImage.url, landed, signal, network, storeImage);
+    if (image) picture = "store-image";
+  }
   const favicon = !image && store.icon === "store"
-    ? await copyImage(metadata?.icon, page.url, signal, network)
+    ? await copyImage(metadata?.icon, landed, signal, network)
     : undefined;
+  console.info("Link preview", JSON.stringify({
+    store: store.icon === "store" ? "other" : store.name,
+    status: response?.status ?? "none",
+    kb: Math.round((response?.body.length ?? 0) / 1024),
+    truncated: response?.truncated ?? false,
+    hops: page.hops,
+    wall: wall ?? "none",
+    title: metadata?.title ? "page" : "link",
+    picture: picture ?? "none",
+    ms: Date.now() - started,
+  }));
   return {
-    url: cleanLink(page.url),
+    url: cleanLink(landed),
     title: previewText(metadata?.title) ?? previewText(sharedTitle) ?? previewText(store.title),
     price: metadata?.price ?? null,
     store: store.name,
