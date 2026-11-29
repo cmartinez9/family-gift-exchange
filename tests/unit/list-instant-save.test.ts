@@ -18,7 +18,16 @@ vi.mock("@/server/lists/photo-storage", () => ({MAX_PHOTO_INPUT: 4_000_000}));
 vi.mock("next/cache", () => ({revalidatePath: vi.fn()}));
 vi.mock("next/navigation", () => ({redirect: vi.fn()}));
 vi.mock("next/server", () => ({after: server.after}));
-vi.mock("next-intl/server", () => ({getLocale: async () => "en"}));
+const locale = vi.hoisted(() => ({current: "en" as "en" | "es"}));
+vi.mock("next-intl/server", async () => {
+  const {createTranslator} = await import("next-intl");
+  const messages = {en: (await import("../../messages/en.json")).default, es: (await import("../../messages/es.json")).default};
+  return {
+    getLocale: async () => locale.current,
+    getTranslations: async (namespace: "lists") =>
+      createTranslator({locale: locale.current, messages: messages[locale.current], namespace}),
+  };
+});
 
 const {saveItem} = await import("../../src/app/[locale]/lists/actions");
 const ana: Viewer = {familyId: "family", personId: "ana", actingAs: "ana", sessionId: "session", isOrganizer: false};
@@ -33,13 +42,14 @@ function linkForm(draft?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  locale.current = "en";
   server.requireViewer.mockResolvedValue(ana);
 });
 
 it("saves a new link at once and reads its page after the response when no preview came first", async () => {
   server.readLinkDraft.mockReturnValue(undefined);
   await saveItem("ana", null, "link", false, {}, linkForm());
-  expect(server.addListItem).toHaveBeenCalledWith(ana, "ana", expect.objectContaining({kind: "link"}), {later: server.after});
+  expect(server.addListItem).toHaveBeenCalledWith(ana, "ana", expect.objectContaining({kind: "link"}), expect.objectContaining({later: server.after}));
 });
 
 it("uses a preview read ahead of time instead of reading the page again", async () => {
@@ -60,5 +70,15 @@ it.each([false, true])("distinguishes an explicitly cleared price from an untouc
   await saveItem("ana", null, "link", false, {}, form);
   expect(server.addListItem).toHaveBeenCalledWith(ana, "ana", expect.objectContaining({
     title: "Target", price: edited ? "" : undefined,
-  }), {later: server.after});
+  }), expect.objectContaining({later: server.after}));
+});
+
+it.each([
+  ["en", "Something from UNIQLO"],
+  ["es", "Algo de UNIQLO"],
+] as const)("names a link without a product name in the %s of the person adding it", async (language, name) => {
+  locale.current = language;
+  server.readLinkDraft.mockReturnValue(undefined);
+  await saveItem("ana", null, "link", false, {}, linkForm());
+  expect(server.addListItem.mock.calls[0][3].untitled("UNIQLO")).toBe(name);
 });

@@ -379,6 +379,7 @@
     "sizeSummary": "{label} {value}",
     "noPicture": "No pudimos traer una foto de {store}.",
     "fromStore": "De {store}",
+    "untitledLink": "Algo de {store}",
     "tookOff": "Quitaste {title}",
     "added": "Agregado a tu lista",
     "pictureComing": "Trayendo la foto de {store}",

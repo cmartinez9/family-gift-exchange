@@ -16,7 +16,16 @@ vi.mock("@/server/lists/photo-storage", () => ({MAX_PHOTO_INPUT: 4_000_000}));
 vi.mock("next/cache", () => ({revalidatePath: vi.fn()}));
 const later = vi.hoisted(() => vi.fn());
 vi.mock("next/server", () => ({after: later}));
-vi.mock("next-intl/server", () => ({getLocale: async () => "en"}));
+const locale = vi.hoisted(() => ({current: "en" as "en" | "es"}));
+vi.mock("next-intl/server", async () => {
+  const {createTranslator} = await import("next-intl");
+  const messages = {en: (await import("../../messages/en.json")).default, es: (await import("../../messages/es.json")).default};
+  return {
+    getLocale: async () => locale.current,
+    getTranslations: async (namespace: "lists") =>
+      createTranslator({locale: locale.current, messages: messages[locale.current], namespace}),
+  };
+});
 
 const ana: Viewer = {familyId: "family", personId: "ana", actingAs: "ana", sessionId: "session", isOrganizer: false};
 let savedOwners: string[];
@@ -46,7 +55,7 @@ it.each(["note", "link", "photo"])("keeps a %s draft addressed to its rendered o
   server.requireViewer.mockResolvedValue({...ana, actingAs: "leo"});
   await expect(action({}, draft(kind))).resolves.toEqual({error: "forbidden"});
   expect(savedOwners).toEqual([]);
-  expect(server.addListItem).toHaveBeenCalledWith({...ana, actingAs: "leo"}, "ana", expect.objectContaining({kind}), ...(kind === "link" ? [{later}] : []));
+  expect(server.addListItem).toHaveBeenCalledWith({...ana, actingAs: "leo"}, "ana", expect.objectContaining({kind}), ...(kind === "link" ? [expect.objectContaining({later})] : []));
 });
 
 it.each(["note", "link", "photo"])("saves a %s draft when its rendered owner is still active", async (kind) => {
