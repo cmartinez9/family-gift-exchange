@@ -248,7 +248,6 @@ export async function memberAction(
     let feedback: string;
     switch (request.kind) {
       case "ask": {
-        // a tapped question idea, kept as the idea so it reads in the reader's language
         const idea = field(data, "suggestion") || null;
         if (practice) await practiceCommand(viewer, {...fake, kind: "ask", text, suggestion: idea}, id);
         else await askYourPerson(viewer, id, version, text, idea);

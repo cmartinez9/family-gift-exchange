@@ -3,11 +3,6 @@ import es from "../../../messages/es.json";
 
 export type QuestionLanguage = "en" | "es";
 
-/**
- * A tapped question idea is kept as its key, not its words, so each reader sees it in their own
- * language and the words never hint at the asker's. A question the asker types or edits is kept
- * exactly as written.
- */
 const renderings = {en: en.draw.person.suggestionText, es: es.draw.person.suggestionText};
 const questionSuggestions = Object.keys(renderings.en) as Array<keyof typeof renderings.en>;
 type Suggestion = (typeof questionSuggestions)[number];
@@ -19,7 +14,10 @@ function isSuggestion(value: string): value is Suggestion {
   return questionSuggestions.some((key) => key === value);
 }
 
-/** The text to seal: the idea's key when the words are still exactly that idea in some language. */
+/**
+ * Treat the submitted key as untrusted: a stale or forged key must not replace custom wording.
+ * Only an exact match with a catalog rendering can be sealed as a template key.
+ */
 export function storedQuestion(text: string, suggestion: string | null | undefined) {
   if (!suggestion || !isSuggestion(suggestion)) return text;
   const unchanged = Object.values(renderings).some((language) => language[suggestion] === text);

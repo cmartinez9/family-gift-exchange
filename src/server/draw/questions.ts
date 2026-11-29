@@ -61,7 +61,7 @@ export async function askYourPerson(
   });
 }
 
-/** Questions in the reader's language: a question idea reads in `language`, typed words as written. */
+/** Resolve sealed templates before either question projection leaves the draw module. */
 export async function listOwnQuestions(viewer: DrawViewer, id: string, language: QuestionLanguage = "en") {
   return auditedDraw(viewer, async (tx, decrypt) => {
     const {exchange} = await authorizeQuestions(tx, viewer, id);
