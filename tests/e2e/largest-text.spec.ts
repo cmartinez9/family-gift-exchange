@@ -257,8 +257,9 @@ const screens: Screen[] = [
     await undoRemoval(page, t, longTitle);
   }},
   {name: "add-something", who: "Christian", path: (f) => `/lists/${f.ids.Christian}`, then: async (page, t) => {
-    await page.getByRole("button", {name: t.lists.addSomething, exact: true}).click();
-    await expect(page.getByRole("dialog", {name: t.lists.addSomething})).toBeVisible();
+    await page.getByRole("link", {name: t.lists.addSomething, exact: true}).click();
+    await expect(page.getByRole("heading", {name: t.lists.newLink, exact: true})).toBeVisible();
+    await expect(page.getByRole("link", {name: t.lists.enterYourself, exact: true})).toBeVisible();
   }},
   {name: "my-profile", who: "Christian", path: (f) => `/lists/${f.ids.Christian}/profile`},
   {name: "profile-size-chips", who: "Christian", path: (f) => `/lists/${f.ids.Christian}/profile`, then: async (page, t) => {
@@ -397,24 +398,27 @@ const screens: Screen[] = [
     await expect(field).toHaveValue("EU 43");
   }},
   {name: "welcome-list", who: "Christian", path: () => "/welcome/list"},
+  {name: "welcome-write-it-in", who: "Christian", path: () => "/welcome/list", then: async (page, t) => {
+    await page.getByRole("button", {name: t.getIn.paste.yourself, exact: true}).click();
+    await expect(page.getByLabel(t.getIn.add.what, {exact: true})).toBeVisible();
+  }},
   {name: "welcome-photo", who: "Christian", path: () => "/welcome/list", then: async (page, t) => {
+    await page.getByRole("button", {name: t.getIn.paste.yourself, exact: true}).click();
     await page.locator('input[type="file"]').setInputFiles("public/gift-192.png");
     await expect(page.getByRole("img", {name: t.getIn.add.photoAlt, exact: true})).toBeVisible();
     await expect(page.getByRole("button", {name: t.getIn.add.photoChange, exact: true})).toBeEnabled();
     await page.getByLabel(t.getIn.add.photoTitle, {exact: true}).fill("Wool scarf");
   }},
   {name: "welcome-link-empty", who: "Christian", path: () => "/welcome/list", then: async (page, t) => {
-    await page.getByRole("button", {name: t.getIn.add.paste, exact: true}).click();
     await expect(page.getByLabel(t.getIn.paste.field, {exact: true})).toHaveValue("");
+    await expect(page.getByRole("button", {name: t.getIn.paste.yourself, exact: true})).toBeVisible();
   }},
   {name: "welcome-link-failed", who: "Christian", path: () => "/welcome/list", options: {serviceWorkers: "block"}, then: async (page, t) => {
     await page.route("**/lists/*/link-preview", (route) => route.fulfill({json: {}}));
-    await page.getByRole("button", {name: t.getIn.add.paste, exact: true}).click();
     await page.getByLabel(t.getIn.paste.field, {exact: true}).fill("https://www.target.com/p/wool-socks/-/A-12345");
     await expect(page.getByRole("alert").filter({hasText: t.getIn.paste.failed})).toBeVisible();
   }},
   {name: "welcome-link-loading", who: "Christian", path: () => "/welcome/list", then: async (page, t) => {
-    await page.getByRole("button", {name: t.getIn.add.paste, exact: true}).click();
     await page.clock.pauseAt(new Date());
     await page.getByLabel(t.getIn.paste.field, {exact: true}).fill("https://www.target.com/p/wool-socks/-/A-12345");
     await page.clock.runFor(100);
@@ -427,7 +431,6 @@ const screens: Screen[] = [
     await page.route("**/lists/*/link-preview", (route) => route.fulfill({json: {card: {
       url: "https://www.target.com/p/wool-socks/-/A-12345", title: "Wool socks", price: "18.00", store: "Target", icon: "target",
     }}}));
-    await page.getByRole("button", {name: t.getIn.add.paste, exact: true}).click();
     await page.getByLabel(t.getIn.paste.field, {exact: true}).fill("https://www.target.com/p/wool-socks/-/A-12345");
     await expect(page.getByRole("heading", {name: "Wool socks", exact: true})).toBeVisible();
     expect(await layoutProblems(page)).toEqual([]);

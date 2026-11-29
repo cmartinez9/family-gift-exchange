@@ -652,6 +652,26 @@ it("ignores a code-preview transport failure after the entered code changes", as
 
 const preview: PreviewState = {card: {url: "https://shop.example/gift", title: "A sweater", store: "Shop", icon: "shop", price: null}};
 
+it("opens onboarding's add step on the paste field, with writing it in yourself under it", async () => {
+  vi.useFakeTimers();
+  await render(<AddStep ownerId="person" />);
+  const field = container.querySelector<HTMLTextAreaElement>('textarea[name="link"]')!;
+  expect(field).not.toBeNull();
+  expect(document.activeElement).not.toBe(field);
+  expect(container.querySelector('input[name="title"]')).toBeNull();
+  expect(button(en.getIn.paste.first).disabled).toBe(true);
+  expect([...container.querySelectorAll("a")].map((link) => link.textContent)).toContain(en.getIn.add.later);
+  await editLink("https://shop.example/gift");
+  expect(container.textContent).not.toContain(en.getIn.paste.yourself);
+  await editLink("");
+  await click(en.getIn.paste.yourself);
+  expect(container.querySelector('textarea[name="link"]')).toBeNull();
+  expect(container.querySelector('input[name="title"]')).not.toBeNull();
+  expect(container.textContent).toContain(en.getIn.add.photo);
+  await click(en.getIn.add.paste);
+  expect(document.activeElement).toBe(container.querySelector('textarea[name="link"]'));
+});
+
 it.each([
   "https://shop.example/gift",
   "Look at this mug https://shop.example.com/p/123",
@@ -665,7 +685,6 @@ it.each([
   previews.mockReturnValueOnce(response.promise);
   welcome.addFirstThing.mockReturnValueOnce(saved.promise);
   await render(<><AddStep ownerId="person" /><ToastHost undoLabel="Undo" /></>);
-  await click(en.getIn.add.paste);
   expect(button(en.getIn.paste.first).disabled).toBe(true);
   await editLink(link);
   expect(button(en.getIn.add.add).disabled).toBe(false);
@@ -706,7 +725,6 @@ it.each([
   "keeps Add disabled for an invalid onboarding link %s", async (link) => {
     vi.useFakeTimers();
     await render(<AddStep ownerId="person" />);
-    await click(en.getIn.add.paste);
     await editLink(link);
     await advance(500);
     expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
@@ -719,7 +737,6 @@ it("shows a rejected link preview as a failure and recovers after the link is ed
   const result = Promise.withResolvers<PreviewState>();
   previews.mockReturnValueOnce(result.promise).mockResolvedValue(preview);
   await render(<AddStep ownerId="person" />);
-  await click(en.getIn.add.paste);
   await editLink("https://shop.example/first");
   await advance(500);
   expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -738,7 +755,6 @@ it("ignores a stale preview rejection after a newer link has loaded", async () =
   const first = Promise.withResolvers<PreviewState>();
   previews.mockReturnValueOnce(first.promise).mockResolvedValue(preview);
   await render(<AddStep ownerId="person" />);
-  await click(en.getIn.add.paste);
   await editLink("https://old.example/gift");
   await advance(500);
   await editLink("https://shop.example/gift");
@@ -752,6 +768,7 @@ it("ignores a stale preview rejection after a newer link has loaded", async () =
 it.each(["returned", "transport"])("preserves a written title after a %s save failure and submits it again", async (failure) => {
   if (failure === "transport") welcome.addFirstThing.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   await render(<AddStep ownerId="person" />);
+  await click(en.getIn.paste.yourself);
   await editField('input[name="title"]', "Gift card for coffee");
   for (let attempt = 0; attempt < 2; attempt++) {
     await act(async () => { container.querySelector("form")!.requestSubmit(); });
@@ -768,7 +785,6 @@ it.each(["returned", "transport"])("preserves the link note when retrying a %s s
   if (failure === "transport") welcome.addFirstThing.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   previews.mockResolvedValue(preview);
   await render(<AddStep ownerId="person" />);
-  await click(en.getIn.add.paste);
   await editLink("https://shop.example/gift");
   await advance(500);
   await editField('input[name="note"]', "Blue, size M");
@@ -791,7 +807,6 @@ it.each(["before", "during"])("submits the note when saving %s a replacement pre
   const response = Promise.withResolvers<PreviewState>();
   previews.mockResolvedValueOnce(preview).mockReturnValueOnce(response.promise);
   await render(<AddStep ownerId="person" />);
-  await click(en.getIn.add.paste);
   await editLink("https://shop.example/gift");
   await advance(500);
   await editField('input[name="note"]', "Blue, size M");
@@ -829,10 +844,10 @@ it.each(["words", "photo", "link"])("preserves framework redirects when submitti
   await render(<NavigationBoundary onError={caught}><AddStep ownerId="person" /></NavigationBoundary>);
   if (mode === "link") {
     previews.mockResolvedValue(preview);
-    await click(en.getIn.add.paste);
     await editLink("https://shop.example/gift");
     await advance(500);
   } else {
+    await click(en.getIn.paste.yourself);
     if (mode === "photo") await selectPhoto(new File(["photo"], "photo.jpg", {type: "image/jpeg"}));
     await editField('input[name="title"]', "A sweater");
   }
@@ -856,6 +871,7 @@ it.each(["returned", "transport"])("prepares a large camera photo and preserves 
     callback(new Blob([new Uint8Array(100_000)], {type: "image/jpeg"}));
   });
   await render(<AddStep ownerId="person" />);
+  await click(en.getIn.paste.yourself);
   await selectPhoto(new File([new Uint8Array(6_000_000)], "camera.jpg", {type: "image/jpeg"}));
   expect(button(en.getIn.add.add).disabled).toBe(true);
   expect(container.textContent).toContain(en.lists.preparingPhoto);
@@ -882,6 +898,7 @@ it.each(["returned", "transport"])("prepares a large camera photo and preserves 
 it("shows preparation failures without uploading the original", async () => {
   vi.stubGlobal("Image", class {decode = () => Promise.reject(new Error("unsupported image"));});
   await render(<AddStep ownerId="person" />);
+  await click(en.getIn.paste.yourself);
   await selectPhoto(new File([new Uint8Array(6_000_000)], "camera.jpg", {type: "image/jpeg"}));
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(en.getIn.add.failed);
   expect(button(en.getIn.add.add).disabled).toBe(true);

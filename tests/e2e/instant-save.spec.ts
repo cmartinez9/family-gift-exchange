@@ -63,7 +63,7 @@ async function addPhotos(page: Page, rosa: string) {
     {title: "Fleece robe", price: "39.99", note: "Size M, any dark color", file: await picture("#E9E4E0", '<path d="M30 22l10-6h20l10 6 8 54-14 6H36l-14-6z" fill="#2F3438"/><path d="M30 52h40" stroke="#5B6267" stroke-width="5" stroke-linecap="round"/>')},
   ];
   for (const thing of things) {
-    await page.goto(`/en/lists/${rosa}/items/new?kind=photo`);
+    await page.goto(`/en/lists/${rosa}/items/new?kind=note`);
     await page.getByLabel(lists.photo).setInputFiles({name: "thing.png", mimeType: "image/png", buffer: thing.file});
     await expect(page.getByLabel(lists.replacePhoto)).toBeAttached();
     await page.getByLabel(lists.title).fill(thing.title);

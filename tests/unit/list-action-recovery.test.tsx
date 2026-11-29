@@ -428,3 +428,68 @@ it("saves at once while a link preview is still loading, instead of waiting for 
   await act(async () => store.resolve({error: "could-not-save"}));
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
+
+async function typeInto(field: HTMLTextAreaElement | HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!;
+  await act(async () => {
+    setter.call(field, value);
+    field.dispatchEvent(new Event("input", {bubbles: true}));
+  });
+}
+
+it("offers writing it in yourself under an empty link field, and the preview once there is a link", async () => {
+  await render(<ItemForm ownerId={ownerId} kind="link" alternative={<button type="button">{en.lists.enterYourself}</button>} />);
+  const field = container.querySelector<HTMLTextAreaElement>('textarea[name="link"]')!;
+  expect(container.querySelector("form")!.firstElementChild?.contains(field)).toBe(true);
+  expect(container.textContent).toContain(en.lists.enterYourself);
+  expect(button(en.lists.preview)).toBeUndefined();
+  await typeInto(field, "https://gift.example/tea");
+  expect(container.textContent).not.toContain(en.lists.enterYourself);
+  expect(button(en.lists.preview).disabled).toBe(false);
+  await typeInto(field, "");
+  expect(container.textContent).toContain(en.lists.enterYourself);
+});
+
+it.each([["with", "photo"], ["without", "note"]] as const)("saves a thing written in yourself %s a photo as a %s item", async (photo, kind) => {
+  URL.createObjectURL = vi.fn(() => "blob:photo");
+  URL.revokeObjectURL = vi.fn();
+  vi.mocked(saveItem).mockResolvedValue({status: "saved"});
+  await render(<ItemForm ownerId={ownerId} kind="note" />);
+  const title = container.querySelector<HTMLInputElement>('input[name="title"]')!;
+  const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  // The name comes first; the photo is the optional extra under it.
+  expect(title.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await typeInto(title, "Wool scarf");
+  if (photo === "with") {
+    Object.defineProperty(input, "files", {configurable: true, value: [new File(["photo"], "scarf.jpg", {type: "image/jpeg"})]});
+    await act(async () => { input.dispatchEvent(new Event("change", {bubbles: true})); });
+    expect(container.textContent).toContain(en.lists.replacePhoto);
+  }
+  await act(async () => container.querySelector<HTMLFormElement>("form")!.requestSubmit());
+  expect(saveItem).toHaveBeenCalledOnce();
+  expect(vi.mocked(saveItem).mock.calls[0][2]).toBe(kind);
+  expect((vi.mocked(saveItem).mock.calls[0][5] as FormData).get("title")).toBe("Wool scarf");
+});
+
+it("keeps an edited note a note", async () => {
+  vi.mocked(saveItem).mockResolvedValue({status: "saved"});
+  await render(<ItemForm ownerId={ownerId} kind="note" initial={item} />);
+  expect(container.querySelector('input[type="file"]')).toBeNull();
+  await act(async () => container.querySelector<HTMLFormElement>("form")!.requestSubmit());
+  expect(vi.mocked(saveItem).mock.calls[0][2]).toBe("note");
+});
+
+it("opens Add something on the paste field, and an empty list offers the link first", async () => {
+  await render(own());
+  const add = [...container.querySelectorAll("a")].find((link) => link.textContent === en.lists.addSomething);
+  expect(add?.getAttribute("href")).toBe(`/lists/${ownerId}/items/new?kind=link`);
+  expect(container.querySelector("dialog[open]")).toBeNull();
+  items = [];
+  await render(own());
+  const links = [...container.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
+  expect(links).toEqual(expect.arrayContaining([
+    [en.lists.newLink, `/lists/${ownerId}/items/new?kind=link`],
+    [en.lists.enterYourself, `/lists/${ownerId}/items/new?kind=note`],
+  ]));
+  expect(links.findIndex(([text]) => text === en.lists.newLink)).toBeLessThan(links.findIndex(([text]) => text === en.lists.enterYourself));
+});

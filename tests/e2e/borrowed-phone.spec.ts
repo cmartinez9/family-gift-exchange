@@ -424,6 +424,7 @@ test("borrowed onboarding saves Rosa's sizes and gift while Ana's own list stays
     await page.getByRole("group", {name: en.getIn.sizes.tops, exact: true}).getByText("L", {exact: true}).click();
     await saved;
     await page.getByRole("button", {name: en.getIn.sizes.next}).click();
+    await page.getByRole("button", {name: en.getIn.paste.yourself, exact: true}).click();
     await page.getByLabel(en.getIn.add.what).fill("Rosa's warm wool scarf");
     await page.getByRole("button", {name: en.getIn.add.add, exact: true}).click();
     await expect(page.getByRole("heading", {name: "Rosa's all set"})).toBeVisible();

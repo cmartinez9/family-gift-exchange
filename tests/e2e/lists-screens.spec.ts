@@ -145,9 +145,10 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await expect(page.getByText(lists.itemCount.match(/=0 \{([^}]+)\}/)![1])).toBeVisible();
     await shoot(page, "f4-4_3-my-list-empty");
 
-    // Take a photo: the robe, with a note and a price
-    await page.getByRole("link", {name: lists.photoShort}).click();
-    await expect(page.getByRole("heading", {name: lists.addPhotoTitle})).toBeVisible();
+    // Written in yourself, with a photo: the robe, with a note and a price
+    await expect(page.getByRole("link", {name: lists.newLink})).toBeVisible();
+    await page.getByRole("link", {name: lists.enterYourself}).click();
+    await expect(page.getByRole("heading", {name: lists.newNote})).toBeVisible();
     await page.getByLabel(lists.photo).setInputFiles({name: "robe.png", mimeType: "image/png", buffer: await picture("robe")});
     await expect(page.getByLabel(lists.replacePhoto)).toBeAttached();
     await page.getByLabel(lists.title).fill("Fleece robe");
@@ -160,12 +161,12 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     // 4.4: added, with the toast
     await shoot(page, "f4-4_4-added", {axe: false});
 
-    await page.getByRole("button", {name: lists.addSomething}).click();
-    const addSheet = page.getByRole("dialog", {name: lists.addSomething});
-    await expect(addSheet).toBeVisible();
-    // 4.2: Add something
-    await shoot(page, "f4-4_2-add-sheet");
-    await addSheet.getByRole("link", {name: new RegExp(lists.addPhotoTitle)}).click();
+    // 4.2: Add something opens on the paste field, with writing it in yourself under it
+    await page.getByRole("link", {name: lists.addSomething}).click();
+    await expect(page.getByRole("heading", {name: lists.newLink})).toBeVisible();
+    await expect(page.getByLabel(lists.url)).toBeVisible();
+    await shoot(page, "f4-4_2-add-link-first");
+    await page.getByRole("link", {name: lists.enterYourself}).click();
     await page.getByLabel(lists.photo).setInputFiles({name: "pruners.png", mimeType: "image/png", buffer: await picture("pruners")});
     await page.getByLabel(lists.title).fill("Garden pruners");
     await page.getByLabel(lists.price).fill("24.97");

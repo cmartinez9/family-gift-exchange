@@ -253,7 +253,7 @@
     "addItem": "Add an item",
     "newLink": "Paste a link",
     "newPhoto": "Add a photo",
-    "newNote": "Write it down",
+    "newNote": "Write it in yourself",
     "editItem": "Edit",
     "editNamedItem": "Edit {title}",
     "deleteItem": "Take it off my list",
@@ -367,13 +367,11 @@
     "onlyYou": "Only you can see this",
     "openPerson": "Open {name}’s page",
     "addSomething": "Add something",
-    "addNoteSub": "Like “gift card for coffee”",
-    "addLinkSub": "From a store app or website",
-    "addPhotoTitle": "Take a photo",
-    "addPhotoSub": "Of the thing, or a screenshot",
-    "photoShort": "Photo",
+    "addNoteSub": "A few words is enough. You can add a photo too.",
+    "addLinkSub": "Copy the link from a store app or website, then paste it below.",
+    "enterYourself": "No link? Write it in yourself",
     "emptyTitle": "Add your first thing",
-    "emptyLead": "A few words is enough. Like “gift card for coffee”.",
+    "emptyLead": "Paste a link from a store app or website, or write it in yourself.",
     "mySizes": "My sizes",
     "sizesEmpty": "Add your sizes",
     "sizeSummary": "{label} {value}",
@@ -1115,9 +1113,10 @@
       "photoAlt": "Your photo"
     },
     "paste": {
-      "title": "Paste a link",
+      "lead": "Copy the link from a store app or website, then paste it here. Just one for now.",
       "field": "Link to the gift",
       "placeholder": "Paste it here",
+      "yourself": "Or write it in yourself",
       "clear": "Clear the link",
       "loading": "Getting the picture from {store}",
       "wait": "This takes a few seconds.",
@@ -1126,7 +1125,7 @@
       "first": "Paste a link first",
       "noteField": "Add a note: size, color",
       "failed": "That link didn't open",
-      "failedSub": "Check it, or go back and write a few words instead."
+      "failedSub": "Check it, or write a few words instead."
     },
     "done": {
       "top": "ALL",

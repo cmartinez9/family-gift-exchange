@@ -443,7 +443,7 @@
       "kind": "overlay",
       "refersTo": "sheet",
       "description": "Yarn white, grabber, 28px title, 48px close; drag down, tap the scrim or Escape to close.",
-      "html": "<div class=\"ds-scrim\"></div><section class=\"ds-sheet\" role=\"dialog\"><div class=\"ds-grab\"></div><header><h3>Add something</h3><button aria-label=\"Close\">×</button></header></section>",
+      "html": "<div class=\"ds-scrim\"></div><section class=\"ds-sheet\" role=\"dialog\"><div class=\"ds-grab\"></div><header><h3>Edit</h3><button aria-label=\"Close\">×</button></header></section>",
       "css": ".ds-scrim{position:fixed;inset:0;background:rgba(40,6,10,.55)}.ds-sheet{font-family:'Rubik',system-ui,sans-serif;position:fixed;left:0;right:0;bottom:0;border-radius:34px 34px 0 0;background:#FFF8EF;color:#1B1416;padding:8px 20px 34px}.ds-grab{width:40px;height:5px;border-radius:3px;background:rgba(27,20,22,.22);margin:0 auto 12px}.ds-sheet h3{font:800 28px/32px Rubik,sans-serif}.ds-sheet header{display:flex;justify-content:space-between}.ds-sheet header button{width:48px;height:48px;border-radius:24px;border:0;background:#F2E7D5}"
     },
     {

@@ -187,7 +187,7 @@ test("a photo-only owner edit shows the current picture, and Undo restores Bough
     });
     const upload = async (color: string) => ({name: "slippers.png", mimeType: "image/png",
       buffer: await sharp({create: {width: 80, height: 80, channels: 3, background: color}}).png().toBuffer()});
-    await page.goto(`/en/lists/${ownerId}/items/new?kind=photo`);
+    await page.goto(`/en/lists/${ownerId}/items/new?kind=note`);
     await page.getByLabel(lists.photo, {exact: true}).setInputFiles(await upload("#c33136"));
     await page.getByLabel(lists.title).fill("Christmas slippers");
     await page.getByRole("button", {name: lists.saveItem}).click();

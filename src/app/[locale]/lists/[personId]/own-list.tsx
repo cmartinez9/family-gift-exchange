@@ -2,8 +2,8 @@
 
 import {useState, useTransition} from "react";
 import {useFormatter, useLocale, useTranslations} from "next-intl";
-import {Button, ButtonLink, TextButton} from "@/components/ui/button";
-import {Card, Chevron, IconDisc, ListRow, Rows} from "@/components/ui/card";
+import {Button, ButtonLink, TextButton, TextLink} from "@/components/ui/button";
+import {Card, Chevron, IconDisc, ListRow} from "@/components/ui/card";
 import {EmptyBlock, LoadingBlock} from "@/components/ui/blocks";
 import {ItemCard} from "@/components/ui/item-card";
 import {KnitIn} from "@/components/ui/motion/knit-in";
@@ -20,17 +20,6 @@ import {ItemThumb, missesPicture, type ListItemView} from "../item-view";
 import {PictureWatch} from "../picture-watch";
 import {commitPendingRemovals, removeWithUndo, usePendingRemovals} from "../pending-removals";
 
-const ADD_OPTIONS = [
-  {kind: "note", icon: "pencil", title: "newNote", sub: "addNoteSub"},
-  {kind: "link", icon: "link", title: "newLink", sub: "addLinkSub"},
-  {kind: "photo", icon: "camera", title: "addPhotoTitle", sub: "addPhotoSub"},
-] as const;
-
-/**
- * Your own list (or the list of someone you help): words first, one big "Add something", your sizes, then
- * each thing. Tapping a thing opens it in a sheet over the list. Taking something off has
- * Undo instead of a confirm: it disappears at once.
- */
 export function OwnList({ownerId, items, sizes, closeLabel}: {
   ownerId: string;
   items: readonly ListItemView[];
@@ -42,7 +31,6 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
   const format = useFormatter();
   const locale = useLocale();
   const router = useRouter();
-  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const hidden = usePendingRemovals(ownerId, items);
@@ -72,26 +60,14 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
     });
   };
 
-  const addOptions = (
-    <Rows>
-      {ADD_OPTIONS.map(({kind, icon, title, sub}) => (
-        <AppLink key={kind} href={`/lists/${ownerId}/items/new?kind=${kind}`} transition="push"
-          className="fge-press block w-full" onClick={() => setAdding(false)}>
-          <ListRow as="span" lead={<IconDisc icon={icon} size={52} iconSize={24} />} title={t(title)} sub={t(sub)}
-            trail={<Chevron />} className="min-h-[76px]" />
-        </AppLink>
-      ))}
-    </Rows>
-  );
+  const linkHref = `/lists/${ownerId}/items/new?kind=link`;
+  const ownHref = `/lists/${ownerId}/items/new?kind=note`;
 
   return (
     <>
       <div className="flex flex-col gap-card-gap px-edge pt-5 pb-6">
         {shown.length > 0 && (
-          <Button icon="plus" onClick={() => {
-            haptic("soft");
-            setAdding(true);
-          }}>{t("addSomething")}</Button>
+          <ButtonLink icon="plus" href={linkHref} transition="push" onClick={() => haptic("soft")}>{t("addSomething")}</ButtonLink>
         )}
         {shown.length > 0 && (
           <Card flush className="px-[18px] py-1">
@@ -103,11 +79,8 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
         {shown.length === 0 && (
           <div className="pt-3">
             <EmptyBlock title={t("emptyTitle")} actions={<>
-              <ButtonLink variant="card" transition="push" href={`/lists/${ownerId}/items/new?kind=note`} icon="pencil">{t("newNote")}</ButtonLink>
-              <div className="grid grid-cols-[1.25fr_1fr] gap-2 max-[299px]:grid-cols-1">
-                <ButtonLink variant="soft" transition="push" href={`/lists/${ownerId}/items/new?kind=link`} icon="link">{t("newLink")}</ButtonLink>
-                <ButtonLink variant="soft" transition="push" href={`/lists/${ownerId}/items/new?kind=photo`} icon="camera">{t("photoShort")}</ButtonLink>
-              </div>
+              <ButtonLink variant="card" transition="push" href={linkHref} icon="link">{t("newLink")}</ButtonLink>
+              <TextLink transition="push" href={ownHref} className="self-center text-center">{t("enterYourself")}</TextLink>
             </>}>
               {t("emptyLead")}
             </EmptyBlock>
@@ -158,10 +131,6 @@ export function OwnList({ownerId, items, sizes, closeLabel}: {
         </KnitIn>
         <PictureWatch waiting={shown.some((item) => item.pictureComing)} />
       </div>
-
-      <Sheet open={adding} onClose={() => setAdding(false)} title={t("addSomething")} closeLabel={closeLabel}>
-        {addOptions}
-      </Sheet>
 
       <Sheet open={Boolean(editingItem)} onClose={() => setEditing(null)} title={t("editItem")} closeLabel={closeLabel}>
         {editingItem && (
