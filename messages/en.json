@@ -723,7 +723,7 @@
       "askNote": "{name} won’t know it’s you.",
       "askSheet": "Ask {name}",
       "askSheetLead": "They won’t know it’s you. Only you see the answer.",
-      "askLanguageNote": "A question idea reaches them in their language. Anything you type is sent exactly as written.",
+      "askLanguageNote": "A question idea reaches them in their language. Anything else is sent exactly as written.",
       "suggestionsLabel": "Question ideas",
       "suggestions": {
         "size": "What size?",
