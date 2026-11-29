@@ -8,7 +8,6 @@ import {KnitIn} from "@/components/ui/motion/knit-in";
 import {BackRow, PageTitle} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
-import {getListExchangeCard} from "@/server/lists";
 import {listNotifications} from "@/server/messages/inbox";
 import {pushConfig} from "@/server/messages/push";
 import {hasPushSubscription} from "@/server/messages/subscriptions";
@@ -44,10 +43,6 @@ export default async function NotificationsPage() {
     getTranslations("notify.inbox"), getTranslations("ui"), getFormatter(), listNotifications(viewer), hasPushSubscription(viewer),
   ]);
   const canHandleReset = viewer.isOrganizer && viewer.actingAs === viewer.personId;
-  // a question for you links to where you answer it, in the exchange that is running now
-  const exchange = notifications.some(({template}) => template === "question-asked")
-    ? await getListExchangeCard(viewer).catch(() => null) : null;
-  const answerHref = exchange ? `/exchanges/${exchange.id}?answer=1` : null;
 
   return (
     <Screen back="/account">
@@ -73,9 +68,6 @@ export default async function NotificationsPage() {
                       </div>
                       {canHandleReset && isPinResetRequest && (
                         <TextLink href="/family" transition="push" className="-ml-3 self-start">{t("resetRequests")}</TextLink>
-                      )}
-                      {answerHref && template === "question-asked" && (
-                        <TextLink href={answerHref} transition="push" className="-ml-3 self-start">{t("answerQuestion")}</TextLink>
                       )}
                       {!isRead && (
                         <form action={readNotification.bind(null, id)}>

@@ -75,7 +75,6 @@ export async function unansweredQuestionCount(viewer: DrawViewer, id: string) {
         askerId: questions.askerId, drawVersion: questions.drawVersion, recipientSealed: questions.recipientSealed,
       }).from(questions).where(and(
         questionScope(viewer, exchange), isNull(questions.answeredAt), ne(questions.askerId, viewer.actingAs),
-        eq(questions.drawVersion, exchange.version),
       ));
       return waiting.filter((row) =>
         decrypt.open("question-inbox", binding(row, "question-recipient"), row.recipientSealed) === viewer.actingAs).length;

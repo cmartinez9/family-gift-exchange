@@ -167,11 +167,6 @@ function keyLifetime(kind: KeyKind) {
   return kind === "qr" ? 10 * 60_000 : kind === "reset" ? 7 * day : seasonSeconds * 1000;
 }
 
-/**
- * The latest unused key of this kind for the person that this same sign-in prepared, when it is still
- * good for at least half its life. Only the same session's keys come back, so a key prepared from a
- * sign-in later reported as not theirs is never handed out again from another one.
- */
 async function reusableKey(
   tx: FamilyTransaction, familyId: string, personId: string, issuedBy: string, issuedBySessionId: string, kind: KeyKind,
   pepper: string, now: Date,
@@ -180,7 +175,7 @@ async function reusableKey(
     eq(personalKeys.familyId, familyId), eq(personalKeys.personId, personId), eq(personalKeys.issuedBy, issuedBy),
     eq(personalKeys.issuedBySessionId, issuedBySessionId),
     eq(personalKeys.kind, kind), isNull(personalKeys.usedAt), isNull(personalKeys.revokedAt),
-    gt(personalKeys.expiresAt, new Date(now.getTime() + keyLifetime(kind) / 2)),
+    gt(personalKeys.expiresAt, now),
   )).orderBy(desc(personalKeys.createdAt)).limit(1);
   if (!key) return null;
   const token = keyToken(pepper, familyId, key.id);

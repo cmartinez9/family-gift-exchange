@@ -158,6 +158,26 @@ it("shows the same unused key when a Send row is reopened, and notifies its owne
   expect(requireIssuedKey(await f.issue("reset")).id).not.toBe(reset.id);
 });
 
+it("reuses an unused QR until expiry without repeated security notices", async () => {
+  const f = await fixture();
+  const qr = requireIssuedKey(await f.issue("qr"));
+  await expect(tx(f.familyId, (t) => markKeySent(t, f.viewer, qr.id, now))).resolves.toBe(true);
+  for (const at of [new Date(now.getTime() + 6 * 60_000), new Date(qr.expiresAt.getTime() - 1)]) {
+    const reopened = requireIssuedKey(await f.issue("qr", at));
+    expect(reopened).toMatchObject({
+      id: qr.id, token: qr.token, code: qr.code, expiresAt: qr.expiresAt, reused: true, sent: true,
+    });
+    await expect(tx(f.familyId, (t) => markKeySent(t, f.viewer, reopened.id, at))).resolves.toBe(true);
+  }
+  const notices = () => tx(f.familyId, (t) => t.select({kind: authEvents.kind}).from(authEvents)
+    .where(and(eq(authEvents.familyId, f.familyId), eq(authEvents.personId, f.personId))));
+  expect((await notices()).map(({kind}) => kind).sort()).toEqual(["keyPrepared", "keySent"]);
+  const replacement = requireIssuedKey(await f.issue("qr", qr.expiresAt));
+  expect(replacement).toMatchObject({reused: false, sent: false});
+  expect(replacement.id).not.toBe(qr.id);
+  expect((await notices()).map(({kind}) => kind).sort()).toEqual(["keyPrepared", "keyPrepared", "keySent"]);
+});
+
 it("expires a displayed QR and throttles typed-code guesses independently of device cookies", async () => {
   const f = await fixture();
   const qr = requireIssuedKey(await f.issue("qr"));
