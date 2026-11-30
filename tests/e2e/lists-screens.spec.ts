@@ -251,13 +251,18 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     const steps = page.locator("dialog[open]");
     await expect(steps).toHaveCount(1);
     const android = /Android/.test(await page.evaluate(() => navigator.userAgent));
-    await expect(steps.getByRole("heading", {name: android ? homeScreen.androidTitle : homeScreen.iphoneTitle})).toBeVisible();
-    if (android) await steps.getByRole("button", {name: homeScreen.haveIphone}).click();
-    await expect(steps.getByText(homeScreen.iphoneStep2)).toBeVisible();
+    const guide = en.homeScreenGuide;
+    await expect(steps.getByRole("heading", {name: android ? guide.androidTitle : guide.iphoneTitle})).toBeVisible();
+    if (android) await steps.getByRole("button", {name: guide.haveIphone}).click();
+    // the drawn phone plays the same steps the list says, and can be paused
+    await expect(steps.getByRole("img", {name: guide.demoIphone})).toBeVisible();
+    await expect(steps.getByText(guide.iphoneStep2)).toBeVisible();
+    await steps.getByRole("button", {name: guide.pause}).click();
+    await expect(steps.getByRole("button", {name: guide.play})).toBeVisible();
     await shoot(page, "f3-3_2-home-screen-steps");
-    await steps.getByRole("button", {name: homeScreen.haveAndroid}).click();
-    await expect(steps.getByText(homeScreen.androidStep2)).toBeVisible();
-    await steps.getByRole("button", {name: homeScreen.gotIt}).click();
+    await steps.getByRole("button", {name: guide.haveAndroid}).click();
+    await expect(steps.getByText(guide.androidStep2)).toBeVisible();
+    await steps.getByRole("button", {name: guide.gotIt}).click();
     await expect(steps).toHaveCount(0);
     // putting the card away has Undo
     await page.getByRole("button", {name: homeScreen.installDismiss}).click();

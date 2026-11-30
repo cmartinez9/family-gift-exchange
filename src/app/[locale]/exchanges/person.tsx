@@ -37,7 +37,7 @@ type Suggestion = (typeof SUGGESTIONS)[number];
  * Your person: the reveal the first time, then their page — pine, because only you may see it. It is the one
  * page for your person: the reveal settles into it, and Home's and Family's pass open straight onto it.
  */
-export function MemberPerson({context, seen, opened, canReport, canAsk, budget, outgoing, incoming, back, backLabel, name: screenName, answerHref, exchangeFacts, steps, continuation}: {
+export function MemberPerson({context, seen, opened, canReport, canAsk, budget, outgoing, incoming, back, backLabel, name: screenName, answerHref, exchangeFacts, steps, onboarding}: {
   context: MemberContext;
   seen: boolean;
   /** Your person, already opened, when the page opens straight onto them. Each server render brings their latest list. */
@@ -57,7 +57,12 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
   /** The exchange's details, on your person's page under their list. */
   exchangeFacts?: ReactNode;
   steps?: ReactNode;
-  continuation?: ReactNode;
+  /**
+   * Onboarding's person step: once the name is knitted, the one button is the way on to the next step, in
+   * place of "See {name}'s page" (their page waits on Home), and `skip` is offered only if the gift cannot
+   * be opened. The step has no edge swipe back to Home.
+   */
+  onboarding?: {next: ReactNode; skip: ReactNode};
 }) {
   const t = useTranslations("draw");
   const ui = useTranslations("ui");
@@ -125,9 +130,8 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
             tapToOpen: t("person.revealTap"), gift: t("person.revealGift"), progress: t("person.revealProgress"),
             lead: t("person.lead"), onlyYou: t("person.onlyYou"),
           }}
-          next={person && (
-            <Button icon="arrow" onClick={() => setView("person")}>{t("person.seePage", {name: person.name})}</Button>
-          )} />
+          next={person && (onboarding?.next
+            ?? <Button icon="arrow" onClick={() => setView("person")}>{t("person.seePage", {name: person.name})}</Button>)} />
         {error && (
           <div className="absolute inset-x-edge top-[150px] z-10 flex flex-col gap-2">
             <ErrorBlock title={error} />
@@ -135,16 +139,16 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
               setError(null);
               setAttempt((value) => value + 1);
             }}>{t("person.tryAgain")}</Button>
+            {onboarding?.skip}
           </div>
         )}
       </>
     );
     return (
-      // the reveal owns the screen and is one screen: the exchange's details wait on your person's page, and
-      // a step's way on waits under the gift, below the first screen, so the gift and its tap come first
-      <Screen ground={pine ? "pine" : "red"} back={back} name={screenName}>
+      // the reveal owns the screen and is one screen: the exchange's details wait on your person's page, and in
+      // onboarding the way on is the one button the name brings, where every step puts its main button
+      <Screen ground={pine ? "pine" : "red"} back={onboarding ? undefined : back} name={screenName}>
         {stage}
-        {continuation && <div className="absolute inset-x-0 top-full flex flex-col gap-2 px-edge pt-4 pb-[34px]">{continuation}</div>}
       </Screen>
     );
   }
@@ -162,7 +166,7 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
     <Button icon="gift" onClick={() => open()}>{t("reveal")}</Button>
   ) : undefined;
   return (
-    <Screen ground="pine" back={back} name={screenName} actions={continuation ? <>{actions}{continuation}</> : actions}>
+    <Screen ground="pine" back={back} name={screenName} actions={actions}>
       {steps}
       <BackRow href={back} parent={backLabel} backLabel={ui("back")}
         right={canReport && <TextButton className="text-snow-white" onClick={() => setReport(true)}>{t("report")}</TextButton>} />

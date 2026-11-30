@@ -155,12 +155,23 @@ test("first visit: Marta opens her own key, makes a PIN, and is set up", async (
   await shot(page, "f1-1_5");
   await typePin(page, "8");
   await expect(page.getByRole("heading", {name: t.face.title})).toBeVisible();
-  await expect(page.getByText("Step 1 of 4")).toBeVisible();
+  await expect(page.getByText("Step 1 of 5")).toBeVisible();
   await shot(page, "f1-1_6");
 
+  // names are not drawn yet: the person step says so, and how Marta will hear, then goes on to sizes
   await page.getByRole("link", {name: en.auth.notNow}).click();
+  await expect(page.getByRole("heading", {name: t.later.title})).toBeVisible();
+  await expect(page.getByText("Step 2 of 5")).toBeVisible();
+  await expect(page.getByText(t.later.when)).toBeVisible();
+  await shot(page, "f2-2_4-person-later");
+  await page.getByRole("link", {name: t.person.next}).click();
   await expect(page.getByRole("heading", {name: t.sizes.title})).toBeVisible();
-  await expect(page.getByText("Step 3 of 4")).toBeVisible();
+  await expect(page.getByText("Step 3 of 5")).toBeVisible();
+  // back inside the flow names the step before and returns there, never Home
+  await page.getByRole("link", {name: `${en.ui.back} ${t.steps.person}`}).click();
+  await expect(page.getByRole("heading", {name: t.later.title})).toBeVisible();
+  await page.getByRole("link", {name: t.person.next}).click();
+  await expect(page.getByRole("heading", {name: t.sizes.title})).toBeVisible();
   await shot(page, "f2-2_5");
   await page.getByRole("group", {name: t.sizes.tops}).getByText("M", {exact: true}).click();
   await page.getByRole("button", {name: t.sizes.bigger}).click();
@@ -184,9 +195,19 @@ test("first visit: Marta opens her own key, makes a PIN, and is set up", async (
   await shot(page, "f2-2_9");
   await page.getByRole("button", {name: t.add.add}).click();
 
+  // the home-screen step: the drawn phone plays the steps for this phone, and it can be skipped
+  await expect(page.getByRole("heading", {name: t.homeStep.title})).toBeVisible();
+  await expect(page.getByText("Step 5 of 5")).toBeVisible();
+  await expect(page.locator("[data-home-screen-guide]")).toBeVisible();
+  await expect(page.getByRole("list", {name: en.homeScreenGuide.steps}).locator("li")).toHaveCount(3);
+  await shot(page, "f2-2_10-home-screen");
+  await page.getByRole("link", {name: t.homeStep.added}).click();
+
   await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
   await expect(page.getByText("1 thing on your list")).toBeVisible();
   await expect(page.getByText(t.done.sizes)).toBeVisible();
+  await expect(page.getByText(t.done.homeScreen)).toBeVisible();
+  await expect(page.getByText(t.later.title)).toBeVisible();
   await shot(page, "f2-2_10");
 });
 
@@ -483,7 +504,7 @@ test("regression: offline words and a large camera photo remain retryable and sa
     await shot(page, "offline-words-preserved");
     await page.context().setOffline(false);
     await page.getByRole("button", {name: t.add.add, exact: true}).click();
-    await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: t.homeStep.title})).toBeVisible();
     await expect.poll(async () => (await storedItems(f.familyId)).map(({title}) => title)).toContain("Coffee with Grandma");
 
     await page.goto("/en/welcome/list");
@@ -506,7 +527,7 @@ test("regression: offline words and a large camera photo remain retryable and sa
     await shot(page, "offline-photo-preserved");
     await page.context().setOffline(false);
     await page.getByRole("button", {name: t.add.add, exact: true}).click();
-    await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: t.homeStep.title})).toBeVisible();
     await page.goto(`/en/lists/${f.ids.Ana}`);
     await expect(page.getByText("A cozy Christmas blanket", {exact: true})).toBeVisible();
     await expect.poll(() => page.locator("main img").evaluateAll((images) => images.some((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
@@ -540,7 +561,7 @@ test("regression: link preview and save recover from offline while preserving li
     await shot(page, "offline-link-draft-preserved");
     await page.context().setOffline(false);
     await page.getByRole("button", {name: t.add.add, exact: true}).click();
-    await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: t.homeStep.title})).toBeVisible();
     await expect.poll(async () => (await storedItems(f.familyId)).map(({note}) => note)).toContain("Forest green, please");
     await test.info().attach("saved-link", {body: JSON.stringify(await storedItems(f.familyId)), contentType: "application/json"});
   } finally {
@@ -588,7 +609,7 @@ test("regression: another tab switching to Help Leo rejects Ana's old draft and 
     await expect(other.getByRole("link", {name: /^My sizes/})).toContainText("Tops S");
     await other.close();
     await page.getByRole("button", {name: t.add.add, exact: true}).click();
-    await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: t.homeStep.title})).toBeVisible();
     expect(await storedItems(f.familyId)).toEqual([{ownerId: f.ids.Ana, kind: "note", title: "Ana's private draft", note: null}]);
   } finally {
     await remove(f.familyId);
@@ -640,8 +661,8 @@ test("account settings change language, explain installation, and sign out both 
     await page.goto("/en/account");
     await page.getByRole("button", {name: en.notify.install.prompt, exact: true}).click();
     const [ownPhone, otherPhone] = browserName === "chromium"
-      ? [en.notify.install.androidTitle, en.notify.install.iphoneTitle]
-      : [en.notify.install.iphoneTitle, en.notify.install.androidTitle];
+      ? [en.homeScreenGuide.androidTitle, en.homeScreenGuide.iphoneTitle]
+      : [en.homeScreenGuide.iphoneTitle, en.homeScreenGuide.androidTitle];
     await expect(page.getByRole("dialog").getByRole("heading", {name: ownPhone, exact: true})).toBeVisible();
     await page.getByRole("dialog").getByRole("button", {name: /^I have an (iPhone|Android phone)$/}).click();
     await expect(page.getByRole("dialog").getByRole("heading", {name: otherPhone, exact: true})).toBeVisible();

@@ -528,3 +528,88 @@ html:has(dialog.fge-sheet-dialog[open]) {
     animation: none;
   }
 }
+
+/* ---------------- onboarding: the status bar's strip keeps the ground's colour ---------------- */
+/* A step that scrolls never shows its words under the clock, in Safari or from the home-screen icon. */
+.fge-status-scrim {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 30;
+  height: var(--safe-top);
+  pointer-events: none;
+  background: var(--color-sweater-red);
+}
+main[data-ground="pine"] .fge-status-scrim {
+  background: var(--color-pine);
+}
+
+/* ---------------- the home-screen guide: a drawn phone, one tap at a time ---------------- */
+/* Explanation, not decoration: the gold ring glides to what to tap (ease-back, on-screen movement), presses,
+   and the phone answers as its own would: menus and sheets rise in on the interface curve, the icon pops. */
+.fge-hs-layer {
+  transition: opacity 240ms var(--ease-interface), transform 320ms var(--ease-interface);
+}
+.fge-hs-layer[data-on="false"] {
+  opacity: 0;
+  transform: translateY(var(--hs-rise));
+}
+.fge-hs-finger {
+  transition: transform var(--motion-home-screen-guide-move) var(--ease-back), opacity 200ms var(--ease-interface);
+}
+.fge-hs-finger[data-on="false"] {
+  opacity: 0;
+}
+.fge-hs-press,
+.fge-hs-icon,
+.fge-hs-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.fge-hs-press {
+  animation: fge-hs-press 360ms var(--ease-interface) var(--motion-home-screen-guide-move) both;
+}
+@keyframes fge-hs-press {
+  40% { transform: scale(0.72); }
+}
+.fge-hs-icon[data-on="true"] {
+  animation: fge-hs-pop 520ms var(--ease-pop) 260ms both;
+}
+@keyframes fge-hs-pop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+.fge-hs-halo {
+  opacity: 0;
+}
+.fge-hs-icon[data-on="true"] .fge-hs-halo {
+  animation: fge-hs-halo 900ms var(--ease-interface) 700ms both;
+}
+@keyframes fge-hs-halo {
+  from { opacity: 0; transform: scale(0.8); }
+  40% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.25); }
+}
+/* reduced motion: the scenes still change, as fades; nothing glides, presses or pops */
+.fge-hs-layer,
+.fge-hs-layer[data-on="false"] {
+  @variant reduce-motion {
+    transform: none;
+    transition: opacity var(--motion-reduced-motion) ease-out;
+  }
+}
+.fge-hs-finger {
+  @variant reduce-motion {
+    transition: opacity var(--motion-reduced-motion) ease-out;
+  }
+}
+.fge-hs-press,
+.fge-hs-icon[data-on="true"] .fge-hs-halo {
+  @variant reduce-motion {
+    animation: none;
+  }
+}
+.fge-hs-icon[data-on="true"] {
+  @variant reduce-motion {
+    animation: fge-fade-in var(--motion-reduced-motion) ease-out both;
+  }
+}

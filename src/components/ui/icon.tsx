@@ -43,6 +43,9 @@ const ICONS = {
   heart: '<path d="M12 19.5s-7.5-4.6-7.5-9.6A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.3c0 5-7.5 9.6-7.5 9.6z"/>',
   shirt: '<path d="M8.5 4 4 6.5 5.8 10.5 7.5 9.7V20h9V9.7l1.7.8L20 6.5 15.5 4c-.4 1.6-1.8 2.6-3.5 2.6S8.9 5.6 8.5 4z"/>',
   dots: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.4"/>',
+  kebab: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="3.4"/>',
+  pause: '<path d="M9 5.5v13M15 5.5v13"/>',
+  play: '<path d="M8 5.2v13.6a.6.6 0 0 0 .9.5l10.2-6.8a.6.6 0 0 0 0-1L8.9 4.7a.6.6 0 0 0-.9.5z"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -680,9 +680,12 @@ it("opens onboarding's add step on the paste field, with writing it in yourself 
   expect(field).not.toBeNull();
   expect(document.activeElement).not.toBe(field);
   expect(container.querySelector('input[name="title"]')).toBeNull();
-  expect(button(en.getIn.paste.first).disabled).toBe(true);
-  expect([...container.querySelectorAll("a")].map((link) => link.textContent)).toContain(en.getIn.add.later);
+  // nothing is required: until a link is pasted, the one button goes on to the home-screen step
+  const links = () => [...container.querySelectorAll("a")].map((link) => ({text: link.textContent, href: link.getAttribute("href")}));
+  expect(container.querySelector('button[type="submit"]')).toBeNull();
+  expect(links()).toContainEqual({text: en.getIn.add.nextHomeScreen, href: "/welcome/home-screen"});
   await editLink("https://shop.example/gift");
+  expect(links()).toContainEqual({text: en.getIn.add.later, href: "/welcome/home-screen"});
   expect(container.textContent).not.toContain(en.getIn.paste.yourself);
   await editLink("");
   await click(en.getIn.paste.yourself);
@@ -706,7 +709,7 @@ it.each([
   previews.mockReturnValueOnce(response.promise);
   welcome.addFirstThing.mockReturnValueOnce(saved.promise);
   await render(<><AddStep ownerId="person" /><ToastHost undoLabel="Undo" /></>);
-  expect(button(en.getIn.paste.first).disabled).toBe(true);
+  expect(container.querySelector('button[type="submit"]')).toBeNull();
   await editLink(link);
   expect(button(en.getIn.add.add).disabled).toBe(false);
   if (timing === "during") {
@@ -732,7 +735,7 @@ it.each([
 
   await act(async () => saved.resolve({added: true, pictureComing: true}));
   expect(container.querySelector(".fge-toast")?.textContent).toBe(en.lists.pictureComingSub);
-  expect(router.push).toHaveBeenCalledExactlyOnceWith("/welcome/done");
+  expect(router.push).toHaveBeenCalledExactlyOnceWith("/welcome/home-screen");
   if (timing === "during") {
     await act(async () => response.resolve(preview));
     expect(container.querySelector("h2")).toBeNull();
@@ -748,7 +751,8 @@ it.each([
     await render(<AddStep ownerId="person" />);
     await editLink(link);
     await advance(500);
-    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    // an empty field has no Add at all, only the way on; anything typed keeps Add disabled
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled ?? true).toBe(true);
     expect(fetch).not.toHaveBeenCalled();
   },
 );

@@ -109,7 +109,7 @@ for (const locale of ["en", "es"] as const) {
       await field.fill("https://example.com/");
       await expect(secondary).toHaveCount(0);
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
-      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/done$`));
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
       expect((await stored())[0]).toMatchObject({kind: "link", url: "https://example.com/"});
       await page.goto(`/${locale}/lists/${ownerId}`);
       await expect(page.getByRole("article")).toHaveCount(1, {timeout: 40_000});
@@ -135,7 +135,7 @@ for (const locale of ["en", "es"] as const) {
       await page.getByRole("button", {name: getIn.paste.yourself, exact: true}).click();
       await expect(page.getByLabel(getIn.add.what)).toHaveValue("Coffee gift card");
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
-      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/done$`));
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
       await page.goto(`/${locale}/lists/${ownerId}`);
       await expect(page.getByRole("article", {name: "Coffee gift card", exact: true})).toBeVisible();
       expect((await stored())[0]).toMatchObject({kind: "note", title: "Coffee gift card"});
@@ -144,8 +144,9 @@ for (const locale of ["en", "es"] as const) {
 
     test("onboarding keeps taking a photo secondary and can still be skipped", async ({page}) => {
       await page.goto(`/${locale}/welcome/list`);
-      await page.getByRole("link", {name: getIn.add.later, exact: true}).click();
-      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/done$`));
+      // nothing is required: with the field empty, the one button goes on to the home-screen step
+      await page.getByRole("link", {name: getIn.add.nextHomeScreen, exact: true}).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
       expect(await stored()).toHaveLength(0);
       await page.goto(`/${locale}/welcome/list`);
       await page.getByRole("button", {name: getIn.paste.yourself, exact: true}).click();
@@ -156,7 +157,7 @@ for (const locale of ["en", "es"] as const) {
       await page.getByLabel(getIn.add.photoTitle).fill("Welcome scarf photo");
       await shoot(page, `${locale}-welcome-secondary-photo`);
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
-      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/done$`));
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
       await page.goto(`/${locale}/lists/${ownerId}`);
       const photo = page.getByRole("article", {name: "Welcome scarf photo", exact: true}).locator("img");
       await expect(photo).toBeVisible();

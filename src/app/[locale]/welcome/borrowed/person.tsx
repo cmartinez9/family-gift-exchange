@@ -106,7 +106,7 @@ export function BorrowedPerson({name, owner, exchange, hidden, borrowedSessionId
       <div ref={pine} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-pine" style={{opacity: 0}} />
       <div className="relative transition-opacity duration-200" style={{opacity: phase === "opening" ? 0 : 1}}
         aria-hidden={phase === "opening"}>
-        <WelcomeSteps step={2} />
+        <WelcomeSteps step={2} borrowed />
       </div>
       <UnravelReveal key={attempt} fit name={person} labels={labels} onStart={open} onRevealed={revealed}
         next={person && <>

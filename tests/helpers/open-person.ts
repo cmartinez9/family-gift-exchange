@@ -8,9 +8,11 @@ export async function openPerson(page: Page) {
     const firstReveal = await page.getByRole("button", {name: /^(Or tap here to open it|O toca aquí para abrirlo)$/}).isVisible();
     await opener.click();
     if (firstReveal) {
+      // on an exchange the reveal leads to the person's page; in onboarding its one button goes on to Your sizes
       const see = page.getByRole("button", {name: /^(See .+’s page|Ver la página de .+)$/});
-      await expect(see).toBeVisible({timeout: 10_000});
-      await see.click();
+      const onboarding = page.getByRole("link", {name: /^(Next: your sizes|Siguiente: tus tallas)$/});
+      await expect(see.or(onboarding)).toBeVisible({timeout: 10_000});
+      if (await see.isVisible()) await see.click();
     }
   }
   await expect(heading).toBeVisible();

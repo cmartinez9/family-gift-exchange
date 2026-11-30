@@ -19,8 +19,8 @@ import {openKey} from "../helpers/pin-pad";
 
 // The first reveal on a phone's first screen: "Or tap here to open it" is there without scrolling, for anyone
 // who cannot press and hold, on the smallest and largest iPhones and at the largest text size (the browser
-// at 200%, so the 390px phone lays out at 195 CSS pixels). Onboarding's "Your sizes" waits below the gift
-// until the person is opened. On the exchange page the reveal is the whole screen, before and after opening:
+// at 200%, so the 390px phone lays out at 195 CSS pixels). In onboarding nothing waits below the gift: once the
+// name is knitted, its one button goes on to Your sizes. On the exchange page the reveal is the whole screen, before and after opening:
 // it does not scroll where it fits, and once open it is pine to its edges. Home's pass then opens the same pine
 // person page. Screens are saved to E2E_EVIDENCE_DIR (default test-results/reveal-fit/).
 const sizes = [
@@ -153,8 +153,10 @@ for (const language of ["en", "es"] as const) {
           expect(await reachable(page, t.draw.person.revealTap), `${where}: the tap fallback is on screen`).toBe(true);
           expect(await page.evaluate(() => window.scrollY)).toBe(0);
           // one screen, with nothing under the gift, wherever the phone is tall enough for the revealed name and its button
-          const fits = where === "exchange" && size.viewport.height >= 667;
+          const fits = size.viewport.height >= 667;
           if (fits) expect((await screenState(page)).scrolls, "the reveal fits one screen").toBe(false);
+          // in onboarding nothing waits under the gift: the reveal comes first
+          if (where === "welcome") await expect(page.getByRole("link", {name: t.getIn.person.next, exact: true})).toHaveCount(0);
           if (where === "welcome" && size.name === "375x667" && language === "en") {
             // Releasing an attempted hold must leave the accessible tap fallback usable too.
             const gift = await page.getByRole("button", {name: t.draw.person.revealGift, exact: true}).boundingBox();
@@ -165,16 +167,21 @@ for (const language of ["en", "es"] as const) {
             await page.mouse.up();
             expect(await reachable(page, t.draw.person.revealTap)).toBe(true);
           }
-          if (where === "welcome") {
-            // the step's way on waits under the gift, out of the way, and is still there for someone who scrolls
-            const sizesLink = page.getByRole("link", {name: t.getIn.sizes.title, exact: true});
-            await expect(sizesLink).toBeAttached();
-            await expect(sizesLink).not.toBeInViewport();
-          }
+          const next = page.getByRole("link", {name: t.getIn.person.next, exact: true});
+          const seePage = page.getByRole("button", {name: new RegExp(`^${t.draw.person.seePage.replace("{name}", ".+")}$`)});
           await tap.click();
-          const see = page.getByRole("button", {name: new RegExp(`^${t.draw.person.seePage.replace("{name}", ".+")}$`)});
+          const see = where === "welcome" ? next : seePage;
           await expect(see).toBeVisible({timeout: 15_000});
-          if (where === "welcome") await expect(page.getByRole("link", {name: t.getIn.sizes.title, exact: true})).toBeVisible();
+          if (where === "welcome") {
+            // one button once the name is knitted, and it goes on with onboarding, not to the person's page
+            await expect(seePage).toHaveCount(0);
+            await expect(page.locator("[data-reveal=revealed]")).toBeAttached({timeout: 15_000});
+            await expect(page.locator("[data-reveal-next]")).toHaveCSS("opacity", "1");
+            await expect(page.locator("[data-reveal-next] a, [data-reveal-next] button")).toHaveCount(1);
+            await expect(page.locator("[data-actions]")).toHaveCount(0);
+            if (fits) expect((await screenState(page)).scrolls, "the opened onboarding reveal fits one screen").toBe(false);
+            await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-open.png`)});
+          }
           if (where === "exchange") {
             await expect(page.locator("[data-reveal=revealed]")).toBeAttached({timeout: 15_000});
             // the button has risen and can be pressed
