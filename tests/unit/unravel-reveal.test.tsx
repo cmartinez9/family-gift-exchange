@@ -94,6 +94,19 @@ function yarnTip() {
 }
 
 describe("UnravelReveal", () => {
+  it("keeps the resting yarn attached when the layout moves the gift", async () => {
+    const {host, gift} = await render();
+    vi.spyOn(host, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 375, 555));
+    const layout = {gift: new DOMRect(77, 300, 221, 192)};
+    vi.spyOn(gift, "getBoundingClientRect").mockImplementation(() => layout.gift);
+    await act(async () => notifyResize());
+    const before = yarnTip();
+    layout.gift = new DOMRect(77, 220, 221, 192);
+    await act(async () => notifyResize());
+    expect(yarnTip()[0]).toBe(before[0]);
+    expect(yarnTip()[1]).toBeCloseTo(before[1] - 80, 1);
+  });
+
   it("keeps the early hold's yarn tip at the stitch being pulled", async () => {
     const {gift, progress} = await render();
     const restingTip = yarnTip();

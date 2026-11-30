@@ -51,7 +51,8 @@ export function Pass({name, lead, onlyYou, budget, href, openLabel}: {
   );
   if (!href) return <Card tone="mine" data-pass="">{body}</Card>;
   return (
-    <AppLink href={href} transition="push" className={cn("fge-press block rounded-card")} data-pass="">
+    // never prefetched: opening your person is something you choose to do
+    <AppLink href={href} transition="push" prefetch={false} className={cn("fge-press block rounded-card")} data-pass="">
       <Card tone="mine" as="span">{body}</Card>
     </AppLink>
   );

@@ -231,6 +231,19 @@
     overflow-wrap: anywhere;
   }
 
+  body:has([data-reveal-fit]) {
+    height: 100dvh;
+  }
+
+  /*
+   * A pine screen is pine to its edges: behind the phone column, past either end, and under the scroll bar,
+   * so only-you never shows the red ground around it.
+   */
+  html:has(main[data-ground="pine"]),
+  html:has(main[data-ground="pine"]) body {
+    background: var(--color-pine);
+  }
+
   /* A tab root keeps its content clear of the floating tab bar, from the first paint. */
   body:has([data-screen="tab"]) {
     --tab-bar-room: var(--space-tab-bar-clearance);

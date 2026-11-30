@@ -2,6 +2,7 @@ import {Suspense, ViewTransition, type ReactNode} from "react";
 import {TrailMark} from "./back-trail";
 import {cn} from "./cn";
 import {EdgeSwipeBack} from "./motion/edge-swipe";
+import {PineTheme} from "./pine-theme";
 import {TabRoot, type TabKey} from "./tab-bar";
 
 // enter and exit classes per navigation type; see ui.css
@@ -10,7 +11,8 @@ const EXIT = {"fge-push": "fge-push-out", "fge-back": "fge-back-out", "fge-tab":
 
 /**
  * The page container. Every screen is one phone column on its ground:
- * red on almost every screen, pine only for what only you may see.
+ * red on almost every screen, pine only for what only you may see. A pine screen is pine to its edges: the
+ * page behind and around the column (tokens.css) and the browser's bars follow it.
  *
  * - `tab` marks a tab root (Home, My list, Family): the shared tab bar shows, and the content stays clear of it.
  *   Flex sizing lets the body shell (tokens.css) reserve banner space without a second viewport minimum.
@@ -42,6 +44,7 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, actions, chil
         ground === "pine" ? "bg-pine" : "bg-sweater-red", className)}>
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
       <Suspense fallback={null}><TrailMark kind={tab ? "tab" : back ? "push" : "root"} name={name} /></Suspense>
+      {ground === "pine" && <PineTheme />}
       <div className="flex flex-1 flex-col">{children}</div>
       {actions && (
         <div data-actions="" className={cn("sticky bottom-0 z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px] max-[299px]:static",

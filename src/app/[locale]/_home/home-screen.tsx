@@ -106,8 +106,9 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
         {exchange && assignment && !recipientId && (
           <ButtonLink href={`/exchanges/${exchange.id}`} prefetch={false}>{draw("reveal")}</ButtonLink>
         )}
-        {recipient && (
-          <Pass name={recipient.name} lead={lists("passLead")} onlyYou={lists("onlyYou")} href={`/lists/${recipient.id}`}
+        {exchange && recipient && (
+          // your person's one page, opened straight onto them: the pass already shows who they are
+          <Pass name={recipient.name} lead={lists("passLead")} onlyYou={lists("onlyYou")} href={`/exchanges/${exchange.id}`}
             openLabel={lists("openPerson", {name: recipient.name})}
             budget={exchange?.budgetAmount ? money(exchange.budgetAmount) : undefined} />
         )}

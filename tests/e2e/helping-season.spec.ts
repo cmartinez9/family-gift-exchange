@@ -709,8 +709,8 @@ for (const locale of ["en", "es"] as const) {
       await expect(helper).toHaveURL(/\/en\/helping$/);
       await helper.goto(`/${locale}/helping`);
       await expect(helper.getByText(locale === "en"
-        ? "Hand Tito your phone. Tap “Show Tito”, then Tito taps “Open your person”. You can look away."
-        : "Pásale tu teléfono a Tito. Toca “Mostrar a Tito”; después, Tito toca “Descubrir a tu persona”. Tú puedes mirar hacia otro lado.")).toBeVisible();
+        ? "Hand Tito your phone. Tap “Show Tito”, then Tito holds the gift or taps “Or tap here to open it”. You can look away."
+        : "Pásale tu teléfono a Tito. Toca “Mostrar a Tito”; después, Tito mantiene presionado el regalo o toca “O toca aquí para abrirlo”. Tú puedes mirar hacia otro lado.")).toBeVisible();
       await helper.getByRole("link", {name: locale === "en" ? "Show Tito" : "Mostrar a Tito", exact: true}).click();
       const words = locale === "en" ? en : es;
       await helper.getByRole("button", {name: words.draw.person.revealTap, exact: true}).click();

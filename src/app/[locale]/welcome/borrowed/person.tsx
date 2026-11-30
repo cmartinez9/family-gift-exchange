@@ -34,6 +34,8 @@ export function BorrowedPerson({name, owner, exchange, hidden, borrowedSessionId
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<"ready" | "opening" | "open">("ready");
+  // once the pine has spread, the screen is pine to its edges
+  const [pineGround, setPineGround] = useState(false);
   const asked = useRef(false);
   const [hiding, startHiding] = useTransition();
   const [hideFailed, setHideFailed] = useState(false);
@@ -66,8 +68,10 @@ export function BorrowedPerson({name, owner, exchange, hidden, borrowedSessionId
     const layer = pine.current;
     if (!layer) return;
     // the whole ground turns pine with the reveal's own stage: only you may see this
-    if (prefersReducedMotion()) layer.style.opacity = "1";
+    const reduced = prefersReducedMotion();
+    if (reduced) layer.style.opacity = "1";
     else layer.animate([{opacity: 0}, {opacity: 1}], {duration: DURATION.groundToPine, easing: EASE.pine, fill: "forwards"});
+    window.setTimeout(() => setPineGround(true), reduced ? 0 : DURATION.groundToPine);
   }
 
   function hide() {
@@ -98,13 +102,13 @@ export function BorrowedPerson({name, owner, exchange, hidden, borrowedSessionId
   };
 
   return (
-    <Screen>
+    <Screen ground={pineGround ? "pine" : "red"}>
       <div ref={pine} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-pine" style={{opacity: 0}} />
       <div className="relative transition-opacity duration-200" style={{opacity: phase === "opening" ? 0 : 1}}
         aria-hidden={phase === "opening"}>
         <WelcomeSteps step={2} />
       </div>
-      <UnravelReveal key={attempt} name={person} labels={labels} onStart={open} onRevealed={revealed}
+      <UnravelReveal key={attempt} fit name={person} labels={labels} onStart={open} onRevealed={revealed}
         next={person && <>
           <Button icon="eye" disabled={hiding} onClick={hide}>{t("hide", {person})}</Button>
           {hideFailed
