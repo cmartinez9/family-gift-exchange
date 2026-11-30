@@ -4,6 +4,7 @@ import {randomUUID} from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Browser, type BrowserContextOptions, type Page} from "@playwright/test";
 import {eq} from "drizzle-orm";
+import sharp from "sharp";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {aboutMe, claims, exchanges, families, items, outbox, participants, people, sizes} from "../../src/server/db/schema";
 import {issueKey} from "../../src/server/auth/access";
@@ -666,6 +667,26 @@ for (const locale of ["en", "es"] as const) {
           await expect(header.locator("[data-countdown]")).toBeVisible();
           await settle(page);
           const scrollAway = width < 300 || height < 480 || longPlace;
+          if (scrollAway) {
+            // Browser emulation has no status inset. Exercise the home-screen layout with a real
+            // scrolling header, and compare the clock area's rendered pixels before and during scroll.
+            await page.evaluate(() => {
+              document.documentElement.style.setProperty("--safe-top", "62px");
+              document.documentElement.style.setProperty("--safe-bottom", "34px");
+              window.dispatchEvent(new Event("resize"));
+              scrollTo(0, 0);
+            });
+            await settle(page);
+            const atRest = await page.screenshot({path: test.info().outputPath(`${locale}-home-fallback-rest-${width}.png`), scale: "css"});
+            await header.locator("[data-countdown]").evaluate((element) => scrollTo(0, element.getBoundingClientRect().top + scrollY + 24));
+            await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+            await settle(page);
+            const scrolled = await page.screenshot({path: test.info().outputPath(`${locale}-home-fallback-status-${width}.png`), scale: "css"});
+            const band = {left: 0, top: 0, width: await page.evaluate(() => document.documentElement.clientWidth), height: 62};
+            const pixels = (shot: Buffer) => sharp(shot).extract(band).removeAlpha().raw().toBuffer();
+            expect((await pixels(scrolled)).equals(await pixels(atRest)), "scrolling header stays beneath the status ground").toBe(true);
+            await page.evaluate(() => scrollTo(0, 0));
+          }
           await expect(header).toHaveCSS("position", scrollAway ? "static" : "sticky");
           await expect(header).toHaveCSS("z-index", scrollAway ? "auto" : "20");
           if (longPlace) {

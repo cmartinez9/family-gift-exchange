@@ -325,5 +325,15 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
     const ground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
     expect(ground).toBe("rgb(18, 87, 58)");
     await viewportCapture(page, info, "private-page-pine-status-ground-402");
+
+    // A deep link into a standalone page uses the same clearance as keyboard focus on the tabs.
+    await page.goto("/en/family/keys");
+    await safeArea(page, 62, 34);
+    const anchored = row(page, previewRoster[2]);
+    const anchor = await anchored.getAttribute("id");
+    await page.evaluate((id) => { location.hash = id!; }, anchor);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    expect((await anchored.boundingBox())!.y).toBeGreaterThanOrEqual(78);
+    await viewportCapture(page, info, "send-keys-anchor-402");
   } finally { await cleanup(family.familyId); }
 });
