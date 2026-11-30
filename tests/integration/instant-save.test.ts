@@ -125,10 +125,16 @@ describe("saving a pasted link at once", () => {
     }).where(and(eq(items.familyId, familyId), eq(items.id, older.id))));
     expect(await listed(older.id)).toMatchObject({title: "UNIQLO", unnamed: true});
     await claimItem(buyer, older.id);
-    expect((await getGettingList(buyer)).find(({itemId}) => itemId === older.id)).toMatchObject({title: "UNIQLO", changes: []});
-    await undoClaim(buyer, older.id);
-    await editListItem(owner, ownerId, older.id, {title: "Fleece for Leo"});
+    const getting = async () => (await getGettingList(buyer)).find(({itemId}) => itemId === older.id);
+    expect(await getting()).toMatchObject({title: "UNIQLO", changes: []});
+    const events: ListEvents = {claimedItemChanged: vi.fn(), budgetChanged: vi.fn()};
+    await refreshListItem(owner, ownerId, older.id, {resolve: async () => uniqlo(null), events});
+    expect(events.claimedItemChanged).not.toHaveBeenCalled();
+    expect(await getting()).toMatchObject({title: "UNIQLO", changes: []});
+    await editListItem(owner, ownerId, older.id, {title: "Fleece for Leo"}, {events});
     expect(await listed(older.id)).toMatchObject({title: "Fleece for Leo", unnamed: false});
+    expect((await getting())?.changes).toEqual([{field: "title", before: "UNIQLO", after: "Fleece for Leo"}]);
+    await undoClaim(buyer, older.id);
 
     const named = await addListItem(owner, ownerId, {kind: "link", link, title: "Fleece for Leo"}, save.services);
     expect(named).toMatchObject({title: "Fleece for Leo", unnamed: false});

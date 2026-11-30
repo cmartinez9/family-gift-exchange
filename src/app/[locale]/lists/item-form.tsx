@@ -298,7 +298,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
       {kind !== "note" && photoRow}
       <TextField id={`${ids}-title`} label={t("title")} name="title" value={title}
         required={kind !== "link" || (Boolean(initial) && !unnamed)}
-        hint={unnamed && store ? t("nameHint", {store}) : undefined}
+        hint={unnamed && store && !previewCard?.title ? t("nameHint", {store}) : undefined}
         maxLength={TITLE_LIMIT * 2} autoComplete="off" onChange={(event) => {
           touchedTitle.current = true;
           setTitle(limit(event.currentTarget.value, TITLE_LIMIT));

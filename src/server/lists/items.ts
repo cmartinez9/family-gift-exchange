@@ -277,9 +277,7 @@ async function changeListItem(
         item.title === oldPreview.untitled);
       const usePreviewTitle = automaticTitle && (fields.title === undefined ||
         (newLink !== undefined && fields.title === item.title));
-      // A refresh that still finds no name also renames an item saved as "Something from Amazon" to "Amazon".
-      const stillUntitled = newLink === undefined && oldPreview.untitled !== undefined && item.title === oldPreview.untitled;
-      const untitled = usePreviewTitle && preview && !preview.title && (newLink !== undefined || stillUntitled)
+      const untitled = usePreviewTitle && preview && !preview.title && newLink !== undefined
         ? untitledName(preview.store) : undefined;
       const suggestedTitle = usePreviewTitle ? preview?.title ?? untitled : undefined;
       // Preserve ownership markers on every preview replacement: a title matching the store default
@@ -293,7 +291,7 @@ async function changeListItem(
         imageSource,
         titleEdited: oldPreview.titleEdited || (oldPreview.pending !== undefined && fields.title !== undefined && !usePreviewTitle),
         priceEdited: oldPreview.priceEdited || (oldPreview.pending !== undefined && fields.price !== undefined),
-        untitled: untitled ?? (newLink === undefined ? oldPreview.untitled : undefined),
+        untitled: newLink === undefined ? oldPreview.untitled : untitled,
       } : undefined;
       const suggestedPrice = !oldPreview.priceEdited && item.price === (oldPreview.price ?? null)
         ? preview?.price ?? undefined : undefined;

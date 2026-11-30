@@ -144,8 +144,14 @@ export async function getGettingList(viewer: ListViewer) {
       ]))),
     )).orderBy(people.displayName, items.title, items.id);
     return rows.map(({preview, ...row}) => {
+      const shown = (title: string) => unnamedLink({...row, preview, title}) ? row.store! : title;
       const item = withChanges(row);
-      return unnamedLink({...row, preview}) ? {...item, title: row.store!} : item;
+      return {
+        ...item, title: shown(item.title),
+        changes: item.changes.map((change) => change.field === "title"
+          ? {...change, before: change.before && shown(change.before), after: change.after && shown(change.after)}
+          : change),
+      };
     });
   });
 }

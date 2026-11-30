@@ -3,7 +3,9 @@ import {saveItem} from "../../src/app/[locale]/lists/actions";
 import {addFirstThing} from "../../src/app/[locale]/welcome/actions";
 import type {Viewer} from "../../src/server/auth";
 import type {items} from "../../src/server/db/schema";
-import {addListItem, refreshListItem} from "../../src/server/lists/items";
+import {getClaimDestination} from "../../src/server/lists/claims";
+import {addListItem, editListItem, refreshListItem} from "../../src/server/lists/items";
+import {listEvents} from "../../src/server/lists/list-events";
 import type {LinkPreview} from "../../src/server/lists/link-preview";
 import {signLinkDraft} from "../../src/server/lists/link-preview/draft";
 
@@ -133,11 +135,15 @@ it.each([
   expect(saved?.title).toBe("Soft Knit Fleece Jacket");
 });
 
-it("renames an item saved as \"Something from UNIQLO\" to the store's name when a refresh still finds no name", async () => {
+it("leaves an item saved as \"Something from UNIQLO\" alone and tells no one when a refresh still finds no name", async () => {
   await addListItem(ana, "ana", {kind: "link", link}, {resolve: async () => preview});
   saved = {...saved!, title: "Something from UNIQLO", preview: {...saved!.preview, untitled: "Something from UNIQLO"}};
+  vi.mocked(getClaimDestination).mockResolvedValueOnce("ben");
   await refreshListItem(ana, "ana", saved.id, {resolve: async () => preview});
-  expect(saved).toMatchObject({title: "UNIQLO", preview: {untitled: "UNIQLO"}});
+  expect(saved).toMatchObject({title: "Something from UNIQLO", preview: {untitled: "Something from UNIQLO"}});
+  expect(listEvents.claimedItemChanged).not.toHaveBeenCalled();
+  await editListItem(ana, "ana", saved.id, {title: "Fleece for Leo"});
+  expect(listEvents.claimedItemChanged).toHaveBeenCalledOnce();
 });
 
 it.each([
