@@ -13,7 +13,7 @@ vi.mock("@/i18n/navigation", () => ({
     <a href={href} className={className}>{children}</a>,
   useRouter: () => ({replace: vi.fn(), push: vi.fn(), back: vi.fn()}),
 }));
-vi.mock("next/navigation", () => ({useRouter: () => ({replace: vi.fn(), push: vi.fn(), back: vi.fn()})}));
+vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<typeof import("next/navigation")>(), useRouter: () => ({replace: vi.fn(), push: vi.fn(), back: vi.fn()})}));
 vi.mock("../../src/app/[locale]/exchanges/actions", () => ({reveal, readPersonList, memberAction}));
 
 const {MemberPerson} = await import("../../src/app/[locale]/exchanges/person");

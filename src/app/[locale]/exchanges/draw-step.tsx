@@ -27,7 +27,7 @@ export function DrawStep({exchangeId, version, drawn, canDraw, check, sealed}: {
 
   if (drawn || state.feedback) return sealed;
   return (
-    <Screen back={`/family`} actions={<>
+    <Screen back={`/family`} name={t(canDraw ? "ready" : "setup.notReadyTitle")} actions={<>
       {state.error && <ErrorBlock title={state.error} />}
       <form action={submit} className="flex flex-col">
         <Button type="submit" icon={canDraw ? "shuffle" : undefined} disabled={!canDraw || pending}

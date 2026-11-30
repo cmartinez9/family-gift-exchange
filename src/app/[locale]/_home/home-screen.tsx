@@ -58,7 +58,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const [firstReset] = pinResets;
 
   return (
-    <Screen tab="home" tabHrefs={tabHrefs(viewer)}>
+    <Screen tab="home" tabHrefs={tabHrefs(viewer)} name={tabs("home")}>
       <h1 className="sr-only">{tabs("home")}</h1>
       <OfflineNotice message={t("offline")} back={t("backOnline")} />
       <HomeTop season={season} you={<YouButton href="/account" name={me?.name ?? "?"} label={t("you")}

@@ -36,7 +36,7 @@ export default async function MemberExchangePage({params, searchParams}: {
       canAsk={state.seen} budget={state.exchange.budgetAmount === null ? null : Number(state.exchange.budgetAmount)}
       outgoing={current && state.seen ? questions.outgoing : []}
       incoming={current ? questions.incoming.filter(({answered}) => !answered).map(({text}) => text) : []}
-      back="/" backLabel={t("person.backHome")} answerHref={`${self}?answer=1`}
+      back="/" backLabel={t("person.backHome")} name={t("yourPerson")} answerHref={`${self}?answer=1`}
       exchangeFacts={<section aria-label={t("detailsTitle")} className="pb-6">
         <SectionHeading title={t("detailsTitle")} />
         <div className="px-edge pt-3"><ExchangeFacts details={state.exchange} /></div>

@@ -18,7 +18,7 @@ export default async function ExchangeDetailsPage({params}: {params: Promise<{ex
     return <PersonStatusScreen status="closed" details={state.exchange} back={hub} backLabel={state.exchange.name} />;
   }
   return (
-    <FormScreen action={manage.bind(null, state.exchange.id, {kind: "edit"})} label={t("saveDetails")} icon="check" back={hub} top={<>
+    <FormScreen action={manage.bind(null, state.exchange.id, {kind: "edit"})} label={t("saveDetails")} icon="check" back={hub} name={t("setup.exchangeRow")} top={<>
       <BackRow href={hub} parent={state.exchange.name} backLabel={ui("back")} />
       <PageTitle title={t("setup.exchangeRow")} lead={t("setup.exchangeEditLead")} />
     </>}>

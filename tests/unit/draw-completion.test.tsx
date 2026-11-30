@@ -15,7 +15,7 @@ vi.mock("next-intl/server", async () => {
   return {getFormatter: async () => ({list: (values: string[]) => values.join(", ")}),
     getTranslations: async (namespace: keyof typeof en) => createTranslator({locale: "en", messages: en, namespace})};
 });
-vi.mock("next/navigation", () => ({notFound: () => { throw new Error("not found"); }}));
+vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<typeof import("next/navigation")>(), notFound: () => { throw new Error("not found"); }}));
 vi.mock("@/server/auth", () => ({requireViewer: async () => viewer}));
 vi.mock("@/server/auth/families", () => ({readiness}));
 vi.mock("@/server/db/client", () => ({withFamily: async (_id: string, action: (tx: object) => unknown) => action({})}));

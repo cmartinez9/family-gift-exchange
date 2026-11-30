@@ -35,7 +35,7 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
   const taking = state.people.filter(({participating}) => participating);
 
   const sealed = (
-    <Screen back={hub} actions={<ButtonLink href="/family/keys" transition="push" icon="arrow">{t("setup.nextKeys")}</ButtonLink>}>
+    <Screen back={hub} name={t("setup.sealedTitle")} actions={<ButtonLink href="/family/keys" transition="push" icon="arrow">{t("setup.nextKeys")}</ButtonLink>}>
       <PageTitle title={t("setup.sealedTitle")} lead={t("setup.sealedLead")} className="pt-10" />
       <div className="flex justify-center pt-7"><KnitMotif name="lock" cell={12} /></div>
       <KnitIn className="flex flex-col gap-3 px-edge pt-7 pb-6">

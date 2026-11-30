@@ -29,7 +29,7 @@ export default async function GroupChatPage() {
     .map(({id, text}) => ({id, text, topic: t(`topic.${id}`), chip: t(`chip.${id}`)}));
 
   return (
-    <Screen back="/family">
+    <Screen back="/family" name={t("heading")}>
       <BackRow href="/family" parent={t("parent")} backLabel={ui("back")} />
       <PageTitle title={t("heading")} lead={t("lead")} />
       <ShareMessage messages={messages} initial={topic} />

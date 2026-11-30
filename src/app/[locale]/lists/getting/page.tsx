@@ -27,7 +27,7 @@ export default async function GettingPage() {
   // one gold card per screen: the first changed gift
   const firstChanged = items.find((item) => item.changes.length)?.itemId;
   return (
-    <Screen back="/">
+    <Screen back="/" name={t("getting")}>
       <BackRow href="/" parent={home("home")} backLabel={ui("back")} />
       <PageTitle title={t("getting")} lead={t("gettingLead")} />
       <div className="px-edge pt-5 pb-8">

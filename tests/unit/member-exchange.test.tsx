@@ -20,7 +20,7 @@ vi.mock("next-intl/server", async () => {
       messages: settings.locale === "en" ? en : es, namespace}),
   };
 });
-vi.mock("next/navigation", () => ({notFound: () => { throw new Error("not found"); }}));
+vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<typeof import("next/navigation")>(), notFound: () => { throw new Error("not found"); }}));
 vi.mock("@/server/auth", () => ({requireViewer: async () => viewer}));
 vi.mock("@/server/draw", () => ({memberDrawStatus, listOwnQuestions, DrawError: class extends Error {}}));
 vi.mock("../../src/app/[locale]/exchanges/actions", () => ({reveal, readPersonList, memberAction: vi.fn()}));

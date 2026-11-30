@@ -79,7 +79,7 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
   const sizes = await sizeLine(profile.noClothes, profile.sizes);
 
   return (
-    <Screen back="/" actions={(
+    <Screen back="/" name={t("label")} actions={(
       <ActForm action={signOut.bind(null, false)} className="flex flex-col items-center">
         <TextButton type="submit">{t("signOut")}</TextButton>
       </ActForm>

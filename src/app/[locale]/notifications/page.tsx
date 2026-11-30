@@ -45,7 +45,7 @@ export default async function NotificationsPage() {
   const canHandleReset = viewer.isOrganizer && viewer.actingAs === viewer.personId;
 
   return (
-    <Screen back="/account">
+    <Screen back="/account" name={t("heading")}>
       <BackRow href="/account" parent={t("you")} backLabel={ui("back")} />
       <PageTitle title={t("heading")} lead={t("lead")} />
       <div className="flex flex-col gap-3 px-edge pt-6 pb-8">

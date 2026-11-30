@@ -38,7 +38,7 @@ export default async function FamilyListsPage() {
     return helper ? `${t("helpedBy", {name: helper})} · ${things}` : things;
   };
   return (
-    <Screen tab="family" tabHrefs={tabHrefs(viewer)}>
+    <Screen tab="family" tabHrefs={tabHrefs(viewer)} name={t("familyLists")}>
       <PageTitle title={t("familyLists")} count={t("peopleCount", {count: family.length})} />
       <KnitIn className="flex flex-col">
         {recipient && (

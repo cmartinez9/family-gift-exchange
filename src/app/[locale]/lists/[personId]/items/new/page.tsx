@@ -23,7 +23,7 @@ export default async function NewItemPage({params, searchParams}: {
   const back = `/lists/${list.owner.id}`;
   const parent = list.owner.id === viewer.personId ? t("myList") : t("namedList", {name: list.owner.name});
   return (
-    <Screen back={back}>
+    <Screen back={back} name={kind === "link" ? t(TITLES[kind]) : undefined}>
       <BackRow href={back} parent={parent} backLabel={ui("back")} />
       <PageTitle title={t(TITLES[kind])} lead={t(LEADS[kind])} />
       <div className="px-edge pt-5 pb-8">
