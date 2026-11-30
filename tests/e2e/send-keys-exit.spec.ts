@@ -6,6 +6,7 @@ import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase} from "../../src/server/db/database";
 import {personalKeys} from "../../src/server/auth/schema";
 import {families, people} from "../../src/server/db/schema";
+import {settled} from "../helpers/pin-pad";
 
 const names = ["Cedarfox", "Moonfinch", "Amberpine", "Silverfern"];
 const database = () => connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
@@ -44,6 +45,7 @@ async function cleanup(familyId: string) {
 }
 
 async function capture(page: Page, info: TestInfo, name: string) {
+  await settled(page);
   await page.screenshot({path: info.outputPath(`${name}.png`), fullPage: true});
 }
 

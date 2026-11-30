@@ -9,6 +9,7 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items, people} from "../../src/server/db/schema";
+import {settled} from "../helpers/pin-pad";
 
 // Real store requests, real server actions, and persisted rows: no network or service mocks.
 // Opt in explicitly; retailer availability must not make the normal CI suite flaky.
@@ -186,6 +187,12 @@ test("Amazon buy-box price appears in preview and survives saving", async ({page
   const row = (await stored())[0];
   expect(row.price).toBe(card.price);
   observe("Amazon price persisted", row);
+  if (row.imageKey) {
+    const gift = page.getByRole("article", {name: row.title, exact: true});
+    await expect.poll(() => gift.locator("img").evaluateAll((images: HTMLImageElement[]) =>
+      images.some(image => image.complete && image.naturalWidth > 40))).toBe(true);
+  }
+  await settled(page);
   await photograph(page, "amazon-live-saved");
   test.skip(card.price === null, "Amazon did not supply a buy-box price to this host; inspect server log and upstream access evidence.");
 });
