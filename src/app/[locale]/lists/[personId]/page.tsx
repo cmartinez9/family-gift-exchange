@@ -29,7 +29,7 @@ export default async function PersonListPage({params, searchParams}: {
   if (list.canEdit) {
     const own = list.owner.id === viewer.personId;
     return (
-      <Screen tab="list" tabHrefs={tabHrefs(viewer)}>
+      <Screen tab="list" tabHrefs={tabHrefs(viewer)} name={own ? t("myList") : t("namedList", {name: list.owner.name})}>
         <FlashToast message={done === "added" ? t("added") : done === "saved" ? t("saved") : null} />
         <PageTitle title={own ? t("myList") : t("namedList", {name: list.owner.name})} count={t("itemCount", {count: items.length})}
           lead={own ? t("myListLead") : t("helping", {name: list.owner.name})} />
@@ -41,7 +41,7 @@ export default async function PersonListPage({params, searchParams}: {
   const recipientId = await getListRecipient(viewer, exchange?.id);
   const budget = recipientId === list.owner.id ? exchange?.budgetAmount ?? null : null;
   return (
-    <Screen back="/lists">
+    <Screen back="/lists" name={t("namedList", {name: list.owner.name})}>
       <BackRow href="/lists" parent={t("familyLists")} backLabel={ui("back")} />
       <div className="flex items-center gap-4 px-edge pt-4 text-snow-white max-[299px]:flex-col max-[299px]:items-start max-[299px]:gap-3">
         <Avatar name={list.owner.name} on="ground" size={56} />

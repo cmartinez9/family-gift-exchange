@@ -83,7 +83,7 @@ export default async function NoticesPage() {
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
 
   return (
-    <Screen back="/account" actions={<TextLink href="/notifications" transition="push" className="self-center">{t("onPhone")}</TextLink>}>
+    <Screen back="/account" name={t("title")} actions={<TextLink href="/notifications" transition="push" className="self-center">{t("onPhone")}</TextLink>}>
       <BackRow href="/account" parent={you("label")} backLabel={ui("back")} />
       <PageTitle title={t("title")} lead={t("lead")} />
       <div className="px-edge pt-4 pb-8">
