@@ -12,7 +12,7 @@ export type DrawErrorCode =
   | "forbidden" | "notFound" | "closed" | "exchangeAlreadyOpen" | "invalidDetails" | "invalidParticipants"
   | "invalidKeepApart" | "drawLocked" | "confirmationRequired" | "drawImpossible"
   | "checkTimedOut" | "repairImpossible" | "alreadyReported" | "revealFirst"
-  | "invalidQuestion" | "alreadyAnswered" | "drawChanged" | "joinRevealing" | "closeEarly";
+  | "invalidQuestion" | "alreadyAnswered" | "drawChanged" | "joinRevealing" | "closeEarly" | "newPersonOff";
 
 export class DrawError extends Error {
   constructor(readonly code: DrawErrorCode) {

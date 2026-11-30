@@ -457,7 +457,7 @@ test("a failed reveal can retry and an already-open recipient updates after thei
   } finally { await owner.close(); await db.close(); await cleanup(family.familyId); }
 });
 
-test("practice answers and repair results keep one mode banner and a working Stop action in both languages", async ({page}, info) => {
+test("practice answers and a stale repair result link keep one mode banner and a working Stop action in both languages", async ({page}, info) => {
   const family = await create(page);
   try {
     await page.emulateMedia({reducedMotion: "reduce"});
@@ -492,17 +492,18 @@ test("practice answers and repair results keep one mode banner and a working Sto
     await expect(page.getByText("You’ve answered.", {exact: true})).toBeVisible();
     await page.goto(giverHref!);
     await page.getByRole("button", {name: "Open your person", exact: true}).click();
-    await page.getByRole("button", {name: "Something wrong?", exact: true}).click();
-    await page.getByRole("button", {name: "Get a new person", exact: true}).click();
-    await expect(page.getByRole("heading", {name: "Fixing it quietly", exact: true})).toBeVisible();
-    const fixedHref = new URL(page.url()).pathname + new URL(page.url()).search;
+    await expect(page.getByRole("heading", {level: 1, name: `You’re giving to ${recipient}`})).toBeVisible();
+    // "Something wrong? → Get a new person" is off for now (NEW_PERSON_REQUESTS in src/server/draw/features.ts):
+    // no link, and its result link opens the same person with the banner and Stop still in place
+    await expect(page.getByRole("button", {name: "Something wrong?", exact: true})).toHaveCount(0);
+    const fixedHref = new URL(page.url()).pathname + new URL(page.url()).search + "&fixed=1";
     for (const locale of ["en", "es"] as const) {
       const messages = locale === "en" ? en : es;
       await page.goto(fixedHref.replace("/en/", `/${locale}/`));
       const banner = page.getByRole("region", {name: messages.draw.setup.mode, exact: true});
       await expect(banner).toHaveCount(1);
       await expect(banner).toContainText(messages.draw.practiceViewing.replace("{name}", "Pinewisp"));
-      await expect(page.getByRole("heading", {name: messages.draw.person.fixedTitle, exact: true})).toBeVisible();
+      await expect(page.getByRole("heading", {name: messages.draw.person.fixedTitle, exact: true})).toHaveCount(0);
       await capture(page, info, `${locale}-practice-repair-result-keeps-mode-and-Stop`);
       await banner.getByRole("link", {name: messages.draw.setup.stop, exact: true}).click();
       await expect(page).toHaveURL(new RegExp(`/${locale}/exchanges/practice$`));

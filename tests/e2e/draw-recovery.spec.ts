@@ -680,13 +680,11 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
     await expect(asker.getByText("Keep this question for B", {exact: true})).toHaveCount(0);
     await recipient.reload();
     await expect(recipient.getByText("Keep this question for B", {exact: true})).toHaveCount(0);
-    const beforeReport = await open(asker, f.member);
-    await asker.getByRole("button", {name: "Something wrong?", exact: true}).click();
-    await asker.getByRole("button", {name: "Get a new person", exact: true}).click();
-    await expect(asker.getByRole("heading", {name: "Fixing it quietly"})).toBeVisible();
-    expect(await open(asker, f.member)).not.toBe(beforeReport);
+    // "Something wrong? → Get a new person" is off for now (NEW_PERSON_REQUESTS in src/server/draw/features.ts),
+    // so an opened person offers no way to ask for another one
+    await open(asker, f.member);
     await expect(asker.getByRole("button", {name: "Something wrong?", exact: true})).toHaveCount(0);
-    await capture(asker, info, "member-report-changes-only-once");
+    await capture(asker, info, "member-cannot-ask-for-a-new-person");
   } finally { await f.close(); }
 });
 
