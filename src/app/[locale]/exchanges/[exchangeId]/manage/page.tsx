@@ -194,7 +194,7 @@ export default async function ManagePage({params, searchParams}: {
   // setup, step 1: the exchange
   if (!version && status !== "closed") {
     return (
-      <FormScreen action={saveDetailsAndContinue.bind(null, id)} label={t("setup.nextPeople")} back="/exchanges" name={t("setup.exchangeTitle")} below={
+      <FormScreen action={saveDetailsAndContinue.bind(null, id)} label={t("setup.nextPeople")} back="/exchanges" below={
         <CloseSeason exchangeId={id} name={state.exchange.name} />
       } top={<>
         <BackRow href="/exchanges" parent={t("title")} backLabel={ui("back")} />
