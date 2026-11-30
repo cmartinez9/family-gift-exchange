@@ -107,7 +107,7 @@ async function renderBulk(language: "en" | "es" = "en") {
   ));
 }
 
-it.each(["en", "es"] as const)("shows only a general success response to bulk reminders in %s", async (language) => {
+it.each(["en", "es"] as const)("shows only a general response to bulk reminders in %s, and says when today's already went out", async (language) => {
   const messages = language === "es" ? es : en;
   await renderBulk(language);
   const button = container.querySelector<HTMLButtonElement>("button")!;
@@ -116,8 +116,11 @@ it.each(["en", "es"] as const)("shows only a general success response to bulk re
   expect(remindUnopenedPeople).toHaveBeenCalledExactlyOnceWith("exchange");
   expect(toast).toHaveBeenLastCalledWith({message: messages.draw.season.unopenedNudgeSent, icon: "bell"});
   expect(button.textContent).toBe(messages.draw.season.remindUnopened);
+  remindUnopenedPeople.mockResolvedValue("already");
   await act(async () => button.click());
-  expect(toast).toHaveBeenLastCalledWith({message: messages.draw.season.unopenedNudgeSent, icon: "bell"});
+  // a same-day repeat is not reported as sent: today's reminders already went out
+  expect(toast).toHaveBeenLastCalledWith({message: messages.draw.season.unopenedNudgeAlready, icon: "bell"});
+  expect(button.disabled).toBe(false);
 });
 
 it("prevents concurrent bulk submissions and keeps the action available after a failure", async () => {

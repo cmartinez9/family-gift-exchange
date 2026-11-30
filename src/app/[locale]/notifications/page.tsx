@@ -29,6 +29,7 @@ const ICONS: Readonly<Record<Template, IconName>> = {
   "key-opened-elsewhere": "phone",
   "claimed-item-changed": "gift",
   "budget-changed": "tag",
+  "question-asked": "message",
   "question-answered": "message",
   "list-nudge": "list",
   "sizes-nudge": "shirt",

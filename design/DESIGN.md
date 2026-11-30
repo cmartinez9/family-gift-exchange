@@ -364,7 +364,7 @@ The reference frame is 390 by 844. The measurements below describe that regular 
 - **Three tabs:** Home, My list, Family. The tab bar is an ink pill, 72px, 16px from each side; the active tab is a white pill that springs across (340ms). Tabs crossfade (220ms); they never slide.
 - **Pushed pages** (someone's list, your person, things I'm getting, settings) drop the tab bar and show a back row: a 48px disc and the parent's name. An optional text link sits on the right, like an iOS navigation bar item ("Something wrong?"). Swiping from the left edge goes back.
 - **You** (settings): your avatar at Home's top right. It holds things I'm getting, notices, sizes, language, Face ID, your phones, family activity, help and sign out. A gold dot on the avatar means something is new.
-- **The organizer** gets one extra card on his Home ("You're the organizer"), which opens his hub. Anything that needs him becomes his gold next step.
+- **The organizer:** see [Home](../README.md#wishlists-and-gifts) for next-step cards and [Run an exchange](../README.md#run-an-exchange) for management controls.
 - **Modes** (helping someone, practice family, preview as) show one ink banner under the status bar: icon, words, and a 48px button to leave.
 
 ## Components

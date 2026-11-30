@@ -33,7 +33,13 @@
     "youHelp": "You help {name}",
     "offline": "No connection. You can still look around.",
     "backOnline": "You’re back online.",
-    "tapToRead": "Tap to read it"
+    "tapToRead": "Tap to read it",
+    "resetTitle": "{count, plural, one {{name} asked for a new PIN} other {# people asked for a new PIN}}",
+    "resetLead": "Check it’s really them, then send a new key.",
+    "resetButton": "{count, plural, one {Send {name} a new key} other {See who asked}}",
+    "questionTitle": "A question for you",
+    "questionLead": "{count, plural, one {Someone has a question for you. Only they see your answer.} other {Someone has # questions for you. Only they see your answers.}}",
+    "questionButton": "Answer"
   },
   "ui": {
     "tabs": {
@@ -458,6 +464,10 @@
       "budget-changed": {
         "title": "The gift budget changed",
         "body": "Open the app to see the new budget."
+      },
+      "question-asked": {
+        "title": "Someone has a question for you",
+        "body": "Open the exchange to answer it. You won’t know who asked."
       },
       "question-answered": {
         "title": "Your question was answered",
@@ -902,6 +912,7 @@
       "remindUnopened": "Remind people to open their person",
       "unopenedNudgeHint": "A private reminder for anyone who hasn’t opened their person. Once a day for this exchange.",
       "unopenedNudgeSent": "Reminders sent",
+      "unopenedNudgeAlready": "Today’s reminders already went out. You can send more tomorrow.",
       "remindChat": "Remind the group chat"
     },
     "keys": {
@@ -912,7 +923,10 @@
       "yourMessage": "Your message",
       "shareHint": "Your phone’s own share menu opens: pick {name}’s chat.",
       "notSentYet": "Not sent yet",
-      "sendAgain": "Send a new key",
+      "sendAgain": "Send again",
+      "sameKey": "Same key as before. It still works, and {name} isn’t notified again.",
+      "replaceKey": "Make a new key instead",
+      "replaceHint": "Only if this one went to the wrong place. The old key stops working.",
       "resetTitle": "Reset {name}’s PIN?",
       "resetOldPin": "Their old PIN stops working once they open the new key.",
       "cancel": "Cancel",

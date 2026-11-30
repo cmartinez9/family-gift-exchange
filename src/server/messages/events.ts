@@ -59,10 +59,12 @@ export const drawEvents = {
     notifyExchange(event, "exchange-details-changed", tx, event.personIds),
   participationCancelled: (event: PlansChangedEvent, tx?: FamilyTransaction) =>
     notifyExchange(event, "participation-cancelled", tx, event.personIds),
+  /** The notice names neither the asker nor the question. */
+  questionAsked: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-asked", tx),
   questionAnswered: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-answered", tx),
 };
 
-function notifyPerson(event: PersonEvent, template: "claimed-item-changed" | "question-answered", tx: FamilyTransaction) {
+function notifyPerson(event: PersonEvent, template: "claimed-item-changed" | "question-asked" | "question-answered", tx: FamilyTransaction) {
   return record(event.familyId, tx, async (transaction) => {
     const recipients = await transaction.select({personId: people.id, language: people.language}).from(people)
       .where(and(eq(people.familyId, event.familyId), eq(people.id, event.personId), isNull(people.removedAt)));
