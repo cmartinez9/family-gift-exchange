@@ -256,11 +256,8 @@
 
 /* ---------------- the ground under the status bar ---------------- */
 /*
- * Content scrolling up passes under the ground, never under the clock or the Dynamic Island: the ground is
- * solid over the status bar on every screen. Once the page has scrolled (data-scrolled, set by StatusEdge in
- * app-chrome.tsx), it also fades out 16px under the status bar, so content slips softly under it; at rest
- * the fade is off and every first row keeps a crisp edge. With reduced motion the fade appears at once.
- * Where there is no status bar to clear (a safe area of 0) it is nothing.
+ * StatusEdge in app-chrome.tsx sets data-scrolled from the owning scroller, including full-screen dialogs.
+ * See design/DESIGN.md#layout for the status-bar treatment and design/design.json for its fade token.
  */
 .fge-status-edge {
   position: fixed;

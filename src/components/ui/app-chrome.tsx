@@ -9,9 +9,6 @@ import {ToastHost} from "./toast";
 /**
  * The parts of the shell that persist across pages: the status bar's edge, the tab bar (shown by tab roots)
  * and the one toast. Rendered once by the shared layout.
- *
- * The status bar's edge is the ground behind the clock and the Dynamic Island, fading into the page under
- * them, so whatever scrolls up passes under the ground instead of under the clock.
  */
 export function AppChrome({tabsLabel, tabs, undoLabel}: {
   tabsLabel: string;
@@ -41,8 +38,8 @@ export function AppChrome({tabsLabel, tabs, undoLabel}: {
 }
 
 /**
- * The ground behind the status bar (ui.css, .fge-status-edge). It marks when the page has scrolled, so its
- * soft fade under the status bar shows only then and every first row is crisp at rest.
+ * Full-screen dialogs need their own edge in the top layer; pass their scroller so page scrolling cannot
+ * trigger the dialog's fade. See design/DESIGN.md#layout for the status-bar treatment.
  */
 export function StatusEdge({scrollRef, className}: {scrollRef?: RefObject<HTMLElement | null>; className?: string}) {
   const edge = useRef<HTMLDivElement>(null);
