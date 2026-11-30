@@ -39,7 +39,10 @@
     "resetButton": "{count, plural, one {Enviarle una llave nueva a {name}} other {Ver quién lo pidió}}",
     "questionTitle": "Una pregunta para ti",
     "questionLead": "{count, plural, one {Alguien tiene una pregunta para ti. Solo esa persona verá tu respuesta.} other {Alguien tiene # preguntas para ti. Solo esa persona verá tus respuestas.}}",
-    "questionButton": "Responder"
+    "questionButton": "Responder",
+    "keysTitle": "{count, plural, one {Falta enviar la llave de {name}} other {Faltan # llaves por enviar}}",
+    "keysLead": "Los nombres ya están sorteados. Cada persona abre su propia llave.",
+    "keysButton": "Enviar llaves"
   },
   "ui": {
     "tabs": {
@@ -391,7 +394,13 @@
     },
     "noPicture": "No pudimos traer una foto de {store}.",
     "fromStore": "De {store}",
-    "untitledLink": "Algo de {store}",
+    "noDetails": "{store} no compartió el nombre, el precio ni la foto. Puedes agregarlos abajo.",
+    "addDetails": "Toca para agregar el nombre y el precio",
+    "addName": "Toca para agregar el nombre",
+    "nameHint": "{store} no compartió el nombre. ¿Qué es?",
+    "addPhotoOf": "Agregar una foto de {title}",
+    "addingPhoto": "Agregando la foto…",
+    "photoAdded": "Foto agregada",
     "tookOff": "Quitaste {title}",
     "added": "Agregado a tu lista",
     "pictureComing": "Trayendo la foto de {store}",
@@ -931,11 +940,14 @@
     "keys": {
       "lead": "Cada persona recibe su propia llave, en su propio chat.",
       "tellFamily": "Avisarle a la familia",
+      "finishLater": "Terminar después",
+      "laterHint": "¿No vas a enviarlas todas ahora? Inicio te guarda las demás.",
       "chatLead": "Un mensaje listo para el chat de tu familia. Nunca dice quién tiene a quién.",
       "addressHint": "Para volver después sin una llave.",
       "yourMessage": "Tu mensaje",
       "shareHint": "Se abre el menú para compartir de tu teléfono: elige el chat de {name}.",
       "notSentYet": "Sin enviar",
+      "sentChip": "Enviada",
       "sendAgain": "Enviar otra vez",
       "sameKey": "Es la misma llave de antes. Sigue funcionando y no se le vuelve a avisar a {name}.",
       "replaceKey": "Hacer una llave nueva",

@@ -73,12 +73,10 @@ it.each([false, true])("distinguishes an explicitly cleared price from an untouc
   }), expect.objectContaining({later: server.after}));
 });
 
-it.each([
-  ["en", "Something from UNIQLO"],
-  ["es", "Algo de UNIQLO"],
-] as const)("names a link without a product name in the %s of the person adding it", async (language, name) => {
+it.each(["en", "es"] as const)("leaves a link without a product name to its store's name alone in %s", async (language) => {
   locale.current = language;
   server.readLinkDraft.mockReturnValue(undefined);
   await saveItem("ana", null, "link", false, {}, linkForm());
-  expect(server.addListItem.mock.calls[0][3].untitled("UNIQLO")).toBe(name);
+  // No translated "Something from …": the item is named "UNIQLO" in every language (see addListItem).
+  expect(server.addListItem.mock.calls[0][3]).not.toHaveProperty("untitled");
 });

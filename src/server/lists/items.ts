@@ -5,7 +5,7 @@ import type {FamilyTransaction} from "../db/database";
 import {items} from "../db/schema";
 import {ListError, requireListActor, requireListEditor, requireListPerson, type ListViewer} from "./access";
 import {clearItemClaim, getClaimDestination} from "./claims";
-import {listItemsScope, requireListItem} from "./item-records";
+import {listItemsScope, requireListItem, unnamedLink} from "./item-records";
 import {listEvents, type ListEvents} from "./list-events";
 import {linkPreviewFromUrl, resolveLinkPreview, type LinkPreview} from "./link-preview";
 import {safeStoredLink} from "./link-preview/url";
@@ -29,8 +29,6 @@ type ItemServices = {
    * alone, and its store page is read afterwards.
    */
   later?: (task: () => Promise<void>) => void;
-  /** Supplies the missing-name fallback for item saves; see untitled.ts. */
-  untitled?: (store: string) => string;
 };
 type PreviewFields = {
   title?: string;
@@ -44,7 +42,10 @@ type PreviewFields = {
   pending?: number;
   titleEdited?: boolean;
   priceEdited?: boolean;
-  /** The name given when the preview found none ("Something from UNIQLO"); a later product name replaces it. */
+  /**
+   * The name given when the preview found none: the store's name alone ("Amazon"). A later product name
+   * replaces it. Items saved before carry the older "Something from Amazon" here.
+   */
   untitled?: string;
 };
 
@@ -67,10 +68,13 @@ function readPreview(value: Item["preview"]): PreviewFields {
 export function projectItem(item: Item, now = Date.now()) {
   const preview = readPreview(item.preview);
   const pending = preview.pending;
+  const unnamed = unnamedLink(item);
   return {
     id: item.id,
     kind: item.kind,
-    title: item.title,
+    title: unnamed ? item.store! : item.title,
+    /** No product name: the owner can add one; a giver sees the store and its link. */
+    unnamed,
     note: item.note,
     url: safeStoredLink(item.url),
     price: item.price,
@@ -148,8 +152,9 @@ function previewFields(preview: LinkPreview, iconKey?: string, imageSource?: Pre
   };
 }
 
-function untitledName(store: string, services: ItemServices) {
-  return [...(services.untitled?.(store) ?? store)].slice(0, TITLE_LIMIT).join("");
+/** An item whose link gives no product name is named by its store alone ("Amazon"), in every language. */
+function untitledName(store: string) {
+  return [...store].slice(0, TITLE_LIMIT).join("");
 }
 
 export async function addListItem(viewer: ListViewer, ownerId: string, input: AddItemInput, services: ItemServices = {}) {
@@ -172,7 +177,7 @@ export async function addListItem(viewer: ListViewer, ownerId: string, input: Ad
     const imageKey = await prepareItemPhoto(photos, input.upload, preview);
     const iconKey = imageKey ? undefined : await photos.save(preview?.favicon);
     const untitled = preview && !preview.title && !fields.title
-      ? untitledName(preview.store, services)
+      ? untitledName(preview.store)
       : undefined;
     const result = await withFamily(viewer.familyId, async (tx) => {
       // Serializes additions and ordering changes for this owner's list.
@@ -273,7 +278,7 @@ async function changeListItem(
       const usePreviewTitle = automaticTitle && (fields.title === undefined ||
         (newLink !== undefined && fields.title === item.title));
       const untitled = usePreviewTitle && preview && !preview.title && newLink !== undefined
-        ? untitledName(preview.store, services) : undefined;
+        ? untitledName(preview.store) : undefined;
       const suggestedTitle = usePreviewTitle ? preview?.title ?? untitled : undefined;
       // Preserve ownership markers on every preview replacement: a title matching the store default
       // or an intentionally cleared price must stay protected through deferred fills and later refreshes.

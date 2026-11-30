@@ -43,14 +43,19 @@ export function ClaimItem({actingAs, item, budget, canClaim}: {
     });
   };
 
+  // A thing named only by its store ("Amazon") says where to see it rather than repeating the store's name.
   const store = item.store && (item.url
     ? (
       <a href={item.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-        <span className="sr-only">{t("openStore", {store: item.store})}</span>
-        <span aria-hidden="true">{item.store}</span>
+        {item.unnamed ? t("openStore", {store: item.store}) : (
+          <>
+            <span className="sr-only">{t("openStore", {store: item.store})}</span>
+            <span aria-hidden="true">{item.store}</span>
+          </>
+        )}
       </a>
     )
-    : item.store);
+    : !item.unnamed && item.store);
   const common = {
     titleAs: "h2" as const,
     picture: <ItemThumb item={item} />,

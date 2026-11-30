@@ -22,6 +22,8 @@ type InitialItem = {
   url: string | null;
   store?: string | null;
   photo?: string;
+  /** Its link gave no product name; the name field starts empty and an empty one keeps the store's name. */
+  unnamed?: boolean;
 };
 
 export async function preparePhoto(file: File) {
@@ -95,7 +97,8 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   const [state, dispatch, pending] = useActionState<FormState, FormData>(
     (previous, form) => runListAction(() => saveItem(ownerId, initial?.id ?? null, newItemKind(kind, Boolean(initial), form), sheet, previous, form)), {},
   );
-  const [title, setTitle] = useState(initial?.title ?? "");
+  const unnamed = Boolean(initial?.unnamed);
+  const [title, setTitle] = useState(unnamed ? "" : initial?.title ?? "");
   const [price, setPrice] = useState(initial?.price ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [link, setLink] = useState(initial?.url ?? "");
@@ -109,7 +112,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   const photoRequestId = useRef(0);
   const previewRequest = useRef<AbortController | null>(null);
   const requested = useRef(initial?.url ?? "");
-  const touchedTitle = useRef(Boolean(initial?.title));
+  const touchedTitle = useRef(Boolean(initial?.title) && !unnamed);
   const touchedPrice = useRef(Boolean(initial));
   const photoInput = useRef<HTMLInputElement>(null);
   const savedOnce = useRef(false);
@@ -175,6 +178,8 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
       setLoading(false);
     }
     if (upload) form.set("photo", upload.file);
+    // Left empty, a link's name stays the store's own until its page gives a product name.
+    if (unnamed && !String(form.get("title") ?? "").trim()) form.delete("title");
     dispatch(form);
   }
 
@@ -279,7 +284,9 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
               {previewCard.price !== null && (
                 <p className="text-body font-bold">{formatter.number(Number(previewCard.price), {style: "currency", currency: "USD"})}</p>
               )}
-              {!displayPhoto && <p className="text-body">{t("noPicture", {store: previewCard.store})}</p>}
+              {!displayPhoto && (
+                <p className="text-body">{t(previewCard.title || previewCard.price !== null ? "noPicture" : "noDetails", {store: previewCard.store})}</p>
+              )}
               <a href={previewCard.url} className="inline-flex min-h-12 items-center self-start text-body font-semibold underline underline-offset-4"
                 target="_blank" rel="noreferrer">{t("openProduct")}</a>
             </section>
@@ -289,7 +296,9 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
         </>
       )}
       {kind !== "note" && photoRow}
-      <TextField id={`${ids}-title`} label={t("title")} name="title" value={title} required={kind !== "link" || Boolean(initial)}
+      <TextField id={`${ids}-title`} label={t("title")} name="title" value={title}
+        required={kind !== "link" || (Boolean(initial) && !unnamed)}
+        hint={unnamed && store && !previewCard?.title ? t("nameHint", {store}) : undefined}
         maxLength={TITLE_LIMIT * 2} autoComplete="off" onChange={(event) => {
           touchedTitle.current = true;
           setTitle(limit(event.currentTarget.value, TITLE_LIMIT));

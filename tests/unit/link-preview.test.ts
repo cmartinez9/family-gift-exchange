@@ -9,6 +9,7 @@ import {
   fetchPreview, MAX_PAGE_BYTES, MAX_PREVIEW_BYTES, readBody, type PreviewNetwork, type PreviewResponse,
 } from "../../src/server/lists/link-preview/http";
 import {botWall, readProductMetadata} from "../../src/server/lists/link-preview/metadata";
+import {productName} from "../../src/server/lists/link-preview/store";
 import {cleanLink, cleanPageLink, parseLink, safeStoredLink} from "../../src/server/lists/link-preview/url";
 
 vi.mock("server-only", () => ({}));
@@ -183,6 +184,36 @@ describe("preview content and fallback", () => {
   });
 });
 
+describe("product name filtering", () => {
+  it.each([
+    ["Amazon.com: Wool Scarf, Charcoal : Clothing, Shoes & Jewelry", "Wool Scarf, Charcoal"],
+    ["Amazon.com.mx:\tBufanda de lana\t:\tRopa", "Bufanda de lana"],
+    ["Amazon.com: Tea: Earl Grey", "Tea: Earl Grey"],
+    ["Amazon.com: Tea : Earl Grey : Grocery", "Tea : Earl Grey"],
+    ["Amazon.com: Wool Scarf", "Wool Scarf"],
+    ["Check out this product on Amazon!!!", undefined],
+    ["Check this out!", undefined],
+    ["Look at what I found at Amazon...", undefined],
+    ["Shared from the app!", undefined],
+    ["Share via Amazon", undefined],
+    ["Amazon.com", undefined],
+    ["Wool Scarf!", "Wool Scarf!"],
+  ])("keeps product names and discards sharing boilerplate: %j", (input, expected) => {
+    expect(productName(input, "Amazon")).toBe(expected);
+  });
+
+  it.each([
+    "shared from" + " on".repeat(1000) + " ".repeat(3000) + "!x",
+    "amazon.com: a" + " ".repeat(40_000) + "b",
+    "Wool Scarf ".repeat(300_000),
+  ])("bounds work on oversized and backtracking-prone titles", (input) => {
+    const start = performance.now();
+    const title = productName(input, "Amazon");
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(title?.length ?? 0).toBeLessThanOrEqual(800);
+  });
+});
+
 describe("saving a link before its page loads", () => {
   it("names the store and the item from the link alone, without requesting the page", async () => {
     const network = fakeNetwork();
@@ -207,6 +238,31 @@ describe("saving a link before its page loads", () => {
     await expect(linkPreviewFromUrl(shared, network)).resolves.toMatchObject({title});
     // The same name stays when the store then refuses its page.
     await expect(resolveLinkPreview(shared, network)).resolves.toMatchObject({title, image: undefined});
+  });
+
+  it.each([
+    ["Amazon.com: Wool Scarf, Charcoal : Clothing, Shoes & Jewelry https://a.co/d/0aBcDeF", "Wool Scarf, Charcoal"],
+    ["Amazon.com.mx: Bufanda de lana : Ropa https://a.co/d/0aBcDeF", "Bufanda de lana"],
+    ["Check out this product on Amazon https://a.co/d/0aBcDeF", null],
+    ["Check this out! https://a.co/d/0aBcDeF", null],
+    ["Amazon.com https://a.co/d/0aBcDeF", null],
+    ["Amazon https://a.co/d/0aBcDeF", null],
+  ])("keeps only a product's name from Amazon's shared words: %j", async (shared, title) => {
+    const network = fakeNetwork((url) => url.hostname === "a.co"
+      ? {status: 301, location: "https://www.amazon.com/dp/B0CHWRXH8B"}
+      : {status: 403});
+    await expect(linkPreviewFromUrl(shared, network)).resolves.toMatchObject({title, store: "Amazon"});
+    await expect(resolveLinkPreview(shared, network)).resolves.toMatchObject({title, store: "Amazon"});
+  });
+
+  it("never names an item \"Amazon.com\" from the title of a page with no product name", async () => {
+    const page = Buffer.from(`<!doctype html><html><head><title>Amazon.com</title></head><body>${"<p>Shop</p>".repeat(20)}</body></html>`);
+    const preview = await resolveLinkPreview("https://www.amazon.com/dp/B0CHWRXH8B", fakeNetwork((url) =>
+      url.hostname === "m.media-amazon.com" ? {status: 404} : {body: page}));
+    expect(preview.title).toBeNull();
+    const titled = Buffer.from(`<!doctype html><html><head><title>Amazon.com: Wool Scarf : Clothing</title></head><body>${"<p>Shop</p>".repeat(20)}</body></html>`);
+    await expect(resolveLinkPreview("https://www.amazon.com/dp/B0CHWRXH8B", fakeNetwork(() => ({body: titled}))))
+      .resolves.toMatchObject({title: "Wool Scarf"});
   });
 
   it("keeps the same address rules as the page fetch", async () => {
@@ -453,6 +509,49 @@ describe("public store pictures", () => {
     const preview = await resolveLinkPreview("https://www.amazon.com/dp/B000000000", network);
     expect(preview.image).toBeUndefined();
     expect(network.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("expands an Amazon short link under a robot check: the store's name, no product name, and the picture by ASIN", async () => {
+    // What production saw on 2026-11-30: a.co hands over the ASIN, Amazon refuses its page to the server.
+    const robot = Buffer.from(await wall("amazon-robot-check"));
+    const jpeg = await picture(500, 500, "jpeg");
+    const network = fakeNetwork((url) => url.hostname === "a.co"
+      ? {status: 301, location: "https://www.amazon.com/dp/B0CHWRXH8B?ref=cm_sw_r_cso_cp_apin_dp_X&social_share=cm_sw_r_cso_cp_apin_dp_X&th=1"}
+      : url.hostname === "m.media-amazon.com" ? {body: jpeg, contentType: "image/jpeg"} : {body: robot});
+    const preview = await resolveLinkPreview("https://a.co/d/0aBcDeF", network);
+    expect(preview).toMatchObject({store: "Amazon", icon: "amazon", productId: "B0CHWRXH8B", title: null, price: null});
+    expect((await sharp(preview.image).metadata()).format).toBe("webp");
+  });
+
+  it("logs why Amazon's public picture was not used, without the link", async () => {
+    const pixel = await picture(1);
+    const network = fakeNetwork((url) => url.hostname === "m.media-amazon.com"
+      ? {body: pixel, contentType: "image/gif"}
+      : {status: 503});
+    await resolveLinkPreview("https://www.amazon.com/dp/B000000000?secret=1", network);
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "www.amazon.com", outcome: "HTTP 503", picture: "none", fallback: "placeholder",
+    }));
+    vi.mocked(console.info).mockClear();
+    await resolveLinkPreview("https://www.amazon.com/dp/B000000000", fakeNetwork(() => ({status: 403})));
+    expect(console.info).toHaveBeenCalledExactlyOnceWith("Link preview", JSON.stringify({
+      host: "www.amazon.com", outcome: "bot wall", picture: "none", fallback: "refused",
+    }));
+  });
+
+  it("treats Amazon's other countries and short links as Amazon", async () => {
+    const network = fakeNetwork((url) => url.hostname === "a.co"
+      ? {status: 301, location: "https://www.amazon.ca/dp/1998467171?ref=cm_sw_r_ffobk_cp_ud_dp_X&bestFormat=true"}
+      : {status: 403});
+    await expect(resolveLinkPreview("https://a.co/d/1B1OxUf", network)).resolves.toMatchObject({
+      store: "Amazon", icon: "amazon", productId: "1998467171", url: "https://www.amazon.ca/dp/1998467171?bestFormat=true",
+    });
+    for (const host of ["www.amazon.co.uk", "www.amazon.com.mx", "amzn.eu"]) {
+      await expect(linkPreviewFromUrl(`https://${host}/Wool-Scarf/dp/B0CHWRXH8B`, network)).resolves
+        .toMatchObject({store: "Amazon", title: "Wool Scarf", productId: "B0CHWRXH8B"});
+    }
+    await expect(linkPreviewFromUrl("https://www.notamazon.com/dp/B0CHWRXH8B", network)).resolves
+      .toMatchObject({store: "notamazon.com", icon: "store"});
   });
 
   it("fetches Best Buy's picture by SKU, and refuses its placeholder", async () => {

@@ -73,7 +73,7 @@ export function ButtonLink({variant = "ground", icon, className, children, ...re
 const LINK = "inline-flex min-h-12 items-center justify-center px-3 text-body font-semibold underline underline-offset-4 cursor-pointer";
 
 /** Skip, later, cancel: underlined, 18px, 48px tall. Takes the colour of where it sits. */
-export function TextButton({className, children, type = "button", ...rest}: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function TextButton({className, children, type = "button", ...rest}: ComponentProps<"button">) {
   return <button type={type} className={cn(LINK, className)} {...rest}>{children}</button>;
 }
 
