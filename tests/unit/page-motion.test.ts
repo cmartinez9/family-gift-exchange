@@ -129,6 +129,23 @@ it("slides instead when the card would not be on screen to close into", () => {
   expect(html.dataset.move).toBe("back");
 });
 
+it.each([0, 20, 70])("closes a page scrolled by %ipx into the destination pass", (scroll) => {
+  at("/en");
+  openFrom(screen(330), "/exchanges/x");
+  at("/en/exchanges/x");
+  screen(0);
+  const departing = document.querySelector("main")!;
+  departing.getBoundingClientRect = () => new DOMRect(0, -scroll, 402, 1400);
+  goBack("/");
+  at("/en");
+  const pass = screen(350);
+  holdArrivals(document.querySelector("main"));
+  expect(pendingMove()).toBe("close");
+  const displacement = parseFloat(html.style.getPropertyValue("--move-dy"));
+  expect(departing.getBoundingClientRect().top + displacement).toBe(pass.getBoundingClientRect().top);
+  expect(html.style.getPropertyValue("--move-height")).toBe("160px");
+});
+
 it("slides back when a refreshed destination no longer has the pass", () => {
   at("/en");
   openFrom(screen(330), "/exchanges/x");

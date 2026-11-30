@@ -30,7 +30,7 @@ const PLAYS: Readonly<Record<PageMove, number>> = {
 const VARS = ["--move-dy", "--move-left", "--move-right", "--move-height", "--move-x", "--move-dim", "--move-ms"] as const;
 const OPENED = "fge-opened:";
 
-let current: {id: number; move: PageMove; closeTo?: string} | null = null;
+let current: {id: number; move: PageMove; closing?: {to: string; page: DOMRect}} | null = null;
 let ids = 0;
 
 function root() {
@@ -87,13 +87,13 @@ export function holdArrivals(screen: Element | null) {
   for (const element of screen.querySelectorAll(".fge-arrive > :not([data-arrived]), .fge-arrive-one:not([data-arrived]), .fge-knit .fge-st:not([data-arrived])")) {
     (element as HTMLElement).dataset.arrived = "";
   }
-  if (current?.closeTo) {
+  const closing = current?.closing;
+  if (closing) {
     const card = [...screen.querySelectorAll<HTMLAnchorElement>("[data-pass][href]")]
-      .find((element) => pathOf(element.href) === current?.closeTo);
+      .find((element) => pathOf(element.href) === closing.to);
     const rect = card?.getBoundingClientRect();
     if (rect && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
-      const page = column();
-      beginMove("close", cardVars(rect, page, rect.top - page.top));
+      beginMove("close", cardVars(rect, closing.page, rect.top - closing.page.top));
     }
   }
 }
@@ -158,7 +158,7 @@ export function goBack(href: string) {
     record = null;
   }
   beginMove("back");
-  if (record?.from === pathOf(href) && current) current.closeTo = record.to;
+  if (record?.from === pathOf(href) && current) current.closing = {to: record.to, page: column()};
 }
 
 /** An edge swipe let go `x` pixels across: back carries on from there, in the time the rest of the way takes. */
