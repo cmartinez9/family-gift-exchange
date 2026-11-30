@@ -12,8 +12,10 @@ import {TextArea} from "@/components/ui/inputs";
 import {BudgetMeasure, ItemCard, ItemPicture, NoPicture} from "@/components/ui/item-card";
 import {STITCH_CELL, StitchedText} from "@/components/ui/knit/stitched-text";
 import {ModeBanner, modeActionClass} from "@/components/ui/mode-banner";
+import {DURATION} from "@/components/ui/motion/easing";
 import {haptic} from "@/components/ui/motion/haptic";
 import {KnitIn} from "@/components/ui/motion/knit-in";
+import {prefersReducedMotion} from "@/components/ui/motion/reduced-motion";
 import {UnravelReveal} from "@/components/ui/motion/unravel-reveal";
 import {AppLink} from "@/components/ui/navigation";
 import {BackRow, SectionHeading} from "@/components/ui/page-header";
@@ -21,7 +23,8 @@ import {Screen} from "@/components/ui/screen";
 import {Sheet} from "@/components/ui/sheet";
 import {toast} from "@/components/ui/toast";
 import {useLocale} from "next-intl";
-import {memberAction, readPersonList, reveal, type FormState, type MemberContext, type PersonList, type RevealState} from "./actions";
+import {memberAction, readPersonList, reveal, type FormState, type MemberContext, type RevealState} from "./actions";
+import type {OpenedPerson, PersonList} from "./person-list";
 
 export type Outgoing = {id: string; text: string; answer: string | null};
 
@@ -31,12 +34,14 @@ const SUGGESTIONS = ["size", "color", "have"] as const;
 type Suggestion = (typeof SUGGESTIONS)[number];
 
 /**
- * Your person: the reveal the first time, then their page — pine, because only you may see it.
- * The name comes from the reveal itself; until it is opened on this visit the page keeps it hidden.
+ * Your person: the reveal the first time, then their page — pine, because only you may see it. It is the one
+ * page for your person: the reveal settles into it, and Home's and Family's pass open straight onto it.
  */
-export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing, incoming, back, backLabel, name: screenName, answerHref, exchangeFacts, steps, continuation}: {
+export function MemberPerson({context, seen, opened, canReport, canAsk, budget, outgoing, incoming, back, backLabel, name: screenName, answerHref, exchangeFacts, steps, continuation}: {
   context: MemberContext;
   seen: boolean;
+  /** Your person, already opened, when the page opens straight onto them. Each server render brings their latest list. */
+  opened?: OpenedPerson | null;
   canReport: boolean;
   canAsk: boolean;
   /** The exchange budget in dollars, or null. */
@@ -49,14 +54,19 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
   /** What a back row on a page opened from here calls this one; see Screen. */
   name?: string;
   answerHref: string;
+  /** The exchange's details, on your person's page under their list. */
   exchangeFacts?: ReactNode;
   steps?: ReactNode;
   continuation?: ReactNode;
 }) {
   const t = useTranslations("draw");
   const ui = useTranslations("ui");
-  const [view, setView] = useState<"reveal" | "person">(seen ? "person" : "reveal");
-  const [person, setPerson] = useState<Person | null>(null);
+  const [view, setView] = useState<"reveal" | "person">(seen || opened ? "person" : "reveal");
+  const [revealedPerson, setPerson] = useState<Person | null>(null);
+  const person = view === "person" && opened && (!revealedPerson || opened.id === revealedPerson.id)
+    ? {...revealedPerson, ...opened} : revealedPerson;
+  // once the gift is open and the dye has spread, the whole screen is pine to its edges
+  const [pine, setPine] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [, startReveal] = useTransition();
@@ -64,14 +74,16 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
   const [ask, setAsk] = useState(false);
   const [report, setReport] = useState(false);
   const openedId = person?.id;
+  // the page's own render already brings an opened person's latest list
+  const fresh = opened && opened.id === openedId ? opened.list : undefined;
   useEffect(() => {
-    if (!openedId || context.practice) return;
+    if (!openedId || context.practice || fresh) return;
     let active = true;
     void readPersonList(openedId).then((list) => {
       if (active && list) setPerson((current) => current?.id === openedId ? {...current, list} : current);
     }).catch(() => {});
     return () => { active = false; };
-  }, [context, openedId]);
+  }, [context, openedId, fresh]);
 
   function open(then?: () => void) {
     if (asked.current) return;
@@ -95,9 +107,8 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
   }
 
   if (view === "reveal") {
-    return (
-      // the reveal owns the screen: a step's way on waits under the gift, so the gift and its tap come first
-      <Screen ground="red" back={back} name={screenName}>
+    const stage = (
+      <>
         {steps}
         {incoming.length > 0 && (
           // a question for you can be answered before you open your own person
@@ -105,7 +116,8 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
             {t("person.incomingCard")}
           </ModeBanner>
         )}
-        <UnravelReveal key={attempt} name={person?.name ?? null} onStart={() => open()}
+        <UnravelReveal key={attempt} fit name={person?.name ?? null} onStart={() => open()}
+          onRevealed={() => window.setTimeout(() => setPine(true), prefersReducedMotion() ? 0 : DURATION.groundToPine)}
           labels={{
             ready: t("person.revealReady"), readyHint: t("person.revealReadyHint"),
             holding: t("person.revealHolding"), holdingHint: t("person.revealHoldingHint"), holdLonger: t("person.revealHoldLonger"),
@@ -125,14 +137,20 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
             }}>{t("person.tryAgain")}</Button>
           </div>
         )}
-        {exchangeFacts}
-        {continuation && <div className="flex flex-col gap-2 px-edge pt-4 pb-[34px]">{continuation}</div>}
+      </>
+    );
+    return (
+      // the reveal owns the screen and is one screen: the exchange's details wait on your person's page, and
+      // a step's way on waits under the gift, below the first screen, so the gift and its tap come first
+      <Screen ground={pine ? "pine" : "red"} back={back} name={screenName}>
+        {stage}
+        {continuation && <div className="absolute inset-x-0 top-full flex flex-col gap-2 px-edge pt-4 pb-[34px]">{continuation}</div>}
       </Screen>
     );
   }
 
   const name = person?.name;
-  const list = person?.list;
+  const list = fresh ?? person?.list;
   const empty = list && list.items.length === 0;
   const askLabel = name ? t("person.ask", {name}) : t("person.askAnonymous");
   const actions = canAsk && (name ? !empty : false) ? (
@@ -167,13 +185,7 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
       </header>
 
       <KnitIn className="flex flex-col gap-3 px-edge pt-5 pb-6">
-        {list && (list.sizes || list.likes) && (
-          <Card className="flex flex-col gap-2 py-4">
-            {list.sizes && <p className="flex items-start gap-2.5 text-body font-semibold"><Icon name="shirt" size={22} className="mt-0.5" />{list.sizes}</p>}
-            {list.likes && <p className="flex items-start gap-2.5 text-body font-semibold"><Icon name="heart" size={22} className="mt-0.5" />
-              <span className="min-w-0 break-words">{t("person.likes", {likes: list.likes})}</span></p>}
-          </Card>
-        )}
+        {list && <AboutCard list={list} />}
         {outgoing.map((question, index) => (
           <QuestionCard key={question.id} question={question} name={name}
             onAskAnother={canAsk && name && index === outgoing.length - 1 && question.answer !== null ? () => setAsk(true) : undefined} />
@@ -212,9 +224,10 @@ function PersonListSection({name, id, list, budget, nudged, onAsk}: {
   const money = (amount: number) => format.number(amount, {style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(amount) ? 0 : 2});
   const count = list.items.length;
   return (
+    // an empty list is said once, by the card that asks for ideas; the wishlist link is for marking what you get
     <section aria-labelledby="person-list" className="flex flex-col pb-6">
       <SectionHeading title={<span id="person-list">{t("person.listTitle", {name})}</span>}
-        count={count ? t("person.count", {count}) : t("person.nothingYet")} className="pt-1" />
+        count={count ? t("person.count", {count}) : undefined} className="pt-1" />
       {count === 0 ? (
         <div className="px-edge">
           <Card tone="next" className="flex flex-col gap-1">
@@ -244,12 +257,47 @@ function PersonListSection({name, id, list, budget, nudged, onAsk}: {
           })}
         </KnitIn>
       )}
-      <div className="flex justify-center px-edge pt-3">
-        <TextLink href={`/lists/${id}`} transition="push" prefetch={false} className="text-snow-white">
-          {t("viewWishlist", {name})}
-        </TextLink>
-      </div>
+      {count > 0 && (
+        <div className="flex justify-center px-edge pt-3">
+          <TextLink href={`/lists/${id}`} transition="push" prefetch={false} className="text-snow-white">
+            {t("viewWishlist", {name})}
+          </TextLink>
+        </div>
+      )}
     </section>
+  );
+}
+
+/** Their sizes and About me, on a yarn-white card at the top of their page: said plainly even when there is nothing yet. */
+function AboutCard({list}: {list: PersonList}) {
+  const lists = useTranslations("lists");
+  const row = "flex items-start gap-2.5";
+  return (
+    <Card className="flex flex-col gap-3 py-4" data-person-about="">
+      <div className={row}>
+        <Icon name="shirt" size={22} className="mt-0.5 shrink-0 text-pine max-[299px]:hidden" />
+        <p className="flex min-w-0 flex-col">
+          <span className="text-body text-muted-ink">{lists("sizes")}</span>
+          <span className="text-body-strong break-words">{list.sizes ?? lists("noSizes")}</span>
+        </p>
+      </div>
+      <div className={row}>
+        <Icon name="heart" size={22} className="mt-0.5 shrink-0 text-pine max-[299px]:hidden" />
+        <dl className="flex min-w-0 flex-col gap-1.5" aria-label={lists("about")}>
+          {list.about.length ? list.about.map(({field, value}) => (
+            <div key={field} className="flex flex-col">
+              <dt className="text-body text-muted-ink">{lists(`aboutField.${field}`)}</dt>
+              <dd className="text-body-strong break-words whitespace-pre-wrap">{value}</dd>
+            </div>
+          )) : (
+            <div className="flex flex-col">
+              <dt className="text-body text-muted-ink">{lists("about")}</dt>
+              <dd className="text-body-strong">{lists("noAbout")}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+    </Card>
   );
 }
 

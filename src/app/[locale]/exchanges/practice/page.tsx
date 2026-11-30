@@ -55,7 +55,7 @@ export default async function PracticePage({searchParams}: {searchParams: Promis
       }
     }
     return (
-      <div className="flex flex-1 flex-col [&_.fge-screen]:min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-56px)]">
+      <div className="flex flex-1 flex-col">
         <ModeBanner icon="user" label={t("setup.mode")}
           action={<AppLink href={PRACTICE} transition="back" className={modeActionClass}>{t("setup.stop")}</AppLink>}>
           {subjectName ? t("practiceViewing", {name: subjectName}) : t("setup.practiceBanner")}

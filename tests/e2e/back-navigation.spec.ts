@@ -13,10 +13,10 @@ import {assignments, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {openPerson} from "../helpers/open-person";
 
-// Back goes to the screen you came from and names it: a person's list opened from Home says Home, the
-// same list opened from Family says Family. With nothing to go back through (a direct link, a reload),
-// it names the list's parent, Family. On a phone, in English and Spanish. Screens are saved to
-// E2E_EVIDENCE_DIR (default test-results/back-navigation/).
+// Back goes to the screen you came from and names it: your person's page opened from Home says Home, the
+// same page opened from Family says Family. With nothing to go back through (a direct link, a reload),
+// it names the screen's parent: Family for a list, Home for your person's page. On a phone, in English
+// and Spanish. Screens are saved to E2E_EVIDENCE_DIR (default test-results/back-navigation/).
 const names = ["Holly", "Cedar", "Juniper", "Maple"] as const;
 type Name = (typeof names)[number];
 const messages = {en, es} as const;
@@ -90,6 +90,12 @@ for (const language of ["en", "es"] as const) {
     const path = (pathname = "") => `/${language}${pathname}`;
     const listOf = (name: string) => t.lists.namedList.replace("{name}", name);
     const home = () => page.getByRole("heading", {level: 1, name: t.ui.tabs.home, exact: true});
+    const pass = () => page.getByRole("link", {name: new RegExp(t.lists.openPerson.replace("{name}", "Juniper"))});
+    /** Your person's page, already opened onto Juniper. */
+    async function person() {
+      await expect(page.getByRole("heading", {level: 1})).toContainText(t.draw.person.lead);
+      await expect(page.getByRole("heading", {level: 1})).toContainText("Juniper");
+    }
     let fixture: Family;
     let page: Page;
 
@@ -100,14 +106,14 @@ for (const language of ["en", "es"] as const) {
     });
     test.afterEach(async () => fixture.close());
 
-    test("your person's list opened from Home goes back to Home", async () => {
+    test("your person's page opened from Home goes back to Home", async () => {
       await page.goto(path());
       await expect(home()).toBeVisible();
-      await page.getByRole("link", {name: new RegExp(t.lists.openPerson.replace("{name}", "Juniper"))}).click();
-      await expect(page.getByRole("heading", {level: 1, name: listOf("Juniper")})).toBeVisible();
+      await pass().click();
+      await person();
       const back = backRow(page, t, t.ui.tabs.home);
       await expect(back).toBeVisible();
-      await shoot(page, `${language}-home-person-list`);
+      await shoot(page, `${language}-home-person`);
       await back.click();
       await expect(home()).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/${language}$`));
@@ -146,30 +152,33 @@ for (const language of ["en", "es"] as const) {
       await expect(backRow(page, t, t.lists.familyLists)).toBeVisible();
       await shoot(page, `${language}-direct-list`);
 
-      // a reload forgets the way you came, like opening the link again
-      await page.goto(path());
-      await page.getByRole("link", {name: new RegExp(t.lists.openPerson.replace("{name}", "Juniper"))}).click();
-      await expect(backRow(page, t, t.ui.tabs.home)).toBeVisible();
+      // a reload forgets the way you came, like opening the link again: your person's page, opened from
+      // Family, then names its own parent, Home
+      await page.goto(path("/lists"));
+      await pass().click();
+      await person();
+      await expect(backRow(page, t, t.lists.familyLists)).toBeVisible();
       await page.reload();
-      const back = backRow(page, t, t.lists.familyLists);
+      const back = backRow(page, t, t.ui.tabs.home);
       await expect(back).toBeVisible();
       await back.click();
-      await expect(page.getByRole("heading", {level: 1, name: t.lists.familyLists})).toBeVisible();
+      await expect(home()).toBeVisible();
     });
 
-    test("an edge swipe from a list follows Home instead of its Family fallback", async () => {
-      await page.goto(path());
-      await page.getByRole("link", {name: new RegExp(t.lists.openPerson.replace("{name}", "Juniper"))}).click();
-      await expect(backRow(page, t, t.ui.tabs.home)).toBeVisible();
+    test("an edge swipe from your person's page follows Family instead of its Home fallback", async () => {
+      await page.goto(path("/lists"));
+      await pass().click();
+      await person();
+      await expect(backRow(page, t, t.lists.familyLists)).toBeVisible();
       const box = await page.locator("[data-edge-swipe]").boundingBox();
       expect(box).not.toBeNull();
       await page.mouse.move(box!.x + 5, box!.y + 220);
       await page.mouse.down();
       await page.mouse.move(box!.x + 180, box!.y + 220, {steps: 12});
       await page.mouse.up();
-      await expect(home()).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/${language}$`));
-      await shoot(page, `${language}-swipe-returned-home`);
+      await expect(page.getByRole("heading", {level: 1, name: t.lists.familyLists})).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/${language}/lists$`));
+      await shoot(page, `${language}-swipe-returned-family`);
     });
 
     test("organizer notifications return to people and houses and revisiting You keeps its original Home route", async ({context, baseURL}) => {
