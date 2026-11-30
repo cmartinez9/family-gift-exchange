@@ -229,6 +229,10 @@ for (const language of ["en", "es"] as const) {
       await see.scrollIntoViewIfNeeded();
       expect(await reachable(page, (await see.textContent())!.trim())).toBe(true);
       await expectRevealPainted(page);
+      await see.scrollIntoViewIfNeeded();
+      await page.screenshot({path: test.info().outputPath("long-name-enlarged-controls.png")});
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({path: test.info().outputPath("long-name-enlarged-reveal.png")});
       await see.click();
       await expect(page.getByRole("heading", {level: 1})).toContainText(recipient);
     } finally {
