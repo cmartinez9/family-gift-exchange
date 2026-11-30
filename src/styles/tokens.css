@@ -157,6 +157,8 @@
   --space-item-padding: 16px;
   --space-bottom-action: 34px;
   --space-tab-bar-clearance: 98px;
+  --space-tab-bar-fade: 28px;
+  --space-status-fade: 16px;
 
   /* design.json motion: one token per named motion, with its parts */
   --motion-ease-interface: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -203,6 +205,24 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+
+  /* the tab bar's top, from the bottom of the screen (taller at the largest text size, below) */
+  --tab-bar-room: var(--space-tab-bar-clearance);
+  /*
+   * what a tab root keeps clear at its bottom: the tab bar and the soft edge over it, so the last card
+   * always scrolls up into full view (ui.css, .fge-tabbar-edge)
+   */
+  --tab-bar-clear: calc(var(--tab-bar-room) + var(--space-tab-bar-fade) + var(--safe-bottom));
+
+  /* the colour behind the page's edges: the ground, pine on a pine screen (below) */
+  --ground: var(--color-sweater-red);
+}
+
+/* at the largest text size the tabs stack, so the bar is taller */
+@media (max-width: 299px) {
+  :root {
+    --tab-bar-room: calc(var(--space-tab-bar-clearance) + 16px);
+  }
 }
 
 @layer base {
@@ -275,20 +295,16 @@
    */
   html:has(main[data-ground="pine"]),
   html:has(main[data-ground="pine"]) body {
+    --ground: var(--color-pine);
     background: var(--color-pine);
   }
 
-  /* A tab root keeps its content clear of the floating tab bar, from the first paint. */
+  /*
+   * A tab root keeps its content clear of the floating tab bar and its soft edge, from the first paint, so
+   * the last card always scrolls up into full view.
+   */
   body:has([data-screen="tab"]) {
-    --tab-bar-room: var(--space-tab-bar-clearance);
-    padding-bottom: calc(var(--tab-bar-room) + var(--safe-bottom));
-  }
-
-  /* at the largest text size the tabs stack, so the bar is taller */
-  @media (max-width: 299px) {
-    body:has([data-screen="tab"]) {
-      --tab-bar-room: calc(var(--space-tab-bar-clearance) + 16px);
-    }
+    padding-bottom: var(--tab-bar-clear);
   }
 
   /*
@@ -310,7 +326,7 @@
 
   /* focus and scrolling keep things clear of the floating tab bar */
   html:has([data-screen="tab"]) {
-    scroll-padding-bottom: calc(var(--space-tab-bar-clearance) + var(--safe-bottom));
+    scroll-padding-bottom: var(--tab-bar-clear);
   }
 
   /* and clear of Home's sticky countdown header, while it stays put (home-header.tsx) */

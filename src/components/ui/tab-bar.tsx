@@ -106,12 +106,21 @@ export function TabRoot({active, hrefs}: {active: TabKey; hrefs?: Partial<Record
   return null;
 }
 
-/** The shared layout's tab bar: hidden until a tab root asks for it. */
+/**
+ * The shared layout's tab bar: hidden until a tab root asks for it. Under it lies its soft edge: the ground
+ * fading in from the bottom of the screen, so content scrolling down to the bar dissolves into the ground
+ * before it meets the pill, and nothing shows beneath it.
+ */
 export function TabBarHost({label, tabs}: {label: string; tabs: Readonly<Record<TabKey, {label: string; href: string}>>}) {
   const current = useSyncExternalStore(subscribe, () => request, () => null);
   if (!current) return null;
   const items: TabItem[] = (Object.keys(ICONS) as TabKey[]).map((key) => ({
     key, icon: ICONS[key], label: tabs[key].label, href: current.hrefs?.[key] ?? tabs[key].href,
   }));
-  return <TabBar items={items} active={current.active} label={label} />;
+  return (
+    <>
+      <div aria-hidden="true" className="fge-tabbar-edge" />
+      <TabBar items={items} active={current.active} label={label} />
+    </>
+  );
 }

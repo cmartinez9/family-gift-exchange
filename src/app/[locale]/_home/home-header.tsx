@@ -14,7 +14,9 @@ export function HomeHeader({children}: {children: ReactNode}) {
     const root = document.documentElement;
     const measure = () => {
       const shell = getComputedStyle(document.body);
-      const clearance = parseFloat(shell.paddingTop) + parseFloat(shell.paddingBottom);
+      // cards still show through the tab bar's soft edge as they pass, so it counts as room for them
+      const fade = parseFloat(getComputedStyle(root).getPropertyValue("--space-tab-bar-fade")) || 0;
+      const clearance = parseFloat(shell.paddingTop) + parseFloat(shell.paddingBottom) - fade;
       const height = element.offsetHeight;
       const cardRoom = window.innerHeight - height - clearance;
       const scrollAway = cardRoom < window.innerHeight * 0.4;
@@ -35,7 +37,7 @@ export function HomeHeader({children}: {children: ReactNode}) {
   }, []);
   return (
     <div ref={header} data-home-header=""
-      className="sticky top-(--safe-top) z-20 bg-sweater-red before:absolute before:inset-x-0 before:bottom-full before:h-(--safe-top) before:bg-sweater-red max-[299px]:static [@media(max-height:479px)]:static">
+      className="sticky top-(--safe-top) z-20 bg-sweater-red max-[299px]:static [@media(max-height:479px)]:static">
       {children}
     </div>
   );

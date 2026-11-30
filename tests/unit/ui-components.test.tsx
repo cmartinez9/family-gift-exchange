@@ -221,8 +221,11 @@ describe("buttons, navigation and inputs", () => {
     const tabs = {home: {label: "Home", href: "/"}, list: {label: "My list", href: "/lists"}, family: {label: "Family", href: "/family"}};
     await render(<TabBarHost label="Tabs" tabs={tabs} />);
     expect(container.querySelector("nav")).toBeNull();
+    expect(container.querySelector(".fge-tabbar-edge")).toBeNull();
     await render(<><TabBarHost label="Tabs" tabs={tabs} /><TabRoot active="family" hrefs={{list: "/lists/me"}} /></>);
     expect(container.querySelector("nav [aria-current='page']")?.textContent).toBe("Family");
+    // the bar's soft edge lies under it, hidden from assistive technology
+    expect(container.querySelector(".fge-tabbar-edge")?.getAttribute("aria-hidden")).toBe("true");
     expect(container.querySelector("a[data-tab='list']")?.getAttribute("href")).toBe("/lists/me");
     expect(document.body.dataset.tabs).toBe("on");
     await render(<TabBarHost label="Tabs" tabs={tabs} />);
