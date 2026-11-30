@@ -237,3 +237,38 @@ it.each(["title", "note"])("leaves text pasted into the %s field to the browser 
   expect(read).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("asks for a name only while the item's link has given none", async () => {
+  const card = (store: string, title: string | null) => ({card: {url: `https://${store.toLowerCase()}.com/p/1`, title, price: null, store, icon: "link"}});
+  await render(<ItemForm ownerId={ownerId} kind="link" initial={{
+    id: randomUUID(), title: "Amazon", note: null, price: null, url: "https://www.amazon.com/dp/B0CHWRXH8B", store: "Amazon", unnamed: true,
+  }} />);
+  const field = container.querySelector<HTMLTextAreaElement>('textarea[name="link"]')!;
+  const name = container.querySelector<HTMLInputElement>('input[name="title"]')!;
+  const hint = (store: string) => en.lists.nameHint.replace("{store}", store);
+  expect(name.value).toBe("");
+  expect(container.textContent).toContain(hint("Amazon"));
+
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(card("Target", "Desk lamp"))));
+  await paste(field, {text: "https://target.com/p/1"});
+  expect(name.value).toBe("Desk lamp");
+  expect(container.textContent).not.toContain(hint("Target"));
+
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(card("Walmart", null))));
+  await paste(field, {text: "https://walmart.com/p/1"});
+  expect(container.textContent).toContain(hint("Walmart"));
+});
+
+it.each([
+  {title: null, price: "24.00", message: en.lists.noPicture},
+  {title: "Desk lamp", price: null, message: en.lists.noPicture},
+  {title: null, price: null, message: en.lists.noDetails},
+])("says only what a preview without a picture left out (name $title, price $price)", async ({title, price, message}) => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+    card: {url: "https://www.amazon.com/dp/B0CHWRXH8B", title, price, store: "Amazon", icon: "amazon"},
+  })));
+  await render(<ItemForm ownerId={ownerId} kind="link" />);
+  await paste(container.querySelector('textarea[name="link"]')!, {text: "https://www.amazon.com/dp/B0CHWRXH8B"});
+  const card = container.querySelector(`section[aria-label="${en.lists.previewTitle}"]`)!;
+  expect(card.textContent).toContain(message.replace("{store}", "Amazon"));
+});

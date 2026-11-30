@@ -113,7 +113,9 @@ test("a typed link saves with the first tap while the link field is focused", as
     const saved = await seed(familyId, (tx) => tx.select({url: items.url}).from(items).where(eq(items.ownerId, rosa)));
     expect(saved).toEqual([{url: "https://gifts.invalid/winter/wool-socks"}]);
     const socks = page.getByRole("article", {name: "Wool Socks"});
-    await expect(socks.getByText(lists.noPicture.replace("{store}", "gifts.invalid"))).toBeVisible({timeout: 40_000});
+    // No warning once the wait ends without a picture: the card's knit tile is the way to add one.
+    await expect(socks.getByLabel(lists.addPhotoOf.replace("{title}", "Wool Socks"))).toBeAttached({timeout: 40_000});
+    await expect(socks.getByText(lists.noPicture.replace("{store}", "gifts.invalid"))).toHaveCount(0);
     await expect(page.getByText(coming("gifts.invalid"))).toHaveCount(0);
   } finally {
     await seed(familyId, (tx) => tx.delete(families).where(eq(families.id, familyId)).execute());

@@ -374,8 +374,9 @@ export function Gallery({tab}: {tab: TabKey}) {
               details={<BudgetMeasure price={27} budget={50} underLabel="of $50" overLabel="Over $50" />} />
             <ItemCard picture={<ProductStandIn kind="earbuds" size={64} />} title="Wireless earbuds" store="Best Buy" price="$79.99"
               details={<BudgetMeasure price={79.99} budget={50} underLabel="of $50" overLabel="Over $50" />} />
-            <ItemCard tone="next" picture={<NoPicture on="next" />} title="Large Print Crosswords, Vol. 2" store="amazon.com"
-              after={<><p className="pt-3 text-body">Couldn&apos;t get a picture from Amazon.</p><Button variant="small" icon="camera" className="mt-2.5">Add a photo</Button></>} />
+            <ItemCard picture={<NoPicture />} title="Large Print Crosswords, Vol. 2" store="amazon.com" />
+            <ItemCard picture={<NoPicture />} title="Amazon"
+              details={<p className="text-body text-[var(--fg-muted)]">Tap to add its name and price</p>} />
             <ItemCard picture={<ProductStandIn kind="pruners" />} title="Garden pruners" store="Walmart" price="$24.97" tag
               details={<StatusLine icon="check">You marked this</StatusLine>} />
             <NoteTrack>A note can also stand alone on a card.</NoteTrack>

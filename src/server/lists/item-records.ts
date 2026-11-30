@@ -20,6 +20,15 @@ export async function requireListItem(
   return item;
 }
 
+/**
+ * A link item still named only by its store, because no product name was found and the owner has not given
+ * one. Its title shows as the store's name alone, including for items saved as "Something from Amazon".
+ */
+export function unnamedLink(item: Pick<typeof items.$inferSelect, "kind" | "title" | "store" | "preview">) {
+  return item.kind === "link" && Boolean(item.store) && item.preview?.titleEdited !== true &&
+    (item.title === item.preview?.untitled || item.title === item.store);
+}
+
 export function activeItemOwner() {
   return and(eq(people.familyId, items.familyId), eq(people.id, items.ownerId), isNull(people.removedAt));
 }

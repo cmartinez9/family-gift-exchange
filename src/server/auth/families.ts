@@ -81,9 +81,8 @@ export async function waitingPinResets(tx: FamilyTransaction, viewer: Viewer) {
 }
 
 /**
- * Home's keys card: once names are drawn, the people taking part in the draw who have not joined and
- * whose key was never given out: no live key marked sent, printed on a card or shown as a QR code.
- * People left out of the draw, or added after it, never count.
+ * Supplies the people for [Home's keys card](../../../README.md#wishlists-and-gifts).
+ * Expired or revoked keys must not suppress a reminder to give someone a working key.
  */
 export async function unsentKeys(tx: FamilyTransaction, viewer: Viewer, now: Date) {
   if (!await isManager(tx, viewer)) return [];

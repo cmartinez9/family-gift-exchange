@@ -3,7 +3,9 @@ import {saveItem} from "../../src/app/[locale]/lists/actions";
 import {addFirstThing} from "../../src/app/[locale]/welcome/actions";
 import type {Viewer} from "../../src/server/auth";
 import type {items} from "../../src/server/db/schema";
-import {addListItem, refreshListItem} from "../../src/server/lists/items";
+import {getClaimDestination} from "../../src/server/lists/claims";
+import {addListItem, editListItem, refreshListItem} from "../../src/server/lists/items";
+import {listEvents} from "../../src/server/lists/list-events";
 import type {LinkPreview} from "../../src/server/lists/link-preview";
 import {signLinkDraft} from "../../src/server/lists/link-preview/draft";
 
@@ -95,11 +97,11 @@ function linkForm(signed: boolean) {
 
 describe.each(["onboarding", "list"] as const)("saving from %s", (path) => {
   it.each([
-    {locale: "en", title: "Something from UNIQLO", signed: false},
-    {locale: "es", title: "Algo de UNIQLO", signed: false},
-    {locale: "en", title: "Something from UNIQLO", signed: true},
-    {locale: "es", title: "Algo de UNIQLO", signed: true},
-  ] as const)("saves $locale fallback with signed preview: $signed", async ({locale, title, signed}) => {
+    {locale: "en", title: "UNIQLO", signed: false},
+    {locale: "es", title: "UNIQLO", signed: false},
+    {locale: "en", title: "UNIQLO", signed: true},
+    {locale: "es", title: "UNIQLO", signed: true},
+  ] as const)("saves $locale fallback as the store's name alone with signed preview: $signed", async ({locale, title, signed}) => {
     server.locale = locale;
     const form = linkForm(signed);
     const result = path === "onboarding"
@@ -115,9 +117,9 @@ describe.each(["onboarding", "list"] as const)("saving from %s", (path) => {
 });
 
 it.each([
-  {locale: "en", title: "Something from UNIQLO", submittedTitle: undefined, pending: false},
-  {locale: "es", title: "Algo de UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: false},
-  {locale: "en", title: "Something from UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: true},
+  {locale: "en", title: "UNIQLO", submittedTitle: undefined, pending: false},
+  {locale: "es", title: "UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: false},
+  {locale: "en", title: "UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: true},
 ] as const)("replaces an automatic title on a new unnamed link ($locale, pending: $pending)", async ({locale, title, submittedTitle, pending}) => {
   server.locale = locale;
   const previous = {...preview, url: "https://www.uniqlo.com/us/en/products/E422992-000/00", title: "Crew Neck T-Shirt", productId: "422992"};
@@ -131,6 +133,17 @@ it.each([
   expect(saved).toMatchObject({title, url: link, preview: {untitled: title}});
   await refreshListItem(ana, "ana", saved!.id, {resolve: async () => ({...preview, title: "Soft Knit Fleece Jacket"})});
   expect(saved?.title).toBe("Soft Knit Fleece Jacket");
+});
+
+it("leaves an item saved as \"Something from UNIQLO\" alone and tells no one when a refresh still finds no name", async () => {
+  await addListItem(ana, "ana", {kind: "link", link}, {resolve: async () => preview});
+  saved = {...saved!, title: "Something from UNIQLO", preview: {...saved!.preview, untitled: "Something from UNIQLO"}};
+  vi.mocked(getClaimDestination).mockResolvedValueOnce("ben");
+  await refreshListItem(ana, "ana", saved.id, {resolve: async () => preview});
+  expect(saved).toMatchObject({title: "Something from UNIQLO", preview: {untitled: "Something from UNIQLO"}});
+  expect(listEvents.claimedItemChanged).not.toHaveBeenCalled();
+  await editListItem(ana, "ana", saved.id, {title: "Fleece for Leo"});
+  expect(listEvents.claimedItemChanged).toHaveBeenCalledOnce();
 });
 
 it.each([

@@ -16,7 +16,6 @@ import {acknowledgeItemChange, claimItem, setClaimTick, undoClaim} from "@/serve
 import {LinkError, resolveLinkPreview} from "@/server/lists/link-preview";
 import {readLinkDraft, signLinkDraft} from "@/server/lists/link-preview/draft";
 import {MAX_PHOTO_INPUT} from "@/server/lists/photo-storage";
-import {untitledLinkName} from "@/server/lists/untitled";
 import {aboutFields, itemKinds, type AboutField, type ItemKind} from "@/server/lists/validation";
 import type {ClaimState, FormState, PreviewState} from "./action-types";
 
@@ -71,7 +70,7 @@ export async function saveItem(
     const link = kind === "link" ? stringField(form, "link") : undefined;
     const draft = link ? readLinkDraft(viewer, link, stringField(form, "draft")) : undefined;
     // Without a preview read ahead of time, a new link saves at once and its picture follows (4.4).
-    const services = {...(draft ? {resolve: async () => draft} : {later: after}), untitled: await untitledLinkName()};
+    const services = draft ? {resolve: async () => draft} : {later: after};
     const price = stringField(form, "price");
     const input = {
       title: stringField(form, "title"), note: stringField(form, "note"),

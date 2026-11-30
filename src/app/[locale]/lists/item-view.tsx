@@ -16,12 +16,14 @@ export type ListItemView = {
   claim?: "mine" | "someone";
   /** A new link whose picture, title and price are still on their way (4.4). */
   pictureComing?: boolean;
+  /** A link whose store gave no product name, so its title is the store's name alone ("Amazon"). */
+  unnamed?: boolean;
 };
 
 type ProjectedItem = {
   id: string; kind: ItemKind; title: string; note: string | null; price: string | null; store: string | null;
   url: string | null; hasPhoto: boolean; updatedAt: Date; claim?: "mine" | "someone";
-  pictureComing?: boolean;
+  pictureComing?: boolean; unnamed?: boolean;
 };
 
 export function photoPath(locale: string, itemId: string, updatedAt: Date) {
@@ -34,10 +36,11 @@ export function toItemView(item: ProjectedItem, locale: string): ListItemView {
     url: item.url, photo: item.hasPhoto ? photoPath(locale, item.id, item.updatedAt) : undefined,
     ...(item.claim ? {claim: item.claim} : {}),
     ...(item.pictureComing ? {pictureComing: true} : {}),
+    ...(item.unnamed ? {unnamed: true} : {}),
   };
 }
 
-/** A link item that came without a picture: the one place a list asks for a photo. */
+/** A link item that came without a picture: its tile is the way to add one. */
 export function missesPicture(item: Pick<ListItemView, "kind" | "photo" | "pictureComing">) {
   return item.kind === "link" && !item.photo && !item.pictureComing;
 }

@@ -9,6 +9,7 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items, people} from "../../src/server/db/schema";
+import {settled} from "../helpers/pin-pad";
 
 // Real store requests, real server actions, and persisted rows: no network or service mocks.
 // Opt in explicitly; retailer availability must not make the normal CI suite flaky.
@@ -81,7 +82,8 @@ test.afterEach(async ({}, info) => {
 
 for (const locale of ["en", "es"] as const) {
   const {lists, getIn} = locale === "en" ? en : es;
-  const title = locale === "en" ? "Something from UNIQLO" : "Algo de UNIQLO";
+  // No translated "Something from …": the store's name alone, in every language.
+  const title = "UNIQLO";
   test(`${locale}: list saves an unnamed UNIQLO link before and after preview`, async ({page}) => {
     await start(page, locale);
     for (const signed of [false, true]) {
@@ -96,7 +98,7 @@ for (const locale of ["en", "es"] as const) {
     }
   });
   for (const signed of [false, true]) {
-    test(`${locale}: onboarding saves localized fallback with ${signed ? "signed preview" : "immediate save"}`, async ({page}) => {
+    test(`${locale}: onboarding saves the store-name fallback with ${signed ? "signed preview" : "immediate save"}`, async ({page}) => {
       await start(page, locale);
       await page.goto(`/${locale}/welcome/list`);
       await page.getByLabel(getIn.paste.field).fill(uniqlo());
@@ -149,7 +151,7 @@ test("UNIQLO plain link recovers a picture and an unavailable explicit color nev
   for (const [index, color] of [undefined, "69", "56"].entries()) {
     await addFromList(page, "en", uniqlo("475296", color), true);
     const row = (await stored())[index];
-    expect(row.title).toBe("Something from UNIQLO");
+    expect(row.title).toBe("UNIQLO");
     if (color === "56") expect(row.imageKey).toBeNull();
     else {
       expect(row.imageKey).toBeTruthy();
@@ -185,6 +187,12 @@ test("Amazon buy-box price appears in preview and survives saving", async ({page
   const row = (await stored())[0];
   expect(row.price).toBe(card.price);
   observe("Amazon price persisted", row);
+  if (row.imageKey) {
+    const gift = page.getByRole("article", {name: row.title, exact: true});
+    await expect.poll(() => gift.locator("img").evaluateAll((images: HTMLImageElement[]) =>
+      images.some(image => image.complete && image.naturalWidth > 40))).toBe(true);
+  }
+  await settled(page);
   await photograph(page, "amazon-live-saved");
   test.skip(card.price === null, "Amazon did not supply a buy-box price to this host; inspect server log and upstream access evidence.");
 });
