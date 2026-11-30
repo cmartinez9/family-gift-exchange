@@ -25,10 +25,10 @@ const phones = [
 
 test.use({isMobile: true, hasTouch: true, reducedMotion: "reduce"});
 
-async function save(page: Page, name: string, visible?: {width: number; height: number}) {
+async function save(page: Page, name: string, visible?: {width: number; height: number; top?: number}) {
   const folder = join(process.env.E2E_EVIDENCE_DIR ?? join(process.cwd(), "test-results", "start-fit"), test.info().project.name);
   mkdirSync(folder, {recursive: true});
-  await page.screenshot({path: join(folder, `${name}.png`), clip: visible && {x: 0, y: 0, ...visible}});
+  await page.screenshot({path: join(folder, `${name}.png`), clip: visible && {x: 0, y: visible.top ?? 0, width: visible.width, height: visible.height}});
 }
 
 async function setVisualViewport(page: Page, height: number, event = "resize", offsetTop = 0) {
@@ -118,6 +118,7 @@ for (const locale of ["en", "es"] as const) {
         await checkTyping(phone.keyboard + 12);
         await setVisualViewport(page, phone.keyboard + 12, "scroll", 80);
         await checkTyping(phone.keyboard + 12);
+        await save(page, `${slug}-${step}-keyboard-offset80`, {width: phone.viewport.width, height: phone.keyboard + 12, top: 80});
         await setVisualViewport(page, phone.keyboard + 12, "scroll");
         await checkTyping(phone.keyboard + 12);
         await save(page, `${slug}-${step}-keyboard`, {width: phone.viewport.width, height: phone.keyboard});
@@ -168,7 +169,9 @@ test("keyboard dismissal releases the fit viewport lock after rotation", async (
   expect(rotated.fieldTop!).toBeGreaterThanOrEqual(0);
   expect(rotated.fieldBottom!).toBeLessThanOrEqual(rotated.buttonTop);
   expect(rotated.buttonBottom).toBeLessThanOrEqual(220);
+  await save(page, "landscape-keyboard", {width: 790, height: 220});
   await setVisualViewport(page, 402);
   await expect(field).toBeFocused();
   await restored(page);
+  await save(page, "landscape-keyboard-dismissed");
 });
