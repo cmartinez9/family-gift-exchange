@@ -236,6 +236,16 @@
   }
 
   /*
+   * Typing on a fit screen on a phone (screen.tsx): the page ends under its button. The iOS keyboard shrinks
+   * only the visual viewport, so a page kept as tall as the screen would leave empty ground under the form to pan to.
+   */
+  @media (pointer: coarse) {
+    body:has(main[data-fit] input:focus) {
+      min-height: 0;
+    }
+  }
+
+  /*
    * A pine screen is pine to its edges: behind the phone column, past either end, and under the scroll bar,
    * so only-you never shows the red ground around it.
    */

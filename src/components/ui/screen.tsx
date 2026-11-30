@@ -33,8 +33,9 @@ export const hideWhileTyping = "pointer-coarse:[main:has(input:focus)_&]:hidden"
  *   takes whatever height the words, fields and actions leave, and the actions are never a bar over the form.
  *   They sit at the bottom when everything fits and follow the form when it cannot (a small phone, Spanish, the
  *   largest text size), so no card is ever cut off under them. While a field is typed into on a touch phone,
- *   the art and anything with `hideWhileTyping` step aside and the actions follow the fields, so the keyboard
- *   covers neither the field nor its button and iOS has little or nothing to scroll up under the clock.
+ *   the art and anything with `hideWhileTyping` step aside, the actions follow the fields and the page ends under
+ *   them (tokens.css), so the keyboard covers neither the field nor its button, and there is no empty ground
+ *   below to pan to or to drag the title up under the clock.
  *
  * Navigations tagged push, back or tab (see AppLink) animate this container as a view transition.
  */

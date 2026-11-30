@@ -31,28 +31,17 @@ function field(data: FormData, key: string) {
   return typeof value === "string" ? value : "";
 }
 
-function inviteAccepted(invite: string, pepper: string) {
-  return invite.length <= 128 && permitCreation(process.env.ORGANIZER_INVITE_CODE, invite, pepper);
-}
-
-/**
- * The organizer's first step: the invitation code is checked before any names or a PIN are asked for.
- * Creating the family checks it again, so this only saves typing the rest for nothing.
- */
-export async function checkInvite(_: AuthResult, data: FormData): Promise<AuthResult> {
-  if (await getViewer()) return {error: "otherPerson"};
-  if (!inviteAccepted(field(data, "invite"), authenticatorSecret())) return {error: "inviteInvalid"};
-  return {success: "inviteAccepted"};
-}
-
 export async function startFamily(_: AuthResult, data: FormData): Promise<AuthResult> {
   const locale = await getLocale() === "es" ? "es" : "en";
   if (await getViewer()) return {error: "otherPerson"};
   const familyName = field(data, "familyName").trim();
   const displayName = field(data, "displayName").trim();
   if (!familyName || familyName.length > 80 || !displayName || displayName.length > 60) return {error: "invalidName"};
+  const invite = field(data, "invite");
   const pepper = authenticatorSecret();
-  if (!inviteAccepted(field(data, "invite"), pepper)) return {error: "inviteInvalid"};
+  if (invite.length > 128 || !permitCreation(process.env.ORGANIZER_INVITE_CODE, invite, pepper)) {
+    return {error: "inviteInvalid"};
+  }
   const pin = field(data, "pin");
   const problem = pinProblem(pin, field(data, "confirmation"));
   if (problem) return {error: problem};

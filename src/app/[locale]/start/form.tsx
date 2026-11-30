@@ -10,14 +10,15 @@ import {TextField} from "@/components/ui/inputs";
 import {haptic} from "@/components/ui/motion/haptic";
 import {PageTitle} from "@/components/ui/page-header";
 import {hideWhileTyping, Screen} from "@/components/ui/screen";
-import {checkInvite, startFamily, type AuthResult} from "../sign-in/actions";
+import {startFamily, type AuthResult} from "../sign-in/actions";
 import {tryAuthAction} from "../sign-in/client-action";
 import {MakePin, pinForm} from "../sign-in/pin-screens";
 
 /**
- * Starting a family, in the member's short steps rather than one long form: the organizer invitation code
- * (checked at once), the family's name and yours, then the PIN on the members' keypad, made and typed once
- * more. The matching PIN creates the family and opens the Face ID offer, then setup.
+ * Starting a family, in the member's short steps rather than one long form: the organizer invitation code,
+ * the family's name and yours, then the PIN on the members' keypad, made and typed once more. The matching
+ * PIN creates the family and opens the Face ID offer, then setup. A wrong code or name found then goes back
+ * to its step, keeping everything else and the PIN, so Continue there creates the family without asking again.
  */
 type Step = "invite" | "names" | "pin";
 
@@ -35,11 +36,12 @@ export function StartForm({art}: {art: ReactNode}) {
   const [invite, setInvite] = useState("");
   const [familyName, setFamilyName] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [madePin, setMadePin] = useState("");
   const [problem, setProblem] = useState<{step: Step; error: string} | null>(null);
   const [pending, start] = useTransition();
 
   // a new step starts at the top, and a screen reader starts at its title. The title takes focus rather than a
-  // field: focus that arrives after the code check is outside the tap, so iOS would focus without a keyboard.
+  // field: focus that arrives after the server answers is outside the tap, so iOS would focus without a keyboard.
   const shown = useRef(step);
   useEffect(() => {
     if (shown.current === step) return;
@@ -56,25 +58,6 @@ export function StartForm({art}: {art: ReactNode}) {
     setStep(at);
   }
 
-  function checkCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    start(async () => {
-      const data = new FormData();
-      data.set("invite", invite);
-      const result = await tryAuthAction(() => checkInvite({}, data));
-      if (result?.error) return refuse(result.error, "invite");
-      setProblem(null);
-      setStep("names");
-    });
-  }
-
-  function saveNames(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!familyName.trim() || !displayName.trim()) return refuse("invalidName", "names");
-    setProblem(null);
-    setStep("pin");
-  }
-
   async function create(pin: string): Promise<AuthResult | void> {
     const data = pinForm(pin);
     data.set("invite", invite);
@@ -83,8 +66,22 @@ export function StartForm({art}: {art: ReactNode}) {
     // success redirects to the Face ID offer; MakePin names any other refusal under the slots
     const result = await startFamily({}, data);
     const back = result.error ? NAME_STEP[result.error] : undefined;
-    if (back) return refuse(result.error!, back);
-    return result;
+    if (!back) return result;
+    setMadePin(pin);
+    return refuse(result.error!, back);
+  }
+
+  function next(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step === "names" && (!familyName.trim() || !displayName.trim())) return refuse("invalidName", "names");
+    setProblem(null);
+    if (!madePin) return setStep(step === "names" ? "pin" : "names");
+    start(async () => {
+      const result = await tryAuthAction(() => create(madePin));
+      if (!result?.error) return;
+      setMadePin("");
+      refuse(result.error, step);
+    });
   }
 
   if (step === "pin") {
@@ -110,7 +107,7 @@ export function StartForm({art}: {art: ReactNode}) {
       <PageTitle title={names ? t("familyStepTitle") : setup("startTitle")}
         className="pt-6 pointer-coarse:[main:has(input:focus)_&]:pt-4 pointer-coarse:[main:has(input:focus)_&_h1]:text-sheet-title" />
       <p className={cn("px-edge pt-2 text-lead text-snow-white", hideWhileTyping)}>{names ? t("familyStepLead") : setup("startLead")}</p>
-      <form key={step} id={id} onSubmit={names ? saveNames : checkCode}
+      <form key={step} id={id} onSubmit={next}
         className="flex flex-col gap-3 px-edge pt-6 pb-4 pointer-coarse:[main:has(input:focus)_&]:pt-4 pointer-coarse:[main:has(input:focus)_&]:pb-0">
         <Card className="flex flex-col gap-4 pointer-coarse:[main:has(input:focus)_&]:gap-3 pointer-coarse:[main:has(input:focus)_&]:p-4">
           {names ? <>
