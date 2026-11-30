@@ -4,7 +4,7 @@ import {processListPhoto} from "../photo-storage";
 import {TITLE_LIMIT} from "../validation";
 import {checkLinkHost, fetchPreview, type PreviewNetwork} from "./http";
 import {botWall, readProductMetadata} from "./metadata";
-import {storeFor} from "./store";
+import {productName, storeFor} from "./store";
 import {storeImageFor, type StoreImage} from "./store-pages";
 import {cleanLink, cleanPageLink, parseLink, relatedLink, urlHostname} from "./url";
 
@@ -36,22 +36,29 @@ const site = (url: URL) => urlHostname(url).split(".").slice(-2).join(".");
 
 type ImageRules = Partial<Omit<StoreImage, "url" | "more">>;
 
+/** Why a picture was not copied, for the log line: never the address or anything about the item. */
+type ImageMiss = "no answer" | "refused" | "not an image" | "placeholder" | "unreadable";
+type CopiedImage = {image: Buffer; miss?: undefined} | {image?: undefined; miss: ImageMiss};
+
 async function copyImage(
   source: string | undefined, page: URL, signal: AbortSignal, network?: PreviewNetwork, rules: ImageRules = {},
-) {
-  if (!source || signal.aborted) return undefined;
+): Promise<CopiedImage> {
+  if (!source || signal.aborted) return {miss: "unreadable"};
   try {
     const image = relatedLink(source, page);
     const {response} = await fetchPreview(image, signal, "image", network);
-    if (response?.status !== 200 || response.contentType?.startsWith("text/")) return undefined;
-    if (rules.type && !rules.type.test(response.contentType ?? "")) return undefined;
+    if (!response) return {miss: "no answer"};
+    if (response.status !== 200) return {miss: "refused"};
+    if (response.contentType?.startsWith("text/")) return {miss: "not an image"};
+    if (rules.type && !rules.type.test(response.contentType ?? "")) return {miss: "placeholder"};
     if (rules.minSide) {
       const {width = 0, height = 0} = await sharp(response.body).metadata();
-      if (Math.min(width, height) < rules.minSide) return undefined;
+      if (Math.min(width, height) < rules.minSide) return {miss: "placeholder"};
     }
-    return await processListPhoto(response.body);
+    return {image: await processListPhoto(response.body)};
   } catch {
     // A missing, unsafe or unreadable image leaves an otherwise valid card intact.
+    return {miss: "unreadable"};
   }
 }
 
@@ -72,28 +79,34 @@ export async function resolveLinkPreview(input: string, network?: PreviewNetwork
   const readable = response?.status === 200 && html.length >= 100 && !wall &&
     (!response.contentType || /(?:html|xhtml)/i.test(response.contentType));
   const metadata = readable ? readProductMetadata(html, pageUrl) : undefined;
-  let image = await copyImage(metadata?.image, pageUrl, signal, network, {minSide: 16});
+  let image = (await copyImage(metadata?.image, pageUrl, signal, network, {minSide: 16})).image;
   let picture: string | undefined = image ? metadata?.imageSource : undefined;
+  let fallback: ImageMiss | undefined;
   const storeImage = image ? undefined : storeImageFor(store, landed);
   for (const source of storeImage ? [storeImage.url, ...storeImage.more ?? []] : []) {
     if (signal.aborted) break;
-    image = await copyImage(source, pageUrl, signal, network, storeImage);
+    const copied = await copyImage(source, pageUrl, signal, network, storeImage);
+    image = copied.image;
+    fallback = signal.aborted ? undefined : copied.miss;
     if (image) {
       picture = "store-image";
       break;
     }
   }
   const favicon = !image && store.icon === "store"
-    ? await copyImage(metadata?.icon, pageUrl, signal, network)
+    ? (await copyImage(metadata?.icon, pageUrl, signal, network)).image
     : undefined;
   console.info("Link preview", JSON.stringify({
     host: urlHostname(landed),
     outcome: pageOutcome ?? (metadata?.title || metadata?.price || metadata?.brand || image ? "filled" : "no metadata"),
     picture: picture ?? "none",
+    // Why the store's public picture was not used, when one was tried: a refusal, or its placeholder for an unknown product.
+    ...(!image && storeImage && {fallback: fallback ?? "timeout"}),
   }));
   return {
     url: cleanLink(landed),
-    title: previewText(metadata?.title) ?? previewText(sharedTitle) ?? previewText(store.title),
+    title: previewText(productName(metadata?.title, store.name)) ?? previewText(productName(sharedTitle, store.name)) ??
+      previewText(store.title),
     price: metadata?.price ?? null,
     store: store.name,
     icon: store.icon,
@@ -114,7 +127,7 @@ export async function linkPreviewFromUrl(input: string, network?: PreviewNetwork
   const store = storeFor(url);
   return {
     url: cleanLink(url),
-    title: previewText(sharedTitle) ?? previewText(store.title),
+    title: previewText(productName(sharedTitle, store.name)) ?? previewText(store.title),
     price: null,
     store: store.name,
     icon: store.icon,

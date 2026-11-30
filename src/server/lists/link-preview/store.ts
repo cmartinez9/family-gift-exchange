@@ -15,12 +15,33 @@ function words(value = "") {
     : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
+/** Amazon's own shops, by country, and its short-link hosts. */
+const amazonHost = /(?:^|\.)(?:amazon\.(?:com|ca|com\.mx|com\.br|co\.uk|ie|de|fr|it|es|nl|se|pl|com\.be|com\.tr|ae|sa|eg|in|sg|com\.au|co\.jp)|a\.co|amzn\.(?:to|eu|asia))$/;
+
+/** Amazon titles a page, and its app shares a product, as "Amazon.com: <name> : <department>". */
+const amazonTitle = /^amazon(?:\.[a-z]{2,3}){1,2}\s*:\s*(.+?)(?:\s+:\s+[^:]+)?$/i;
+/** What a Share button says around a link when it names no product. */
+const noName = /^(?:check (?:this|it) out|check out this (?:deal|product|item|find|listing)|look (?:at )?what i found|i found this|shared? (?:from|via) [^!.:]+)(?: (?:on|at|from) [\w .&'’-]+)?[\s!.:]*$/i;
+
+/**
+ * A product's name from a page title or shared words, or none when the words only name the store (Amazon's
+ * own "Amazon.com") or only invite a look. Amazon's "Amazon.com: … : Electronics" keeps just the product.
+ */
+export function productName(value: string | null | undefined, store: string) {
+  let text = value?.trim();
+  if (!text) return undefined;
+  text = amazonTitle.exec(text)?.[1].trim() ?? text;
+  const plain = text.toLowerCase().replace(/^www\./, "");
+  if (noName.test(text) || plain === store.toLowerCase() || /^amazon(?:\.[a-z]{2,3}){0,2}$/.test(plain)) return undefined;
+  return text;
+}
+
 export function storeFor(url: URL) {
   const host = urlHostname(url);
   const slug = url.pathname.split("/").filter(Boolean);
   const on = (domain: string) => host === domain || host.endsWith(`.${domain}`);
   const page = url.pathname;
-  if (on("amazon.com") || on("a.co") || on("amzn.to")) {
+  if (amazonHost.test(host)) {
     const product = /(?:\/([a-z\d][^/]*)\/)?(?:dp|gp\/product|gp\/aw\/d)\/([a-z\d]{10})(?:\/|$)/i.exec(page);
     const title = product?.[1] === "aw" || product?.[1] === "gp" ? "" : words(product?.[1]);
     return {name: "Amazon", icon: "amazon", title, productId: product?.[2].toUpperCase()};

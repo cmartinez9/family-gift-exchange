@@ -36,7 +36,8 @@ export async function loadPersonList(viewer: Viewer, personId: string): Promise<
       return value ? [{field, value}] : [];
     }),
     items: list.items.map((item) => ({
-      id: item.id, title: item.title, store: item.store, price: item.price, note: item.note,
+      // A thing named only by its store ("Amazon") does not repeat the store's name under it.
+      id: item.id, title: item.title, store: item.unnamed ? null : item.store, price: item.price, note: item.note,
       photo: item.hasPhoto ? "photo" : item.hasIcon ? "icon" : null,
     })),
   }};

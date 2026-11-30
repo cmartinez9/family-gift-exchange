@@ -384,6 +384,8 @@ The one pine page for your person, wherever you open them: the end of the reveal
 ### Gift item
 A 72px picture (18px corners), the item title, the store and price, then one of: a note on a track, a status line ("Someone is getting this"), an action ("I'm getting this", 48px ink pill), or a budget measure. On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
 
+A link the store told little about is never a warning. On My list it stays an ordinary yarn-white card: with no picture, its missing-picture tile (tone-on-tone knit with a white camera disc) is the tap target that adds a photo, and the rest of the card opens the edit sheet. With no product name, the title is the store's name alone ("Amazon", never "Something from Amazon") and a muted line under it invites the rest ("Tap to add its name and price"); the sheet's name field starts empty and says the store didn't share it. On someone else's list the same thing shows the store's name with an underlined "See it at Amazon", not the store twice.
+
 ### Adding a thing
 See [Wishlists and gifts](../README.md#wishlists-and-gifts) for the list and onboarding flows. Do not read the clipboard automatically; the person initiates the paste.
 

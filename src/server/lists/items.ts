@@ -29,8 +29,6 @@ type ItemServices = {
    * alone, and its store page is read afterwards.
    */
   later?: (task: () => Promise<void>) => void;
-  /** Supplies the missing-name fallback for item saves; see untitled.ts. */
-  untitled?: (store: string) => string;
 };
 type PreviewFields = {
   title?: string;
@@ -44,7 +42,10 @@ type PreviewFields = {
   pending?: number;
   titleEdited?: boolean;
   priceEdited?: boolean;
-  /** The name given when the preview found none ("Something from UNIQLO"); a later product name replaces it. */
+  /**
+   * The name given when the preview found none: the store's name alone ("Amazon"). A later product name
+   * replaces it. Items saved before carry the older "Something from Amazon" here.
+   */
   untitled?: string;
 };
 
@@ -64,13 +65,25 @@ function readPreview(value: Item["preview"]): PreviewFields {
   };
 }
 
+/**
+ * A link item still named only by its store, because no product name was found and the owner has not given
+ * one. Its title shows as the store's name alone, including for items saved as "Something from Amazon".
+ */
+function unnamedLink(item: Item, preview: PreviewFields) {
+  return item.kind === "link" && Boolean(item.store) && !preview.titleEdited &&
+    (item.title === preview.untitled || item.title === item.store);
+}
+
 export function projectItem(item: Item, now = Date.now()) {
   const preview = readPreview(item.preview);
   const pending = preview.pending;
+  const unnamed = unnamedLink(item, preview);
   return {
     id: item.id,
     kind: item.kind,
-    title: item.title,
+    title: unnamed ? item.store! : item.title,
+    /** No product name: the owner can add one; a giver sees the store and its link. */
+    unnamed,
     note: item.note,
     url: safeStoredLink(item.url),
     price: item.price,
@@ -148,8 +161,9 @@ function previewFields(preview: LinkPreview, iconKey?: string, imageSource?: Pre
   };
 }
 
-function untitledName(store: string, services: ItemServices) {
-  return [...(services.untitled?.(store) ?? store)].slice(0, TITLE_LIMIT).join("");
+/** An item whose link gives no product name is named by its store alone ("Amazon"), in every language. */
+function untitledName(store: string) {
+  return [...store].slice(0, TITLE_LIMIT).join("");
 }
 
 export async function addListItem(viewer: ListViewer, ownerId: string, input: AddItemInput, services: ItemServices = {}) {
@@ -172,7 +186,7 @@ export async function addListItem(viewer: ListViewer, ownerId: string, input: Ad
     const imageKey = await prepareItemPhoto(photos, input.upload, preview);
     const iconKey = imageKey ? undefined : await photos.save(preview?.favicon);
     const untitled = preview && !preview.title && !fields.title
-      ? untitledName(preview.store, services)
+      ? untitledName(preview.store)
       : undefined;
     const result = await withFamily(viewer.familyId, async (tx) => {
       // Serializes additions and ordering changes for this owner's list.
@@ -272,8 +286,10 @@ async function changeListItem(
         item.title === oldPreview.untitled);
       const usePreviewTitle = automaticTitle && (fields.title === undefined ||
         (newLink !== undefined && fields.title === item.title));
-      const untitled = usePreviewTitle && preview && !preview.title && newLink !== undefined
-        ? untitledName(preview.store, services) : undefined;
+      // A refresh that still finds no name also renames an item saved as "Something from Amazon" to "Amazon".
+      const stillUntitled = newLink === undefined && oldPreview.untitled !== undefined && item.title === oldPreview.untitled;
+      const untitled = usePreviewTitle && preview && !preview.title && (newLink !== undefined || stillUntitled)
+        ? untitledName(preview.store) : undefined;
       const suggestedTitle = usePreviewTitle ? preview?.title ?? untitled : undefined;
       // Preserve ownership markers on every preview replacement: a title matching the store default
       // or an intentionally cleared price must stay protected through deferred fills and later refreshes.
@@ -286,7 +302,7 @@ async function changeListItem(
         imageSource,
         titleEdited: oldPreview.titleEdited || (oldPreview.pending !== undefined && fields.title !== undefined && !usePreviewTitle),
         priceEdited: oldPreview.priceEdited || (oldPreview.pending !== undefined && fields.price !== undefined),
-        untitled: newLink === undefined ? oldPreview.untitled : untitled,
+        untitled: untitled ?? (newLink === undefined ? oldPreview.untitled : undefined),
       } : undefined;
       const suggestedPrice = !oldPreview.priceEdited && item.price === (oldPreview.price ?? null)
         ? preview?.price ?? undefined : undefined;

@@ -101,28 +101,36 @@ describe("saving a pasted link at once", () => {
     expect(save.files.size).toBe(0);
   });
 
-  it("names a link without a product name in the adder's language until the page gives one", async () => {
+  it("names a link without a product name by its store alone until the page or the owner gives one", async () => {
     const link = "https://www.uniqlo.com/us/en/products/E478965-000/00";
     const uniqlo = (title: string | null) => ({
       url: link, title, price: null, store: "UNIQLO", icon: "uniqlo", productId: "478965",
     } satisfies LinkPreview);
     const save = instantSave();
-    const services = {...save.services, untitled: (store: string) => `Algo de ${store}`};
     save.resolve.mockImplementationOnce(async () => uniqlo(null));
-    const unnamed = await addListItem(owner, ownerId, {kind: "link", link}, services);
-    expect(unnamed).toMatchObject({title: "Algo de UNIQLO", store: "UNIQLO", pictureComing: true});
+    const unnamed = await addListItem(owner, ownerId, {kind: "link", link}, save.services);
+    expect(unnamed).toMatchObject({title: "UNIQLO", store: "UNIQLO", pictureComing: true, unnamed: true});
     await save.runLater();
-    expect((await getWishlist(owner, ownerId)).items.find(({id}) => id === unnamed.id)).toMatchObject({title: "Algo de UNIQLO"});
-    // A later read that finds the product's name replaces the stand-in, as it would the store's name.
+    const listed = async (id: string) => (await getWishlist(owner, ownerId)).items.find((item) => item.id === id);
+    expect(await listed(unnamed.id)).toMatchObject({title: "UNIQLO", unnamed: true});
+    // A later read that finds the product's name replaces the stand-in.
     await refreshListItem(owner, ownerId, unnamed.id, {resolve: async () => uniqlo("Soft Knit Fleece Jacket")});
-    expect((await getWishlist(owner, ownerId)).items.find(({id}) => id === unnamed.id))
-      .toMatchObject({title: "Soft Knit Fleece Jacket"});
+    expect(await listed(unnamed.id)).toMatchObject({title: "Soft Knit Fleece Jacket", unnamed: false});
 
-    const named = await addListItem(owner, ownerId, {kind: "link", link, title: "Fleece for Leo"}, services);
-    expect(named.title).toBe("Fleece for Leo");
+    // An item saved before as "Something from UNIQLO" shows as "UNIQLO", until its owner names it.
+    const older = await addListItem(owner, ownerId, {kind: "link", link}, {...save.services, later: undefined, resolve: async () => uniqlo(null)});
+    const olderPreview = (await stored(older.id)).preview;
+    await withFamily(familyId, (tx) => tx.update(items).set({
+      title: "Something from UNIQLO", preview: {...olderPreview, untitled: "Something from UNIQLO"},
+    }).where(and(eq(items.familyId, familyId), eq(items.id, older.id))));
+    expect(await listed(older.id)).toMatchObject({title: "UNIQLO", unnamed: true});
+    await editListItem(owner, ownerId, older.id, {title: "Fleece for Leo"});
+    expect(await listed(older.id)).toMatchObject({title: "Fleece for Leo", unnamed: false});
+
+    const named = await addListItem(owner, ownerId, {kind: "link", link, title: "Fleece for Leo"}, save.services);
+    expect(named).toMatchObject({title: "Fleece for Leo", unnamed: false});
     expect((await stored(named.id)).preview).not.toHaveProperty("untitled");
-    await removeListItem(owner, ownerId, unnamed.id, {storage: save.services.storage});
-    await removeListItem(owner, ownerId, named.id, {storage: save.services.storage});
+    for (const id of [unnamed.id, older.id, named.id]) await removeListItem(owner, ownerId, id, {storage: save.services.storage});
   });
 
   it("keeps what the owner typed and anything they changed while the page loaded", async () => {

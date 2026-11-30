@@ -181,7 +181,9 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await page.reload();
     // 4.1: My list
     const crosswords = page.getByRole("article", {name: "Large Print Crosswords, Vol. 2"});
-    await expect(crosswords.getByText(lists.noPicture.replace("{store}", "amazon.com"))).toBeVisible();
+    // an ordinary card whose knit tile adds a photo; no warning, and no gold card on My list
+    await expect(crosswords.getByLabel(lists.addPhotoOf.replace("{title}", "Large Print Crosswords, Vol. 2"))).toBeAttached();
+    await expect(page.locator('main [data-tone="next"]')).toHaveCount(0);
     await shoot(page, "f4-4_1-my-list");
 
     // 4.5: edit in a sheet

@@ -95,11 +95,11 @@ function linkForm(signed: boolean) {
 
 describe.each(["onboarding", "list"] as const)("saving from %s", (path) => {
   it.each([
-    {locale: "en", title: "Something from UNIQLO", signed: false},
-    {locale: "es", title: "Algo de UNIQLO", signed: false},
-    {locale: "en", title: "Something from UNIQLO", signed: true},
-    {locale: "es", title: "Algo de UNIQLO", signed: true},
-  ] as const)("saves $locale fallback with signed preview: $signed", async ({locale, title, signed}) => {
+    {locale: "en", title: "UNIQLO", signed: false},
+    {locale: "es", title: "UNIQLO", signed: false},
+    {locale: "en", title: "UNIQLO", signed: true},
+    {locale: "es", title: "UNIQLO", signed: true},
+  ] as const)("saves $locale fallback as the store's name alone with signed preview: $signed", async ({locale, title, signed}) => {
     server.locale = locale;
     const form = linkForm(signed);
     const result = path === "onboarding"
@@ -115,9 +115,9 @@ describe.each(["onboarding", "list"] as const)("saving from %s", (path) => {
 });
 
 it.each([
-  {locale: "en", title: "Something from UNIQLO", submittedTitle: undefined, pending: false},
-  {locale: "es", title: "Algo de UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: false},
-  {locale: "en", title: "Something from UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: true},
+  {locale: "en", title: "UNIQLO", submittedTitle: undefined, pending: false},
+  {locale: "es", title: "UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: false},
+  {locale: "en", title: "UNIQLO", submittedTitle: "Crew Neck T-Shirt", pending: true},
 ] as const)("replaces an automatic title on a new unnamed link ($locale, pending: $pending)", async ({locale, title, submittedTitle, pending}) => {
   server.locale = locale;
   const previous = {...preview, url: "https://www.uniqlo.com/us/en/products/E422992-000/00", title: "Crew Neck T-Shirt", productId: "422992"};
@@ -131,6 +131,13 @@ it.each([
   expect(saved).toMatchObject({title, url: link, preview: {untitled: title}});
   await refreshListItem(ana, "ana", saved!.id, {resolve: async () => ({...preview, title: "Soft Knit Fleece Jacket"})});
   expect(saved?.title).toBe("Soft Knit Fleece Jacket");
+});
+
+it("renames an item saved as \"Something from UNIQLO\" to the store's name when a refresh still finds no name", async () => {
+  await addListItem(ana, "ana", {kind: "link", link}, {resolve: async () => preview});
+  saved = {...saved!, title: "Something from UNIQLO", preview: {...saved!.preview, untitled: "Something from UNIQLO"}};
+  await refreshListItem(ana, "ana", saved.id, {resolve: async () => preview});
+  expect(saved).toMatchObject({title: "UNIQLO", preview: {untitled: "UNIQLO"}});
 });
 
 it.each([

@@ -81,7 +81,8 @@ test.afterEach(async ({}, info) => {
 
 for (const locale of ["en", "es"] as const) {
   const {lists, getIn} = locale === "en" ? en : es;
-  const title = locale === "en" ? "Something from UNIQLO" : "Algo de UNIQLO";
+  // No translated "Something from …": the store's name alone, in every language.
+  const title = "UNIQLO";
   test(`${locale}: list saves an unnamed UNIQLO link before and after preview`, async ({page}) => {
     await start(page, locale);
     for (const signed of [false, true]) {
@@ -96,7 +97,7 @@ for (const locale of ["en", "es"] as const) {
     }
   });
   for (const signed of [false, true]) {
-    test(`${locale}: onboarding saves localized fallback with ${signed ? "signed preview" : "immediate save"}`, async ({page}) => {
+    test(`${locale}: onboarding saves the store-name fallback with ${signed ? "signed preview" : "immediate save"}`, async ({page}) => {
       await start(page, locale);
       await page.goto(`/${locale}/welcome/list`);
       await page.getByLabel(getIn.paste.field).fill(uniqlo());
@@ -149,7 +150,7 @@ test("UNIQLO plain link recovers a picture and an unavailable explicit color nev
   for (const [index, color] of [undefined, "69", "56"].entries()) {
     await addFromList(page, "en", uniqlo("475296", color), true);
     const row = (await stored())[index];
-    expect(row.title).toBe("Something from UNIQLO");
+    expect(row.title).toBe("UNIQLO");
     if (color === "56") expect(row.imageKey).toBeNull();
     else {
       expect(row.imageKey).toBeTruthy();

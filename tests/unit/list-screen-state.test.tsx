@@ -557,9 +557,34 @@ it("shows a link saved before its page loaded as on its way, then as the item on
   }
 });
 
-it("asks for a photo once a link's wait ends without one", async () => {
+it("offers a photo from an ordinary card once a link's wait ends without one", async () => {
   items = [{id: "socks", kind: "link", title: "wool socks", note: null, price: null, store: "shop.example.com", url: "https://shop.example.com/wool-socks"}];
   await render();
   expect(container.querySelector("[data-picture-coming]")).toBeNull();
-  expect(container.textContent).toContain("Couldn’t get a picture from shop.example.com.");
+  // No warning card: the card keeps its usual colour and words, and its knit tile picks a photo.
+  expect(container.querySelector("[data-item]")?.getAttribute("data-tone")).toBe("info");
+  expect(container.querySelector('[data-tone="next"]')).toBeNull();
+  expect(container.textContent).not.toContain("Couldn’t get a picture");
+  const tile = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  expect(tile.getAttribute("aria-label")).toBe("Add a photo of wool socks");
+  expect(tile.accept).toBe("image/*");
+  expect(container.textContent).toContain("shop.example.com");
+});
+
+it("names a link its store told nothing about by the store alone, and invites its name and price", async () => {
+  items = [{
+    id: "amazon", kind: "link", title: "Amazon", note: null, price: null, store: "Amazon",
+    url: "https://www.amazon.com/dp/B0CHWRXH8B", unnamed: true,
+  }];
+  await render();
+  const card = container.querySelector("[data-item]")!;
+  expect(card.getAttribute("data-tone")).toBe("info");
+  expect(card.querySelector("h2")?.textContent).toBe("Amazon");
+  expect(card.textContent).toBe("AmazonTap to add its name and price");
+  expect(card.textContent).not.toMatch(/Something from/);
+  expect(card.querySelector<HTMLInputElement>('input[type="file"]')?.getAttribute("aria-label")).toBe("Add a photo of Amazon");
+
+  items = [{...items[0], price: "24.00"}];
+  await render();
+  expect(container.querySelector("[data-item]")!.textContent).toBe("Amazon$24.00Tap to add its name");
 });

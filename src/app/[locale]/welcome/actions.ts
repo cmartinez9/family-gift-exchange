@@ -8,7 +8,6 @@ import {addListItem, ListError} from "@/server/lists";
 import {LinkError} from "@/server/lists/link-preview";
 import {readLinkDraft} from "@/server/lists/link-preview/draft";
 import {MAX_PHOTO_INPUT} from "@/server/lists/photo-storage";
-import {untitledLinkName} from "@/server/lists/untitled";
 
 export type FirstThingState = {added?: boolean; pictureComing?: boolean; error?: string};
 
@@ -31,7 +30,7 @@ export async function addFirstThing(ownerId: string, _: FirstThingState, form: F
       const draft = readLinkDraft(viewer, link, text(form, "draft"));
       const item = await addListItem(viewer, ownerId, {
         kind: "link", link, note: text(form, "note"),
-      }, {...(draft ? {resolve: async () => draft} : {later: after}), untitled: await untitledLinkName()});
+      }, draft ? {resolve: async () => draft} : {later: after});
       pictureComing = item.pictureComing;
     } else if (kind === "photo") {
       const file = form.get("photo");
