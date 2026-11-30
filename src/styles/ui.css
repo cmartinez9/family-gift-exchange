@@ -513,7 +513,8 @@ html:has(dialog.fge-sheet-dialog[open]) {
   view-transition-name: fge-steps;
 }
 ::view-transition-group(fge-steps) {
-  animation: none;
+  animation-duration: var(--motion-step);
+  animation-timing-function: var(--ease-page);
   z-index: 4;
 }
 ::view-transition-old(fge-steps) {
@@ -640,7 +641,7 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
  * Home's header paints the ground under the status bar for cards scrolling beneath it. While a move plays, the
  * ground there turns with the move (tokens.css), so the header leaves it alone.
  */
-:root[data-move] [data-home-header]::before {
+:root:active-view-transition [data-home-header]::before {
   display: none;
 }
 
@@ -653,6 +654,7 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
 
 /* reduced motion: every move between screens is a 160ms crossfade, the new screen over the old, and nothing slides */
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(fge-steps) { animation: none; }
   :root:not([data-move="none"])::view-transition-group(.fge-in) { z-index: 3; }
   :root:not([data-move="none"])::view-transition-group(.fge-out) { z-index: 1; }
   :root:not([data-move="none"])::view-transition-new(.fge-in),
@@ -664,6 +666,7 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
     animation: none;
   }
 }
+:root[data-motion="reduce"]::view-transition-group(fge-steps) { animation: none; }
 :root[data-motion="reduce"]:not([data-move="none"])::view-transition-group(.fge-in) { z-index: 3; }
 :root[data-motion="reduce"]:not([data-move="none"])::view-transition-group(.fge-out) { z-index: 1; }
 :root[data-motion="reduce"]:not([data-move="none"])::view-transition-new(.fge-in),
