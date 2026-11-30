@@ -1,4 +1,3 @@
-import "server-only";
 import {getTranslations} from "next-intl/server";
 import type {Viewer} from "@/server/auth";
 import {myPerson} from "@/server/draw";

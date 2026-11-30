@@ -19,7 +19,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname, useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 vi.mock("next/cache", () => ({revalidatePath: vi.fn()}));
-vi.mock("server-only", () => ({}));
 vi.mock("next-intl/server", async () => {
   const {createTranslator} = await import("next-intl");
   return {getLocale: async () => navigation.locale, getFormatter: async () => ({}),
