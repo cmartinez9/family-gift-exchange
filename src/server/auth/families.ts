@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {and, asc, count, desc, eq, gt, inArray, isNull, ne, sql} from "drizzle-orm";
+import {and, asc, count, desc, eq, gt, inArray, isNull, ne, or, sql} from "drizzle-orm";
 import type {Locale} from "@/i18n/routing";
 import type {FamilyTransaction} from "../db/database";
 import {claims, exchanges, families, households, keepApart, participants, people} from "../db/schema";
@@ -74,6 +74,7 @@ export async function waitingPinResets(tx: FamilyTransaction, viewer: Viewer) {
     .where(and(
       eq(pinResetRequests.familyId, viewer.familyId), isNull(pinResetRequests.answeredAt),
       ne(pinResetRequests.personId, viewer.personId), isNull(people.removedAt), isNull(people.helperId),
+      or(ne(people.role, "organizer"), eq(people.needsNewKey, false)),
     ))
     .orderBy(pinResetRequests.personId, desc(pinResetRequests.requestedAt))
     .then((rows) => rows.sort((a, b) => b.at.getTime() - a.at.getTime()));

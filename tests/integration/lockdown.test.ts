@@ -6,8 +6,8 @@ import {afterEach, expect, it, vi} from "vitest";
 import {requireIssuedKey} from "../helpers/issued-key";
 import {withFamily} from "../../src/server/db/client";
 import {families, people} from "../../src/server/db/schema";
-import {createFamily, changeCoOrganizer, saveMember} from "../../src/server/auth/families";
-import {issueKey, issueOrganizerKey, markKeySent, redeemKey, signInWithPin, type Device, type KeyKind} from "../../src/server/auth/access";
+import {createFamily, changeCoOrganizer, saveMember, waitingPinResets} from "../../src/server/auth/families";
+import {issueKey, issueOrganizerKey, markKeySent, redeemKey, requestPinReset, signInWithPin, type Device, type KeyKind} from "../../src/server/auth/access";
 import {account, disputeEvent, endSessions} from "../../src/server/auth/security";
 import {authEvents, passkeys, personalKeys, pinCredentials, sessionDisputes, sessions} from "../../src/server/auth/schema";
 import {digest, findViewer, parseSession, secret} from "../../src/server/auth/session";
@@ -318,6 +318,35 @@ it("preserves known-phone PIN recovery and previous device restrictions through 
   await expect(f.login(member.id, device(), f.at(6))).resolves.toEqual({error: "newDevicesLocked"});
   const returned = (await f.login(member.id, member.phone, f.at(6))).session!;
   await expect(resolve(returned.cookie)).resolves.toMatchObject({personId: member.id});
+});
+
+it("omits operator-only PIN reset requests after lockdown while keeping member requests", async () => {
+  const f = await fixture();
+  const co = await f.add("Co-organizer");
+  await tx(f.familyId, (t) => changeCoOrganizer(t, f.viewer, co.id, f.at(1)));
+  const coViewer = (await resolve(co.session!.cookie))!;
+  const intruder = (await f.login(f.viewer.personId, device(), f.at(3))).session!;
+  const member = await f.add("Recent member", true, f.at(4));
+  for (const personId of [f.viewer.personId, member.id]) {
+    await expect(tx(f.familyId, (t) => requestPinReset(t, f.familyId, personId, device(), f.at(5))))
+      .resolves.toEqual({success: "resetRequested"});
+  }
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, coViewer)))
+    .resolves.toEqual(expect.arrayContaining([
+      {personId: f.viewer.personId, name: "Organizer", at: f.at(5)},
+      {personId: member.id, name: "Recent member", at: f.at(5)},
+    ]));
+  const [{id: eventId}] = await tx(f.familyId, (t) => t.select().from(authEvents).where(and(
+    eq(authEvents.sessionId, intruder.id), eq(authEvents.kind, "newDevice"),
+  )));
+  await expect(tx(f.familyId, (t) => disputeEvent(t, f.viewer, eventId, f.at(9)))).resolves.toBe("lockdown");
+  const returned = (await f.login(co.id, co.phone, f.at(10))).session!;
+  const viewer = (await resolve(returned.cookie))!;
+  await expect(f.issue(viewer, f.viewer.personId, "reset", f.at(10)))
+    .resolves.toEqual({error: "operatorRecovery"});
+  await expect(f.login(member.id, member.phone, f.at(10))).resolves.toEqual({error: "needsNewKey"});
+  await expect(tx(f.familyId, (t) => waitingPinResets(t, viewer)))
+    .resolves.toEqual([{personId: member.id, name: "Recent member", at: f.at(5)}]);
 });
 
 it("keeps an unchanged co-organizer appointment's original grant time through lockdown", async () => {
