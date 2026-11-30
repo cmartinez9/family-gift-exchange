@@ -8,10 +8,11 @@ import en from "../../messages/en.json";
 import es from "../../messages/es.json";
 import type {Prepared} from "../../src/app/[locale]/family/actions";
 
-const {prepareKey, sentKey} = vi.hoisted(() => ({prepareKey: vi.fn(), sentKey: vi.fn()}));
+const {prepareKey, sentKey, refresh} = vi.hoisted(() => ({prepareKey: vi.fn(), sentKey: vi.fn(), refresh: vi.fn()}));
 vi.mock("../../src/app/[locale]/family/actions", () => ({prepareKey, sentKey}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
+  useRouter: () => ({refresh}),
 }));
 
 const {KeysList} = await import("../../src/app/[locale]/family/keys/key-row");
@@ -48,6 +49,7 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   prepareKey.mockReset();
   sentKey.mockReset();
+  refresh.mockReset();
   vi.spyOn(window, "print").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", () => ({matches: true, addEventListener() {}, removeEventListener() {}}));
   Element.prototype.animate ??= function () {
@@ -78,7 +80,11 @@ it("waits for every current card and prints its code and family address", async 
   expect(window.print).not.toHaveBeenCalled();
   await act(async () => resolve[0](key("alex")));
   expect(printButton().disabled).toBe(true);
+  // each card is prepared without refreshing Send keys; the page refreshes once, after the last card
+  expect(prepareKey.mock.calls).toEqual([["alex", "print", false, false], ["sam", "print", false, false]]);
+  expect(refresh).not.toHaveBeenCalled();
   await act(async () => resolve[1](key("sam")));
+  expect(refresh).toHaveBeenCalledOnce();
   expect(printButton().disabled).toBe(false);
   const cards = container.querySelectorAll("section li");
   expect(cards).toHaveLength(2);

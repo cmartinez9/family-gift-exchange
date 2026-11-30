@@ -14,6 +14,7 @@ import {haptic} from "@/components/ui/motion/haptic";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {PageTitle} from "@/components/ui/page-header";
 import {Sheet} from "@/components/ui/sheet";
+import {useRouter} from "@/i18n/navigation";
 import type {KeyKind} from "@/server/auth/access";
 import {activityDateFormat} from "../../sign-in/styles";
 import type {AuthResult} from "../../sign-in/actions";
@@ -87,6 +88,7 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
   const k = useTranslations("draw.keys");
   const ui = useTranslations("ui");
   const format = useFormatter();
+  const router = useRouter();
   const [pending, transition] = useTransition();
   const [prepared, setPrepared] = useState<Record<string, Prepared>>({});
   const [shown, setShown] = useState<Record<string, Prepared>>({});
@@ -171,12 +173,13 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
       for (const person of waiting) {
         let result: Prepared;
         try {
-          result = await prepareKey(person.id, "print");
+          result = await prepareKey(person.id, "print", false, false);
         } catch {
           result = {error: "unavailable"};
         }
         setPrintBatch((batch) => batch?.map((card) => card.person.id === person.id ? {...card, prepared: result} : card) ?? null);
       }
+      router.refresh();
     });
   }
 
