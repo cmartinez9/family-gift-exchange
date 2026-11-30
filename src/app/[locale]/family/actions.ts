@@ -82,8 +82,9 @@ export type Prepared = AuthResult & {
   };
 };
 
-export async function prepareKey(personId: string, kind: KeyKind, replace = false): Promise<Prepared> {
-  if (!uuidPattern.test(personId) || !["share", "qr", "print", "reset"].includes(kind) || typeof replace !== "boolean") {
+export async function prepareKey(personId: string, kind: KeyKind, replace = false, refresh = true): Promise<Prepared> {
+  if (!uuidPattern.test(personId) || !["share", "qr", "print", "reset"].includes(kind) || typeof replace !== "boolean"
+    || typeof refresh !== "boolean") {
     return {error: "unavailable"};
   }
   const viewer = await requireViewer();
@@ -94,6 +95,7 @@ export async function prepareKey(personId: string, kind: KeyKind, replace = fals
   const familyAddress = new URL(`/${result.language}/sign-in?family=${viewer.familyId}`, origin).href;
   const t = await getTranslations({locale: result.language, namespace: "auth"});
   const message = t(kind === "reset" ? "resetMessage" : "keyMessage", {name: result.name, url});
+  if (refresh && (kind === "qr" || kind === "print")) revalidatePath(`/${await getLocale()}/family/keys`);
   return {key: {
     id: result.id, kind, reused: result.reused, url, familyAddress, code: result.code, message, expiresAt: result.expiresAt.toISOString(),
     qr: kind === "qr" || kind === "print" ? await QRCode.toDataURL(url, {width: 320, margin: 4}) : undefined,

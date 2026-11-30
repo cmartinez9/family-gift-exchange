@@ -7,7 +7,7 @@ import {eq} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {aboutMe, claims, exchanges, families, items, outbox, participants, people, sizes} from "../../src/server/db/schema";
 import {issueKey} from "../../src/server/auth/access";
-import {authEvents, pinCredentials} from "../../src/server/auth/schema";
+import {authEvents, personalKeys, pinCredentials} from "../../src/server/auth/schema";
 import {hashPin} from "../../src/server/auth/pin";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {assignments, drawRuleSnapshots, practiceFamilies, questions} from "../../src/server/draw/schema";
@@ -117,6 +117,9 @@ async function family(browser: Browser, origin: string, status: "setup" | "drawn
     return `/account/notices/${event.id}`;
   }, async installHome() {
     await database.db.update(outbox).set({readAt: new Date()}).where(eq(outbox.personId, ids.Christian));
+    // every key sent, so the organizer's Home has nothing left to ask before the install card
+    for (const name of ["Marta", "Christopher"] as const) await keyFor(name);
+    await database.db.update(personalKeys).set({sentAt: new Date()}).where(eq(personalKeys.familyId, familyId));
     return "/";
   }, async changedGift() {
     const gift = gifts[1];

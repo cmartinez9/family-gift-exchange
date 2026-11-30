@@ -39,7 +39,10 @@
     "resetButton": "{count, plural, one {Send {name} a new key} other {See who asked}}",
     "questionTitle": "A question for you",
     "questionLead": "{count, plural, one {Someone has a question for you. Only they see your answer.} other {Someone has # questions for you. Only they see your answers.}}",
-    "questionButton": "Answer"
+    "questionButton": "Answer",
+    "keysTitle": "{count, plural, one {{name}’s key isn’t sent yet} other {# keys aren’t sent yet}}",
+    "keysLead": "Names are drawn. Each person opens their own key.",
+    "keysButton": "Send keys"
   },
   "ui": {
     "tabs": {
@@ -931,11 +934,14 @@
     "keys": {
       "lead": "Each person gets their own key, in their own chat.",
       "tellFamily": "Tell the family",
+      "finishLater": "Finish later",
+      "laterHint": "Not ready to send them all? Home keeps the rest for you.",
       "chatLead": "A ready-made message for your family chat. It never says who has whom.",
       "addressHint": "For coming back later without a key.",
       "yourMessage": "Your message",
       "shareHint": "Your phone’s own share menu opens: pick {name}’s chat.",
       "notSentYet": "Not sent yet",
+      "sentChip": "Sent",
       "sendAgain": "Send again",
       "sameKey": "Same key as before. It still works, and {name} isn’t notified again.",
       "replaceKey": "Make a new key instead",

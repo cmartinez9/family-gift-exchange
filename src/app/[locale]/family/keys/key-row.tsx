@@ -14,6 +14,7 @@ import {haptic} from "@/components/ui/motion/haptic";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {PageTitle} from "@/components/ui/page-header";
 import {Sheet} from "@/components/ui/sheet";
+import {useRouter} from "@/i18n/navigation";
 import type {KeyKind} from "@/server/auth/access";
 import {activityDateFormat} from "../../sign-in/styles";
 import type {AuthResult} from "../../sign-in/actions";
@@ -87,6 +88,7 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
   const k = useTranslations("draw.keys");
   const ui = useTranslations("ui");
   const format = useFormatter();
+  const router = useRouter();
   const [pending, transition] = useTransition();
   const [prepared, setPrepared] = useState<Record<string, Prepared>>({});
   const [shown, setShown] = useState<Record<string, Prepared>>({});
@@ -96,12 +98,20 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
   const [qr, setQr] = useState<string | null>(null);
   const [printBatch, setPrintBatch] = useState<Array<{person: KeyPerson; prepared?: Prepared}> | null>(null);
   const overlayOpener = useRef<HTMLElement | null>(null);
+  const sendAgain = useRef(new Map<string, HTMLButtonElement>());
+  const closedRow = useRef<string | null>(null);
   const waiting = people.filter(({joined}) => !joined);
   const qrIndex = people.findIndex(({id}) => id === qr);
   const qrPerson = people[qrIndex];
   const nextQr = qrPerson && people.slice(qrIndex + 1).find(({joined}) => !joined);
   const printReady = !pending && !!printBatch?.length && printBatch.every(({prepared}) =>
     prepared?.key?.qr && prepared.key.code && prepared.key.familyAddress);
+
+  useEffect(() => {
+    if (pending || !closedRow.current) return;
+    sendAgain.current.get(closedRow.current)?.focus({preventScroll: true});
+    closedRow.current = null;
+  }, [pending]);
 
   function prepare(person: KeyPerson, kind: KeyKind, into: "row" | "overlay" = "row", replace = false) {
     if (into === "row") setFeedback((all) => ({...all, [person.id]: {}}));
@@ -120,6 +130,11 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
     if (result.success) {
       haptic("success");
       setSent((all) => new Set(all).add(person.id));
+      // a sent row closes: it reads Sent, with Send again, never Sent beside an open message and a Send button
+      if (!person.joined) {
+        setPrepared((all) => ({...all, [person.id]: {}}));
+        closedRow.current = person.id;
+      }
     }
   }
 
@@ -158,12 +173,13 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
       for (const person of waiting) {
         let result: Prepared;
         try {
-          result = await prepareKey(person.id, "print");
+          result = await prepareKey(person.id, "print", false, false);
         } catch {
           result = {error: "unavailable"};
         }
         setPrintBatch((batch) => batch?.map((card) => card.person.id === person.id ? {...card, prepared: result} : card) ?? null);
       }
+      router.refresh();
     });
   }
 
@@ -190,6 +206,7 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
           <ul className="fge-rows flex flex-col">
             {people.map((person) => {
               const isSent = sent.has(person.id);
+              const open = Boolean(prepared[person.id]?.key);
               const status = person.joined ? t("status.joined") : isSent ? t("status.sent") : k("notSentYet");
               return (
                 <li key={person.id} id={`member-${person.id}`} className="flex flex-col">
@@ -208,19 +225,29 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
                           }}>{t("resetPin")}</Button>
                       )}
                     </div>
-                    {person.joined ? null : isSent && !prepared[person.id]?.key ? (
+                    {/* one control per state: Send, then the open message (its own Send it), then ✓ Sent */}
+                    {person.joined || open ? null : isSent ? (
                       <span className="flex items-center gap-1.5 rounded-pill bg-card-track px-3.5 py-2 text-body-strong text-pine">
-                        <Icon name="check" size={18} strokeWidth={2.8} />{t("status.sent")}
+                        <Icon name="check" size={18} strokeWidth={2.8} />{k("sentChip")}
                       </span>
-                    ) : null}
-                    {!person.joined && (!isSent || prepared[person.id]?.key) && (
+                    ) : (
                       <Button variant="small" icon="share" className="self-center" disabled={pending}
                         onClick={() => prepare(person, "share")}>{t("prepareKey")}</Button>
                     )}
                   </div>
-                  {isSent && !person.joined && !prepared[person.id]?.key && (
+                  {isSent && !person.joined && !open && (
                     <TextButton className="-mt-2 self-start px-0 pl-[58px] text-muted-ink max-[299px]:mt-0 max-[299px]:pl-0" disabled={pending}
+                      ref={(element) => {
+                        if (!element) return;
+                        sendAgain.current.set(person.id, element);
+                        return () => { sendAgain.current.delete(person.id); };
+                      }}
                       onClick={() => prepare(person, "share")}>{k("sendAgain")}</TextButton>
+                  )}
+                  {/* the closed row still confirms what just happened */}
+                  {!person.joined && !open && feedback[person.id]?.success && (
+                    <p role="status" className="pb-3 pl-[58px] text-body font-semibold text-muted-ink max-[299px]:pl-0">
+                      {t(`feedback.${feedback[person.id].success}` as Parameters<typeof t>[0])}</p>
                   )}
                   {!person.joined && (prepared[person.id]?.error ? <Feedback state={prepared[person.id]} /> : panel(person))}
                   {person.joined && reset?.id === person.id && (

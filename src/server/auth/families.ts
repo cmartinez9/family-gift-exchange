@@ -80,6 +80,27 @@ export async function waitingPinResets(tx: FamilyTransaction, viewer: Viewer) {
     .then((rows) => rows.sort((a, b) => b.at.getTime() - a.at.getTime()));
 }
 
+/**
+ * Home's keys card: once names are drawn, the people taking part in the draw who have not joined and
+ * whose key was never given out: no live key marked sent, printed on a card or shown as a QR code.
+ * People left out of the draw, or added after it, never count.
+ */
+export async function unsentKeys(tx: FamilyTransaction, viewer: Viewer, now: Date) {
+  if (!await isManager(tx, viewer)) return [];
+  const {familyId} = viewer;
+  const [exchange] = await currentExchangeQuery(tx, familyId);
+  if (exchange?.status !== "drawn" && exchange?.status !== "locked") return [];
+  const given = tx.select({personId: personalKeys.personId}).from(personalKeys)
+    .where(and(eq(personalKeys.familyId, familyId), eq(personalKeys.personId, people.id), gt(personalKeys.expiresAt, now),
+      isNull(personalKeys.revokedAt), or(gt(personalKeys.sentAt, new Date(0)), inArray(personalKeys.kind, ["print", "qr"]))));
+  return tx.select({id: people.id, name: people.displayName}).from(people)
+    .innerJoin(participants, and(eq(participants.familyId, people.familyId), eq(participants.exchangeId, exchange.id),
+      eq(participants.personId, people.id), eq(participants.status, "in")))
+    .leftJoin(pinCredentials, and(eq(pinCredentials.familyId, people.familyId), eq(pinCredentials.personId, people.id)))
+    .where(and(peopleOnly(familyId), isNull(people.helperId), isNull(pinCredentials.joinedAt), sql`not exists (${given})`))
+    .orderBy(people.displayName);
+}
+
 export async function readiness(tx: FamilyTransaction, viewer: Viewer, now: Date) {
   if (!await isManager(tx, viewer)) return null;
   const {familyId} = viewer;
@@ -118,6 +139,7 @@ export async function readiness(tx: FamilyTransaction, viewer: Viewer, now: Date
     exchangeId: exchange?.id ?? null,
     canSendKeys: true,
     constraintsOpen: exchange?.status === "open" || exchange?.status === "setup",
+    drawn: exchange?.status === "drawn" || exchange?.status === "locked",
   };
 }
 

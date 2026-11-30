@@ -10,9 +10,9 @@ import {HomeScreen} from "../../src/app/[locale]/_home/home-screen";
 
 const server = vi.hoisted(() => ({
   getClosedSeason: vi.fn(), getListExchangeCard: vi.fn(), listFamilyWishlists: vi.fn(), listNotifications: vi.fn(),
-  myPerson: vi.fn(), unansweredQuestionCount: vi.fn(), waitingPinResets: vi.fn(),
+  myPerson: vi.fn(), unansweredQuestionCount: vi.fn(), waitingPinResets: vi.fn(), unsentKeys: vi.fn(),
 }));
-vi.mock("@/server/auth/families", () => ({waitingPinResets: server.waitingPinResets}));
+vi.mock("@/server/auth/families", () => ({waitingPinResets: server.waitingPinResets, unsentKeys: server.unsentKeys}));
 vi.mock("@/server/db/client", () => ({withFamily: async (_id: string, action: (tx: unknown) => unknown) => action({})}));
 vi.mock("@/server/draw", () => ({myPerson: server.myPerson, unansweredQuestionCount: server.unansweredQuestionCount}));
 vi.mock("@/server/lists", () => ({
@@ -50,6 +50,7 @@ beforeEach(() => {
   server.myPerson.mockResolvedValue(null);
   server.unansweredQuestionCount.mockResolvedValue(0);
   server.waitingPinResets.mockResolvedValue([]);
+  server.unsentKeys.mockResolvedValue([]);
 });
 
 it.each(["claimed-item-changed", "pin-reset-request", "key-opened-elsewhere"] as const)(
@@ -110,4 +111,22 @@ it.each([0, 1])("prioritizes PIN resets then questions ahead of lists and notice
   }
   expect(markup).not.toContain(en.homeScreen.listTitle);
   expect(markup).not.toContain('href="/notifications"');
+});
+
+it("leads the organizer back to Send keys while drawn keys are still unsent, after a PIN reset and ahead of their empty list", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.listFamilyWishlists.mockResolvedValue([{id: "member", name: "Rowan", itemCount: 0, helperId: null}]);
+  server.unsentKeys.mockResolvedValue([{id: "relative", name: "Robin"}, {id: "cousin", name: "Sky"}]);
+  const markup = await home({...viewer, isOrganizer: true});
+  expect(markup).toContain("2 keys aren’t sent yet");
+  expect(markup).toContain('href="/family/keys"');
+  expect(markup).not.toContain(en.homeScreen.listTitle);
+
+  server.unsentKeys.mockResolvedValue([{id: "relative", name: "Robin"}]);
+  expect(await home({...viewer, isOrganizer: true})).toContain("Robin’s key isn’t sent yet");
+
+  server.waitingPinResets.mockResolvedValue([{personId: "relative", name: "Robin"}]);
+  const reset = await home({...viewer, isOrganizer: true});
+  expect(reset).toContain('href="/family/keys#member-relative"');
+  expect(reset).not.toContain(en.homeScreen.keysLead);
 });
