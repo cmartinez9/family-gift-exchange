@@ -11,7 +11,7 @@ import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items, outbox, people, sizes} from "../../src/server/db/schema";
 import {pinCredentials} from "../../src/server/auth/schema";
 import {requireIssuedKey} from "../helpers/issued-key";
-import {settled, signInWithPin, typePin} from "../helpers/pin-pad";
+import {expectHome, settled, signInWithPin, typePin} from "../helpers/pin-pad";
 
 // Getting in, onboarding, coming back, and your account (flows 1, 2, 10 and 11 of the final design).
 // Every screen is checked with axe and saved at 390 by 844 in Playwright's output directory.
@@ -208,13 +208,23 @@ test("coming back: the shared iPad, a wrong PIN, forgetting it, and a rest", asy
   await expect(page.getByRole("heading", {name: t.who.title})).toBeVisible();
 
   await signInWithPin(page, family.familyId, "Rosa", pin);
+  // a PIN sign-in opens on Home, not on You
+  await expectHome(page);
+  await page.goto("/en/account");
   await expect(page.getByRole("heading", {name: "Rosa", exact: true})).toBeVisible();
   await page.getByRole("button", {name: t.you.signOut}).click();
   await expect(page).toHaveURL(/\/en\/sign-in$/);
-  // this browser has only been Rosa here: welcome back, with Face ID
+  // this browser has only been Rosa here: welcome back; she never set up Face ID, so her PIN comes first
   await expect(page.getByRole("heading", {name: "HI ROSA!"})).toBeVisible();
-  await expect(page.getByRole("button", {name: en.auth.signInFaceId})).toBeVisible();
+  await expect(page.getByRole("button", {name: en.auth.signInFaceId})).toHaveCount(0);
+  await expect(page.getByRole("link", {name: t.back.pin, exact: true})).toBeVisible();
   await shot(page, "f10-10_1");
+
+  // The bare address must also keep a single remembered, unenrolled person on the PIN path.
+  await page.goto("/en");
+  await expect(page.getByRole("button", {name: en.auth.signInFaceId})).toHaveCount(0);
+  await expect(page.getByRole("link", {name: t.back.pin, exact: true})).toBeVisible();
+  await shot(page, "single-unenrolled-bare-address");
 
   const stranger = await browser.newContext({viewport: phone, reducedMotion: "reduce", ignoreHTTPSErrors: true});
   try {
@@ -228,6 +238,7 @@ test("coming back: the shared iPad, a wrong PIN, forgetting it, and a rest", asy
     await typePin(guess, "1115");
     await expect(guess.getByRole("heading", {name: t.locked.title})).toBeVisible();
     await expect(guess.getByRole("img", {name: "Try again in 15 minutes"})).toBeVisible();
+    await expect(guess.getByRole("button", {name: t.locked.face, exact: true})).toHaveCount(0);
     await shot(guess, "f10-10_4");
   } finally {
     await stranger.close();
@@ -274,6 +285,9 @@ test("you: settings, notices, phones, a key you didn't open, family activity", a
     await expect(page.getByRole("heading", {name: t.wasThat.title})).toBeVisible();
     await shot(page, "f11-11_5");
     await page.getByRole("button", {name: t.wasThat.notMe}).click();
+    await expect(page.getByRole("dialog", {name: t.wasThat.confirmTitle})).toBeVisible();
+    await shot(page, "f11-11_5-confirm");
+    await page.getByRole("dialog").getByRole("button", {name: t.wasThat.confirmYes, exact: true}).click();
     await expect(page.getByRole("status").filter({hasText: "That iPad is signed out"})).toBeVisible();
     await shot(page, "f11-11_6");
 
@@ -606,7 +620,7 @@ test("regression: Forgot suspends the pending PIN and correcting a digit submits
     await typePin(page, "8");
     await page.clock.runFor(300);
     await page.clock.resume();
-    await expect(page.getByRole("heading", {name: "Rosa", exact: true})).toBeVisible();
+    await expectHome(page);
     expect(submissions).toBe(1);
     await shot(page, "corrected-pin-signed-in");
   } finally {
@@ -701,7 +715,7 @@ test("regression: PIN creation and returning sign-in recover from transport fail
     await shot(page, "offline-enter-pin-retry");
     await page.context().setOffline(false);
     await typePin(page, pin);
-    await expect(page.getByRole("heading", {name: "Rosa", exact: true})).toBeVisible();
+    await expectHome(page);
   } finally {
     await page.context().setOffline(false);
     await remove(f.familyId);
@@ -803,7 +817,7 @@ test("regression: a locked PIN counts down and can be retried after the server l
     await page.screenshot({path: test.info().outputPath("expired-lock-retry.png")});
     await page.getByRole("button", {name: t.locked.retry, exact: true}).click();
     await typePin(page, pin);
-    await expect(page.getByRole("heading", {name: "Beto", exact: true})).toBeVisible();
+    await expectHome(page);
   } finally {
     await page.context().setOffline(false);
     await remove(f.familyId);
@@ -860,6 +874,8 @@ test("regression: an installed passkey stays shown as on after cookies are clear
     await page.context().clearCookies();
     await page.goto("/en");
     await page.getByRole("button", {name: en.auth.signInFaceId, exact: true}).click();
+    await expectHome(page);
+    await page.goto("/en/account");
     await expect(page.getByRole("heading", {name: "Ana", exact: true})).toBeVisible();
     await expect(page.getByRole("listitem").filter({has: page.getByText(t.you.faceId, {exact: true})})).toContainText("On for this");
     await expect(page.getByRole("link", {name: t.you.newPinGo, exact: true})).toBeVisible();
@@ -876,7 +892,7 @@ test("regression: an installed passkey stays shown as on after cookies are clear
     await page.getByRole("button", {name: t.you.signOut, exact: true}).click();
     await expect(page).toHaveURL(/\/en\/sign-in$/);
     await signInWithPin(page, f.familyId, "Ana", "5937");
-    await expect(page.getByRole("heading", {name: "Ana", exact: true})).toBeVisible();
+    await expectHome(page);
     await shot(page, "changed-account-pin-signed-in");
   } finally {
     await remove(f.familyId);

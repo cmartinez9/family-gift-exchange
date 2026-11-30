@@ -9,7 +9,7 @@ import {digest, findViewer, parseSession, secret} from "../../src/server/auth/se
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, people} from "../../src/server/db/schema";
 import {requireIssuedKey} from "../helpers/issued-key";
-import {settled, signInWithPin, signOut, typePin} from "../helpers/pin-pad";
+import {expectHome, settled, signInWithPin, signOut, typePin} from "../helpers/pin-pad";
 
 type Language = "en" | "es";
 const words = (language: Language) => language === "es" ? es : en;
@@ -69,7 +69,7 @@ async function saveAndReturn(page: Page, familyId: string, pin: string, language
   await expect(page.getByRole("heading", {name: t.face.title, exact: true})).toBeVisible();
   await signOut(page, language);
   await signInWithPin(page, familyId, "Marta", pin, language);
-  await expect(page.getByRole("heading", {name: "Marta", exact: true})).toBeVisible();
+  await expectHome(page, language);
   await shot(page, `signed-in-${pin}-${language}`);
 }
 
@@ -170,7 +170,7 @@ for (const [pin, language] of [["1987", "en"], ["1225", "es"]] as const) {
       familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
       await signOut(page, language);
       await signInWithPin(page, familyId, "Robin", pin, language);
-      await expect(page.getByRole("heading", {name: "Robin", exact: true})).toBeVisible();
+      await expectHome(page, language);
       await shot(page, `organizer-signed-in-${pin}-${language}`);
     } finally { if (familyId) await remove(familyId); }
   });
@@ -232,7 +232,7 @@ for (const language of ["en", "es"] as const) {
       await expect(page.getByRole("heading", {name: t.getIn.face.title, exact: true})).toBeVisible();
       await signOut(page, language);
       await signInWithPin(page, f.familyId, "Marta", "2512", language);
-      await expect(page.getByRole("heading", {name: "Marta", exact: true})).toBeVisible();
+      await expectHome(page, language);
     } finally { await remove(f.familyId); }
   });
 }
@@ -261,7 +261,8 @@ test("Face ID account recovery saves a year PIN and signs back in", async ({page
     await signOut(page);
     await page.goto("/en");
     await page.getByRole("button", {name: en.auth.signInFaceId, exact: true}).click();
-    await expect(page.getByRole("heading", {name: "Robin", exact: true})).toBeVisible();
+    await expectHome(page);
+    await page.goto("/en/account");
     await page.getByRole("link", {name: en.getIn.you.newPinGo, exact: true}).click();
     await typePin(page, "1987");
     await expect(page.getByRole("heading", {name: en.getIn.pin.againTitle, exact: true})).toBeVisible();
@@ -269,7 +270,7 @@ test("Face ID account recovery saves a year PIN and signs back in", async ({page
     await expect(page.getByRole("heading", {name: "Robin", exact: true})).toBeVisible();
     await signOut(page);
     await signInWithPin(page, familyId, "Robin", "1987");
-    await expect(page.getByRole("heading", {name: "Robin", exact: true})).toBeVisible();
+    await expectHome(page);
     await shot(page, "changed-year-pin-signed-in");
   } finally {
     await cdp.detach();
@@ -283,7 +284,7 @@ test("borrowed-phone setup saves a date PIN usable on the member's own phone", a
   const other = await browser.newContext({ignoreHTTPSErrors: true});
   try {
     await signInWithPin(page, f.familyId, "Robin", "4268");
-    await expect(page.getByRole("heading", {name: "Robin", exact: true})).toBeVisible();
+    await expectHome(page);
     await page.goto(f.key);
     await page.getByRole("button", {name: new RegExp(`^${en.helping.hereTitle.replace("{name}", "Marta")}`)}).click();
     await page.getByRole("button", {name: en.helping.handReady.replace("{name}", "Marta"), exact: true}).click();
@@ -295,7 +296,7 @@ test("borrowed-phone setup saves a date PIN usable on the member's own phone", a
     await shot(page, "borrowed-date-pin-saved");
     const ownPhone = await other.newPage();
     await signInWithPin(ownPhone, f.familyId, "Marta", "1225");
-    await expect(ownPhone.getByRole("heading", {name: "Marta", exact: true})).toBeVisible();
+    await expectHome(ownPhone);
     await shot(ownPhone, "borrowed-date-pin-own-phone-sign-in");
   } finally {
     await other.close();

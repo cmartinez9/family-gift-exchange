@@ -5,7 +5,7 @@ import {eq} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families} from "../../src/server/db/schema";
 import {pushSubscriptions} from "../../src/server/messages/schema";
-import {settled, signInWithPin, signOut, typePin} from "../helpers/pin-pad";
+import {expectHome, openKey, settled, signInWithPin, signOut, skipFaceId, typePin} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
 
 const pin = "1987";
@@ -90,25 +90,29 @@ test("sets up the family, joins by key, switches devices, disputes a session and
     await otherPage.goto(url);
     await expect(otherPage.getByRole("heading", {name: "This key was already opened"})).toBeVisible();
     await signInWithPin(otherPage, familyId, "Snowbit", pin);
-    await expect(otherPage.getByRole("heading", {name: "Snowbit", exact: true})).toBeVisible();
+    await expectHome(otherPage);
     await memberPage.reload();
     await memberPage.getByRole("link", {name: /signed in as you/}).click();
     await memberPage.getByRole("button", {name: "That wasn't me"}).click();
+    await expect(memberPage.getByRole("dialog").getByText(/^We'll sign out that .+ and anything linked to it\.$/)).toBeVisible();
+    await settled(memberPage);
+    await memberPage.screenshot({path: test.info().outputPath("notice-report-confirm.png")});
+    await memberPage.getByRole("dialog").getByRole("button", {name: "Yes, report it", exact: true}).click();
     await expect(memberPage.getByRole("status").filter({hasText: "was signed out"})).toBeVisible();
-    await otherPage.reload();
+    await otherPage.goto("/en/account");
     await expect(otherPage).toHaveURL(/\/en\/sign-in$/);
 
     // A known device can unlock new-device PIN sign-in after a dispute.
     await signOut(memberPage);
     await signInWithPin(memberPage, familyId, "Snowbit", pin);
-    await expect(memberPage.getByRole("heading", {name: "Snowbit", exact: true})).toBeVisible();
+    await expectHome(memberPage);
     await signInWithPin(otherPage, familyId, "Snowbit", pin);
-    await expect(otherPage.getByRole("heading", {name: "Snowbit", exact: true})).toBeVisible();
+    await expectHome(otherPage);
     await memberPage.goto("/en/account/phones");
     await memberPage.getByRole("button", {name: "Sign out everywhere"}).click();
     await memberPage.getByRole("dialog").getByRole("button", {name: "Sign out everywhere"}).click();
     await expect(memberPage).toHaveURL(/\/en\/sign-in$/);
-    await otherPage.reload();
+    await otherPage.goto("/en/account");
     await expect(otherPage).toHaveURL(/\/en\/sign-in$/);
   } finally {
     await member.close();
@@ -134,13 +138,85 @@ test("registers a discoverable credential and signs in from the bare app address
     await expect(page.getByRole("link", {name: "Send keys"})).toBeVisible();
     await page.context().clearCookies();
     await page.goto("/en");
+    await expect(page.getByRole("button", {name: "Sign in with Face ID"})).toBeVisible();
+    await page.screenshot({path: test.info().outputPath("unknown-browser-face-id.png"), fullPage: true});
     await page.getByRole("button", {name: "Sign in with Face ID"}).click();
+    // Face ID opens on Home; for a few minutes after, You offers a new PIN
+    await expectHome(page);
+    await page.waitForLoadState("networkidle");
+    await settled(page);
+    await page.screenshot({path: test.info().outputPath("face-id-sign-in-home.png"), fullPage: true});
+    await page.goto("/en/account");
     await expect(page.getByRole("heading", {name: "Northstar", exact: true})).toBeVisible();
     await page.getByRole("link", {name: "Choose 4 new digits"}).click();
     await typePin(page, "6285");
     await expect(page.getByRole("heading", {name: "Type it once more"})).toBeVisible();
     await typePin(page, "6285");
     await expect(page.getByRole("status").filter({hasText: "Your new PIN is ready."})).toBeVisible();
+  } finally {
+    await cdp.detach();
+    await removeFamily(familyId);
+  }
+});
+
+test("a shared browser asks who is using it before offering an enrolled relative's Face ID", async ({page, browserName}) => {
+  test.skip(browserName !== "chromium", "Chromium provides a virtual platform authenticator");
+  test.setTimeout(90_000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {options: {protocol: "ctap2", transport: "internal",
+    hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true}});
+  const familyId = await startFamily(page, `Shared ${randomUUID().slice(0, 6)}`);
+  try {
+    await page.getByRole("button", {name: "Yes, use Face ID"}).click();
+    await openFamilyAfterDetails(page);
+    await page.locator("summary").filter({hasText: /^Add a person$/}).click();
+    await page.getByRole("textbox", {name: "Name or nickname"}).fill("Marco");
+    await page.getByRole("button", {name: "Add a person"}).click();
+    await expect(page.getByRole("heading", {name: "Marco"})).toBeVisible();
+    await page.getByRole("link", {name: "Send keys"}).click();
+    await page.getByRole("button", {name: "Send", exact: true}).click();
+    const key = (await page.getByText("Hi Marco! This is your private key", {exact: false}).innerText()).split(" ").at(-1)!;
+    await signOut(page);
+    // A single enrolled person keeps Face ID first.
+    await page.goto("/en");
+    await expect(page.getByRole("button", {name: "Sign in with Face ID"})).toBeVisible();
+    await page.screenshot({path: test.info().outputPath("single-enrolled-person-face-id.png"), fullPage: true});
+
+    await openKey(page, key, "4268");
+    await skipFaceId(page);
+    await signOut(page);
+    await page.goto("/en");
+    await expect(page.getByRole("button", {name: "Sign in with Face ID"})).toHaveCount(0);
+    await page.screenshot({path: test.info().outputPath("shared-browser-bare-address.png"), fullPage: true});
+    await page.getByRole("link", {name: "Sign in", exact: true}).click();
+    await expect(page.getByRole("heading", {name: "Who's using this?"})).toBeVisible();
+    await expect(page.getByRole("link", {name: "Marco", exact: true})).toBeVisible();
+    await expect(page.getByRole("link", {name: "Northstar", exact: true})).toBeVisible();
+    await page.screenshot({path: test.info().outputPath("shared-browser-name-chooser.png"), fullPage: true});
+    await page.getByRole("link", {name: "Marco", exact: true}).click();
+    await expect(page.getByRole("heading", {name: "Enter your PIN"})).toBeVisible();
+    await typePin(page, "4268");
+    await expectHome(page);
+    await page.waitForLoadState("networkidle");
+    await settled(page);
+    await page.screenshot({path: test.info().outputPath("shared-marco-pin-home.png"), fullPage: true});
+    await signOut(page);
+    await page.goto(`/en/sign-in?family=${familyId}&all=1`);
+    await page.getByRole("link", {name: "Marco", exact: true}).click();
+    for (let i = 0; i < 5; i++) {
+      await typePin(page, `111${i}`);
+      if (i < 4) await expect(page.getByRole("main").getByRole("alert")).toContainText(i === 3 ? "1 more try" : `${4 - i} more tries`);
+    }
+    await expect(page.getByRole("heading", {name: "Let's take a break"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Use Face ID instead", exact: true})).toHaveCount(0);
+    await page.screenshot({path: test.info().outputPath("shared-marco-lockout-no-face-id.png"), fullPage: true});
+    await page.goto(key);
+    await expect(page.getByRole("heading", {name: "This key was already opened"})).toBeVisible();
+    await typePin(page, "4268");
+    await expect(page.getByRole("heading", {name: "Let's take a break"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Use Face ID instead", exact: true})).toHaveCount(0);
+    await page.screenshot({path: test.info().outputPath("used-key-lockout-no-face-id.png"), fullPage: true});
   } finally {
     await cdp.detach();
     await removeFamily(familyId);
@@ -193,8 +269,9 @@ test("a Spanish member requests a PIN reset and the organizer reads it and share
     await guestPage.goto("/es/account");
     await expect(guestPage.getByRole("heading", {name: "Pino", exact: true})).toBeVisible();
     await signOut(guestPage, "es");
-    // this phone has only been Pino: welcome back, then the PIN
-    await guestPage.getByRole("link", {name: "Usar mi PIN"}).click();
+    // this phone has only been Pino, who skipped Face ID: welcome back, with the PIN first and no Face ID
+    await expect(guestPage.getByRole("button", {name: "Iniciar sesión con Face ID"})).toHaveCount(0);
+    await guestPage.getByRole("link", {name: "Entrar con mi PIN"}).click();
     await guestPage.getByRole("button", {name: "¿Lo olvidaste?"}).click();
     await guestPage.getByRole("button", {name: "Pedirle una llave nueva a Northstar"}).click();
     await expect(guestPage.getByRole("status").filter({hasText: "Ya le avisamos a Northstar"})).toBeVisible();

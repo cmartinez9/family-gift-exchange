@@ -473,7 +473,8 @@ test("practice answers and repair results keep one mode banner and a working Sto
     await page.getByRole("button", {name: `Ask ${recipient} a question`, exact: true}).click();
     await page.getByLabel("Your anonymous question").fill("Would you like a winter scarf?");
     await page.getByRole("button", {name: "Send my question", exact: true}).click();
-    await expect(page.getByText("Would you like a winter scarf?", {exact: true})).toBeVisible();
+    // Wait for the saved card; the editor contains the same text while sending is pending.
+    await expect(page.locator('[data-question="waiting"]')).toContainText("Would you like a winter scarf?");
     for (const locale of ["en", "es"] as const) {
       const messages = locale === "en" ? en : es;
       await page.goto(recipientHref!.replace("/en/", `/${locale}/`) + "&answer=1");

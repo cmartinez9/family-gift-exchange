@@ -993,7 +993,8 @@
       "hi": "HI",
       "faceTile": "Face ID",
       "usePin": "Use my PIN instead",
-      "notMe": "Not {name}?"
+      "notMe": "Not {name}?",
+      "pin": "Sign in with my PIN"
     },
     "who": {
       "title": "Who's using this?",
@@ -1240,7 +1241,14 @@
       "body": "If it wasn't you, we'll sign that {device} out, and anything linked to it.",
       "bodyKey": "If it wasn't you, we'll cancel that key and sign out anything it opened.",
       "notMe": "That wasn't me",
-      "yes": "Yes, that was me"
+      "yes": "Yes, that was me",
+      "confirmTitle": "Report that it wasn't you?",
+      "confirmDevice": "We'll sign out that {device} and anything linked to it.",
+      "confirmKey": "We'll cancel that key and sign out anything it opened.",
+      "confirmRedraw": "Your person is drawn again, and some other people get a new person too, so who they're giving to changes. Anyone who already shopped may need to start over.",
+      "confirmMaybeRedraw": "If your person was opened there, it's drawn again, and some other people get a new person too, so who they're giving to changes.",
+      "confirmYes": "Yes, report it",
+      "cancel": "Cancel"
     },
     "safe": {
       "title": "Done. It's safe again.",

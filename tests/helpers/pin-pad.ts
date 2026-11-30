@@ -50,6 +50,12 @@ export async function signInWithPin(page: Page, familyId: string, name: string, 
   await typePin(page, pin);
 }
 
+/** Signing in with a PIN or Face ID opens the app on Home. */
+export async function expectHome(page: Page, language: Language = "en") {
+  await expect(page).toHaveURL(new RegExp(`/${language}$`));
+  await expect(page.getByRole("heading", {name: (language === "en" ? en : es).ui.tabs.home, exact: true})).toBeVisible();
+}
+
 /** Signs out from the You screen, the way a person switches who is using the phone. */
 export async function signOut(page: Page, language: Language = "en") {
   if (!new URL(page.url()).pathname.endsWith("/account")) await page.goto(`/${language}/account`);

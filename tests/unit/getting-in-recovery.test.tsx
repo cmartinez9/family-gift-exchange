@@ -120,14 +120,35 @@ it("carries a failed opening POST's identity through the lock screen to Face ID 
   passkeyBrowser.startAuthentication.mockResolvedValue(response);
   actions.finishFaceIdSignIn.mockResolvedValue(true);
   await render(<KeyAlreadyOpened familyId="family" value="token" typed={false}
-    entry={{personId: "rosa", name: "Rosa", familyName: "Family", usedAt: "2030-12-24", available: false}} organizer="Ana" />);
+    entry={{personId: "rosa", name: "Rosa", familyName: "Family", usedAt: "2030-12-24", available: false, faceId: true}} organizer="Ana" />);
   const openingId = actions.noticeUsedKeyLink.mock.calls[0][1];
   await type("4268");
   await advance(260);
   await click(en.getIn.locked.face);
   expect(actions.finishFaceIdSignIn).toHaveBeenCalledExactlyOnceWith(response, {value: "token", typed: false, openingId});
   expect(actions.noticeUsedKeyLink).toHaveBeenCalledOnce();
-  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/account?face=1");
+  // Face ID sign-in opens on Home; You offers a new PIN for the few minutes after
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/");
+});
+
+it.each([
+  ["a used key", false],
+  ["a used key", true],
+  ["the PIN screen", false],
+  ["the PIN screen", true],
+] as const)("offers Face ID on the lock screen after %s only to someone who set it up (%s)", async (from, faceId) => {
+  vi.useFakeTimers();
+  actions.noticeUsedKeyLink.mockResolvedValue(false);
+  actions.enterPin.mockResolvedValue({error: "pinLocked", minutes: 2});
+  await render(from === "a used key"
+    ? <KeyAlreadyOpened familyId="family" value="token" typed={false}
+      entry={{personId: "rosa", name: "Rosa", familyName: "Family", usedAt: "2030-12-24", available: false, faceId}} organizer="Ana" />
+    : <SignInWithPin familyId="family" personId="rosa" name="Rosa" organizer="Ana" backHref="/sign-in" faceId={faceId} />);
+  await type("4268");
+  await advance(260);
+  expect(container.textContent).toContain(en.getIn.locked.title);
+  const face = [...container.querySelectorAll("button")].some((node) => node.textContent === en.getIn.locked.face);
+  expect(face).toBe(faceId);
 });
 
 it.each([true, false])("switches a stale welcome to PIN entry without recording the opening twice (typed: %s)", async (typed) => {

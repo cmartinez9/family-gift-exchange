@@ -134,6 +134,10 @@ for (const exit of ["navigation", "Done", "home"] as const) {
 
       await otherDevice.goto("/en/account/phones");
       await otherDevice.getByRole("button", {name: "Sign out everywhere", exact: true}).click();
+      // Let the sheet finish rising before tapping its confirmation in WebKit.
+      await otherDevice.getByRole("dialog").evaluate(async (dialog) => {
+        await Promise.all(dialog.getAnimations({subtree: true}).map((animation) => animation.finished));
+      });
       await otherDevice.getByRole("dialog").getByRole("button", {name: "Sign out everywhere", exact: true}).click();
       await expect(otherDevice).toHaveURL(/\/en\/sign-in$/);
 
@@ -142,7 +146,8 @@ for (const exit of ["navigation", "Done", "home"] as const) {
       // Marta's first key offers to help her on this phone (9.1); going back leaves it alone
       else await helping.getByRole("button", {name: "Go back", exact: true}).click();
       await expect(helping).toHaveURL(exit === "home" ? /\/en$/ : /\/en\/sign-in$/);
-      await expect(helping.getByRole("button", {name: en.auth.signInFaceId, exact: true})).toBeVisible();
+      // Rosa never set up Face ID, so signing back in starts with her PIN
+      await expect(helping.getByRole("link", {name: en.getIn.back.pin, exact: true})).toBeVisible();
       await expect(helping.getByRole("region", {name: "Helping mode"})).toHaveCount(0);
       await shot(helping, `revoked-helping-${exit}`);
     } finally {

@@ -9,7 +9,7 @@ import {withFamily} from "../db/client";
 import {activePerson, clearAttempts, lockFamily, signInDevice, type Device, type KeyOpening} from "./access";
 import type {Viewer} from "./index";
 import {authLimits, passkeys, pinCredentials} from "./schema";
-import {appOrigin, privateCookie} from "./request";
+import {appOrigin, currentDeviceHash, privateCookie} from "./request";
 import {authenticatorSecret, clearedAttempts, hashPin, keyedHash, pinProblem} from "./pin";
 import {digest, equalDigests, revalidateViewer, uuidPattern} from "./session";
 
@@ -26,7 +26,7 @@ function pack(subject: string, challenge: string, device: Device, purpose: strin
   return `${body}.${signed(body, purpose)}`;
 }
 
-function unpack(value: string, device: Device, subject: string, purpose: string) {
+function unpack(value: string, device: Pick<Device, "hash">, subject: string, purpose: string) {
   const [expiry, hash, who, challenge, signature, extra] = value.split(".");
   if (extra !== undefined || !expiry || !challenge || !signature || !/^[0-9a-f]{64}$/.test(signature)
     || Number(expiry) <= Date.now() || hash !== device.hash || who !== subject) return null;
@@ -149,6 +149,15 @@ export async function authenticationFinish(device: Device, response: Authenticat
     ...privateCookie, maxAge: challengeMs / 1000,
   });
   return {familyId, session, queued: session.queued};
+}
+
+/**
+ * Whether Face ID let this session in a few minutes ago, so "Make a new PIN" may be offered on You. Sign-in
+ * itself opens on Home; this is how someone who came in with Face ID because they forgot their PIN finds it.
+ */
+export async function faceIdPinWindow(viewer: Viewer) {
+  const hash = await currentDeviceHash();
+  return Boolean(hash && unpack((await cookies()).get(changePinCookie)?.value ?? "", {hash}, viewer.sessionId, "change-pin"));
 }
 
 export async function changePinAfterFaceId(viewer: Viewer, device: Device, pin: string, confirmation: string) {

@@ -7,14 +7,14 @@ import {and, eq} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {exchanges, families, participants, people} from "../../src/server/db/schema";
 import {issueKey} from "../../src/server/auth/access";
-import {pinCredentials, sessions} from "../../src/server/auth/schema";
+import {authEvents, pinCredentials, sessions} from "../../src/server/auth/schema";
 import {hashPin} from "../../src/server/auth/pin";
 import {disputeSession} from "../../src/server/auth/security";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {assignments, drawOpenings, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
-import {signInWithPin, typePin} from "../helpers/pin-pad";
+import {expectHome, openKey, signInWithPin, skipFaceId, typePin} from "../helpers/pin-pad";
 import {layoutProblems, settle} from "../helpers/largest-text";
 import {openPerson} from "../helpers/open-person";
 import en from "../../messages/en.json" with {type: "json"};
@@ -101,7 +101,7 @@ async function family(browser: Browser, {drawn = true, recoveryBacklog = false, 
       .where(and(eq(participants.familyId, familyId), eq(participants.personId, ids[name])));
     return row?.version ?? null;
   }
-  return {familyId, exchangeId, ids, signedIn, keyFor, sessionsOf, seen,
+  return {familyId, exchangeId, ids, signedIn, keyFor, sessionsOf, seen, database,
     async version() {
       const [exchange] = await database.db.select({version: exchanges.drawVersion}).from(exchanges)
         .where(and(eq(exchanges.familyId, familyId), eq(exchanges.id, exchangeId)));
@@ -279,6 +279,73 @@ for (const language of ["en", "es"] as const) {
         await shot(page, "privacy-remembers-only-the-owner");
       }
     } finally {
+      await f.close();
+    }
+  });
+}
+
+for (const disputedKey of ["unrelated replacement", "borrowed sign-in"] as const) {
+  test(`a legitimate borrowed opening stays private unless its own key is disputed: ${disputedKey}`, async ({browser}) => {
+    test.setTimeout(120_000);
+    const f = await family(browser);
+    const ownContext = await browser.newContext({...phone, reducedMotion: "reduce"});
+    const replacementContext = await browser.newContext({...phone, reducedMotion: "reduce"});
+    try {
+      const {page: lender} = await f.signedIn("Ana", {...phone, reducedMotion: "reduce"});
+      const originalKey = await f.keyFor("Rosa");
+      await handOver(lender, originalKey, "en");
+      await lender.getByRole("button", {name: en.draw.person.revealTap}).click();
+      await lender.getByRole("button", {name: fill(en.borrowed.hide, {person: "Beto"})}).click();
+      await lender.getByRole("button", {name: fill(en.borrowed.ownerHas, {owner: "Ana"})}).click();
+      await lender.getByRole("button", {name: en.getIn.sizes.next}).click();
+      await lender.getByRole("link", {name: en.getIn.add.later}).click();
+      await lender.getByRole("button", {name: fill(en.borrowed.signOut, {name: "Rosa"})}).click();
+      await expect(lender).toHaveURL(/\/en$/);
+      const [borrowed] = await f.sessionsOf("Rosa");
+
+      // Rosa's used first key and the PIN she made on Ana's phone take her own phone Home.
+      const own = await ownContext.newPage();
+      await own.goto(`/es/key/${originalKey}`);
+      await typePin(own, "5281");
+      await expectHome(own, "es");
+      await own.screenshot({path: test.info().outputPath("borrower-used-key-pin-home-es.png"), fullPage: true});
+      await own.goto("/es/account");
+      const card = own.locator("section").filter({has: own.getByRole("heading", {name: es.auth.revealActivity})});
+      await expect(card.getByText(es.auth.noRevealActivity)).toBeVisible();
+      await expect(card.getByRole("button", {name: es.auth.notMe})).toHaveCount(0);
+      await own.screenshot({path: test.info().outputPath("borrower-own-phone-no-false-alert-es.png"), fullPage: true});
+      const events = await f.database.db.select().from(authEvents).where(and(
+        eq(authEvents.familyId, f.familyId), eq(authEvents.sessionId, borrowed.id)));
+      for (const event of events.filter(({kind}) => kind === "keyUsed" || kind === "newDevice")) {
+        await own.goto(`/es/account/notices/${event.id}`);
+        await expect(own.getByRole("button", {name: es.auth.notMe, exact: true})).toHaveCount(0);
+      }
+
+      const replacement = await f.keyFor("Rosa", "reset");
+      const resetPhone = await replacementContext.newPage();
+      await openKey(resetPhone, `/en/key/${replacement}`, "6392");
+      await skipFaceId(resetPhone);
+      // This report runs through the real used-key screen, with no mutation injected by the test.
+      await ownContext.clearCookies({name: "__Host-fge-session"});
+      await own.goto(`/en/key/${disputedKey === "borrowed sign-in" ? originalKey : replacement}`);
+      await own.getByRole("button", {name: en.getIn.enter.forgot}).click();
+      await own.getByRole("dialog").getByRole("button", {name: en.getIn.used.never, exact: true}).click();
+      await expect(own.getByRole("status").filter({hasText: en.auth.feedback.keyDisputed})).toBeVisible();
+      const recovered = await f.keyFor("Rosa", "reset");
+      await openKey(own, `/en/key/${recovered}`, "7482");
+      await skipFaceId(own);
+      await own.goto("/en/account");
+      const recoveredCard = own.locator("section").filter({has: own.getByRole("heading", {name: en.auth.revealActivity})});
+      if (disputedKey === "borrowed sign-in") {
+        await expect(recoveredCard.getByRole("button", {name: en.auth.notMe, exact: true})).toHaveCount(1);
+      } else {
+        await expect(recoveredCard.getByText(en.auth.noRevealActivity)).toBeVisible();
+        await expect(recoveredCard.getByRole("button", {name: en.auth.notMe, exact: true})).toHaveCount(0);
+      }
+      await own.screenshot({path: test.info().outputPath("borrowed-opening-after-key-dispute.png"), fullPage: true});
+    } finally {
+      await ownContext.close();
+      await replacementContext.close();
       await f.close();
     }
   });
@@ -710,6 +777,7 @@ test("reporting a compromised lending phone revokes its borrower and repairs Ros
     await owner.goto("/en/account");
     const activity = owner.locator("section").filter({has: owner.getByRole("heading", {name: en.auth.revealActivity})});
     await activity.getByRole("button", {name: en.auth.notMe}).click();
+    await owner.getByRole("dialog").getByRole("button", {name: en.getIn.wasThat.confirmYes, exact: true}).click();
     await expect(owner).toHaveURL(/reported=1/);
     expect((await f.sessionsOf("Rosa"))[0].revokedAt).not.toBeNull();
     expect(await f.version()).toBe(2);

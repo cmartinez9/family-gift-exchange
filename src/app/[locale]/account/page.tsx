@@ -1,7 +1,7 @@
 import type {ReactNode} from "react";
 import {getFormatter, getLocale, getTranslations} from "next-intl/server";
 import {Avatar} from "@/components/ui/avatar";
-import {Button, ButtonLink, TextButton} from "@/components/ui/button";
+import {ButtonLink, TextButton} from "@/components/ui/button";
 import {HomeScreenHelp} from "@/components/notifications/home-screen-help";
 import {Card, Chevron, ListRow, Rows} from "@/components/ui/card";
 import {KnitIn} from "@/components/ui/motion/knit-in";
@@ -11,15 +11,16 @@ import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
 import {mySizes, youSummary} from "@/server/auth/account";
 import {currentDeviceKind} from "@/server/auth/request";
-import {account} from "@/server/auth/security";
+import {account, ownSessionIds} from "@/server/auth/security";
+import {faceIdPinWindow} from "@/server/auth/webauthn";
 import {ownRevealOpenings} from "@/server/draw";
 import {withFamily} from "@/server/db/client";
 import {getGettingList} from "@/server/lists/claims";
 import {getUnreadCount, listNotifications} from "@/server/messages/inbox";
 import {sizeLine} from "../lists/size-line";
-import {reportSession, signOut, switchProfile} from "./actions";
+import {signOut, switchProfile} from "./actions";
 import {noticeText} from "./notice-text";
-import {ActForm, FaceIdRow, LanguageRow, RowDisc} from "./rows";
+import {ActForm, FaceIdRow, LanguageRow, NotMeButton, RowDisc} from "./rows";
 import {screenTitle} from "../sign-in/title";
 import {activityDateFormat} from "../sign-in/styles";
 import styles from "./rows.module.css";
@@ -40,7 +41,7 @@ export async function generateMetadata() {
   return screenTitle("you.label");
 }
 
-export default async function AccountPage({searchParams}: {searchParams: Promise<{reported?: string; face?: string}>}) {
+export default async function AccountPage({searchParams}: {searchParams: Promise<{reported?: string}>}) {
   const viewer = await requireViewer();
   const t = await getTranslations("getIn.you");
   const auth = await getTranslations("auth");
@@ -51,15 +52,20 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
   const locale = await getLocale() === "es" ? "es" : "en";
   const search = await searchParams;
   const now = new Date();
-  const [{name, helpers, activity}, summary, getting, inbox, unread, openings] = await Promise.all([
+  const [{name, helpers, activity}, summary, getting, inbox, unread, allOpenings, mine, faceLetIn] = await Promise.all([
     withFamily(viewer.familyId, (tx) => account(tx, viewer)),
     withFamily(viewer.familyId, (tx) => youSummary(tx, viewer, now)),
     getGettingList(viewer),
     listNotifications(viewer),
     getUnreadCount(viewer),
     ownRevealOpenings(viewer),
+    withFamily(viewer.familyId, (tx) => ownSessionIds(tx, viewer)),
+    faceIdPinWindow(viewer),
   ]);
+  const openings = allOpenings.filter(({sessionId}) => !mine.has(sessionId));
   const notices = await getTranslations("getIn.notices");
+  const shortDevice = (kind: string | null) => notices(`device.${kind && ["iphone", "ipad", "android", "computer", "other"].includes(kind) ? kind : "unknown"}` as Parameters<typeof notices>[0])
+    .replace(/^(an?|un|una) /, "");
   const actingFor = helpers.find(({id}) => id === viewer.actingAs);
   const profile = viewer.actingAs === viewer.personId ? summary
     : await withFamily(viewer.familyId, (tx) => mySizes(tx, viewer.familyId, viewer.actingAs));
@@ -88,7 +94,8 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
       </div>
       <KnitIn className={`${styles.settings} flex flex-col gap-3 px-edge pt-5 pb-2`}>
         {search.reported === "1" && <p role="status" className="text-body">{auth("feedback.reported")}</p>}
-        {search.face === "1" && (
+        {/* Face ID just let you in: the few minutes it allows a new PIN without one */}
+        {faceLetIn && (
           <Card tone="next">
             <h2 className="text-card-title">{t("newPin")}</h2>
             <p className="pt-0.5 pb-3.5 text-body text-gold-ink">{t("newPinSub")}</p>
@@ -147,9 +154,8 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
                 <p>{auth("revealOpened", {exchange: exchangeName, device: auth(`device.${deviceKind ?? "other"}` as Parameters<typeof auth>[0])})}</p>
                 <time dateTime={openedAt.toISOString()}>{format.dateTime(openedAt, activityDateFormat)}</time>
                 {disputed ? <p>{auth("alreadyReported")}</p> : (
-                  <ActForm action={reportSession.bind(null, sessionId)}>
-                    <Button type="submit" variant="outline" className="border-ink/60! text-ink!">{auth("notMe")}</Button>
-                  </ActForm>
+                  <NotMeButton report={{sessionId}} device={shortDevice(deviceKind)} opened
+                    variant="outline" className="border-ink/60! text-ink!" />
                 )}
               </li>
             ))}

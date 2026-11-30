@@ -118,6 +118,17 @@ export async function listCount(tx: FamilyTransaction, familyId: string, ownerId
   return row?.total ?? 0;
 }
 
+/**
+ * Enrollment belongs to each person; another remembered person's passkey must not select their sign-in method.
+ */
+export async function peopleWithFaceId(tx: FamilyTransaction, familyId: string, personIds: readonly string[]) {
+  if (!personIds.length) return new Set<string>();
+  const rows = await tx.selectDistinct({personId: passkeys.personId}).from(passkeys).where(and(
+    eq(passkeys.familyId, familyId), inArray(passkeys.personId, [...personIds]), isNull(passkeys.revokedAt),
+  ));
+  return new Set(rows.map(({personId}) => personId));
+}
+
 /** Whether this browser has Face ID for the signed-in person. */
 export async function faceIdOnDevice(tx: FamilyTransaction, viewer: Viewer) {
   const devices = await signedInDevices(tx, viewer, new Date());
