@@ -121,7 +121,8 @@ test("content passes under the ground at the status bar and ends clear of the ta
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(async () => (await measure()).fadeOpacity).toBe(1);
   result = await measure();
-  expect(result.main).toBeLessThanOrEqual(result.bar.top);
+  // Scroll offsets round to whole CSS pixels while layout can end on a fractional pixel.
+  expect(result.main).toBeLessThanOrEqual(result.bar.top + 1);
   // a control above the screen, revealed as focus moving back up or an anchor reveals it (at the nearest
   // edge), stops clear of the ground and its fade, never under the clock
   const revealed = await page.evaluate(() => {

@@ -184,14 +184,17 @@ test("key previews protect their own status area when scrolled, reset on reopen,
     await expect(dialog.getByRole("img", {name: en.auth.keyQr})).toHaveCount(6);
     expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
     await expect.poll(fadeOpacity).toBe(0);
-    await viewportCapture(page, info, "print-preview-at-rest-402");
+    await expect(edge).toHaveCSS("background-color", "rgb(200, 32, 47)");
+    const atRest = await viewportCapture(page, info, "print-preview-at-rest-402");
+    // Use this browser's rendered ground as the reference, excluding its scrollbar chrome.
+    const statusArea = {left: 0, top: 0, width: await dialog.evaluate((element) => element.clientWidth), height: 62};
+    const statusPixels = (screenshot: Buffer) => sharp(screenshot).extract(statusArea).removeAlpha().raw().toBuffer();
 
     await dialog.evaluate((element) => element.scrollTo(0, 350));
     const scrolled = await viewportCapture(page, info, "print-preview-scrolled-402");
     // Assert the rendered pixels, not just the presence of the protection element: no card, QR,
     // or text may paint in the 62px reserved for the clock.
-    const pixels = await sharp(scrolled).extract({left: 0, top: 0, width: 402, height: 62}).removeAlpha().raw().toBuffer();
-    expect(pixels.equals(Buffer.from(Array.from({length: 402 * 62}, () => [200, 32, 47]).flat()))).toBe(true);
+    expect((await statusPixels(scrolled)).equals(await statusPixels(atRest)), "status ground stays unchanged as cards scroll").toBe(true);
     await expect.poll(fadeOpacity).toBe(1);
     expect(await edge.boundingBox()).toMatchObject({y: 0, height: 62});
     expect(await page.evaluate(() => scrollY)).toBe(pageScroll);
