@@ -21,9 +21,10 @@ import {account, actFor, disputeEvent, disputeSession, endSessions, listSessionD
 import {digest, findViewer, parseSession, secret} from "../../src/server/auth/session";
 import {requireIssuedKey} from "../helpers/issued-key";
 import {readiness, removeMember} from "../../src/server/auth/families";
-import {addListItem, getListExchangeCard, getWishlist, setExchangeBudget} from "../../src/server/lists";
+import {addListItem, getClosedSeason, getListExchangeCard, getWishlist, setExchangeBudget} from "../../src/server/lists";
 import {claimItem, getGettingList, setClaimTick} from "../../src/server/lists/claims";
 import {listEvents} from "../../src/server/lists/list-events";
+import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import type {Template} from "../../src/server/messages/templates";
 import {renderServerTree} from "../helpers/render-server";
 import enMessages from "../../messages/en.json";
@@ -587,6 +588,135 @@ it("creates, edits and closes an exchange manually regardless of its gift day", 
   expect(await admin.db.select().from(questions).where(eq(questions.familyId, familyId))).toEqual([]);
   await expect(runDraw(organizer, exchangeId, {expectedVersion: 1})).rejects.toMatchObject({code: "closed"});
   expect(await memberDrawStatus(viewers[1], exchangeId)).toMatchObject({status: "closed"});
+});
+
+it("asks before closing ahead of gift day and tells everyone still in that it closed", async () => {
+  const {organizer, viewers, exchangeId, familyId, ids} = await fixture();
+  const ahead = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await editExchange(organizer, exchangeId, {...details, giftDay: ahead}, {publish: async () => {}});
+  await runDraw(organizer, exchangeId, {expectedVersion: 0});
+  await expect(closeExchange(viewers[1], exchangeId, {early: true})).rejects.toMatchObject({code: "forbidden"});
+  await expect(closeExchange(organizer, exchangeId)).rejects.toMatchObject({code: "closeEarly"});
+  expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("drawn");
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual([]);
+
+  await closeExchange(organizer, exchangeId, {early: true});
+
+  expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("closed");
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual(ids.slice(0, 6).sort());
+  await closeExchange(organizer, exchangeId, {early: true});
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toHaveLength(6);
+});
+
+it("notifies active participants and everyone whose claims were cleared, including members sitting out", async () => {
+  const {organizer, viewers, exchangeId, familyId, ids} = await fixture({count: 9, active: 4});
+  await runForFamily(app.db, familyId, async (tx) => {
+    await tx.insert(participants).values({familyId, exchangeId, personId: ids[4], status: "out"});
+    await tx.update(people).set({language: "es"}).where(eq(people.id, ids[4]));
+  });
+  for (const [index, buyer] of [viewers[4], viewers[4], viewers[5], viewers[6]].entries()) {
+    const item = await addListItem(viewers[1], ids[1], {kind: "note", title: `Gift ${index}`});
+    await claimItem(buyer, item.id, {bought: true, wrapped: true});
+  }
+  await runForFamily(app.db, familyId, (tx) => tx.update(people).set({removedAt: new Date()})
+    .where(sql`${people.id} in (${ids[3]}::uuid, ${ids[6]}::uuid)`));
+
+  await closeExchange(organizer, exchangeId);
+
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual([ids[0], ids[1], ids[2], ids[4], ids[5]].sort());
+  expect(await admin.db.select().from(claims).where(eq(claims.familyId, familyId))).toEqual([]);
+  const [notice] = await admin.db.select({language: outbox.language}).from(outbox).where(and(
+    eq(outbox.familyId, familyId), eq(outbox.personId, ids[4]), eq(outbox.template, "exchange-closed"),
+  ));
+  expect(notice.language).toBe("es");
+});
+
+it.each([0, 4])("notifies a closer who sat out with no claims (initial participants: %s)", async (active) => {
+  const {organizer, familyId, exchangeId, ids} = await fixture({active});
+  await setParticipants(organizer, exchangeId, ids.slice(1, 4));
+
+  await closeExchange(organizer, exchangeId);
+  await closeExchange(organizer, exchangeId);
+
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual(ids.slice(0, 4).sort());
+});
+
+it("records one close audit atomically with closure and notices", async () => {
+  const {organizer, familyId, exchangeId} = await fixture();
+  const closeLog = () => runForFamily(app.db, familyId, (tx) => tx.select({
+    actorId: audit.actorId, action: audit.action, target: audit.target, at: audit.at,
+  }).from(audit).where(and(eq(audit.familyId, familyId), eq(audit.action, "exchange.closed"))));
+  const ahead = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await editExchange(organizer, exchangeId, {...details, giftDay: ahead}, {publish: async () => {}});
+
+  await expect(closeExchange(organizer, exchangeId)).rejects.toMatchObject({code: "closeEarly"});
+  expect(await closeLog()).toEqual([]);
+  await expect(closeExchange(organizer, exchangeId, {early: true, events: {
+    publish: async () => { throw new Error("Notice unavailable"); },
+  }})).rejects.toThrow("Notice unavailable");
+  expect(await closeLog()).toEqual([]);
+  expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("open");
+  expect(await drawNoticeIds(familyId, "exchange-closed")).toEqual([]);
+
+  await closeExchange(organizer, exchangeId, {early: true});
+  await closeExchange(organizer, exchangeId, {early: true});
+  expect(await closeLog()).toEqual([{
+    actorId: organizer.personId, action: "exchange.closed", target: exchangeId, at: expect.any(Date),
+  }]);
+});
+
+it("selects Home's most recently audited closure ahead of legacy gift days and UUIDs", async () => {
+  const {organizer, familyId, exchangeId} = await fixture({active: 0});
+  const foreign = await fixture({active: 0});
+  const firstId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  const nextId = "00000000-0000-4000-8000-000000000001";
+  await runForFamily(app.db, familyId, async (tx) => {
+    await tx.update(exchanges).set({status: "closed", giftDay: "2035-12-24"}).where(eq(exchanges.id, exchangeId));
+    await tx.insert(exchanges).values({familyId, id: firstId, ...details, name: "Abandoned setup", status: "open"});
+  });
+  await closeExchange(organizer, firstId);
+  expect(await getClosedSeason(organizer)).toEqual({id: firstId, name: "Abandoned setup"});
+  await runForFamily(app.db, familyId, (tx) => tx.insert(exchanges)
+    .values({familyId, id: nextId, ...details, name: "Replacement season", status: "open"}));
+  expect(await getClosedSeason(organizer)).toBeNull();
+  await closeExchange(organizer, nextId);
+  await admin.db.insert(audit).values([
+    {familyId, action: "exchange.edited", target: firstId, at: new Date("2099-01-01T00:00:00Z")},
+    {familyId: foreign.familyId, action: "exchange.closed", target: firstId, at: new Date("2099-01-01T00:00:00Z")},
+  ]);
+  expect(await getClosedSeason(organizer)).toEqual({id: nextId, name: "Replacement season"});
+  await closeExchange(organizer, firstId);
+  expect(await getClosedSeason(organizer)).toEqual({id: nextId, name: "Replacement season"});
+  await admin.db.insert(audit).values([
+    {familyId, action: "exchange.closed", target: firstId, at: new Date("2000-01-01T00:00:00Z")},
+    {familyId, action: "exchange.closed", target: firstId, at: new Date("2098-01-01T00:00:00Z")},
+  ]);
+  expect(await getClosedSeason(organizer)).toEqual({id: firstId, name: "Abandoned setup"});
+});
+
+it("keeps legacy closed Home ordering when no close audits exist", async () => {
+  const {organizer, familyId, exchangeId} = await fixture({active: 0});
+  const firstId = "00000000-0000-4000-8000-000000000001";
+  const nextId = "00000000-0000-4000-8000-000000000002";
+  await runForFamily(app.db, familyId, async (tx) => {
+    await tx.update(exchanges).set({status: "closed", giftDay: null}).where(eq(exchanges.id, exchangeId));
+    await tx.insert(exchanges).values([
+      {familyId, id: firstId, name: "Older legacy season", status: "closed", giftDay: "2024-12-24"},
+      {familyId, id: nextId, name: "Latest legacy season", status: "closed", giftDay: "2024-12-24"},
+      {familyId, name: "Earlier gift day", status: "closed", giftDay: "2023-12-24"},
+    ]);
+  });
+  expect(await getClosedSeason(organizer)).toEqual({id: nextId, name: "Latest legacy season"});
+});
+
+it("closes on or after gift day, or with no gift day, without asking twice", async () => {
+  for (const giftDay of [todayInExchangeCalendar(new Date()), null]) {
+    const {organizer, exchangeId} = await fixture();
+    await editExchange(organizer, exchangeId, {...details, giftDay, giftTime: giftDay ? details.giftTime : null},
+      {publish: async () => {}});
+    await closeExchange(organizer, exchangeId);
+    expect((await organizerExchange(organizer, exchangeId)).exchange.status).toBe("closed");
+  }
 });
 
 it.each(["open", "setup"] as const)("clears all family marks and checklist entries after claims during %s", async (status) => {

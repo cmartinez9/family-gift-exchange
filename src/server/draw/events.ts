@@ -2,7 +2,7 @@ import type {FamilyTransaction} from "../db/database";
 import {drawEvents, listEvents} from "../messages/events";
 
 export type DrawEvent = {
-  kind: "drawn" | "redrawn" | "reassigned" | "budgetChanged" | "detailsChanged" | "participationCancelled";
+  kind: "drawn" | "redrawn" | "reassigned" | "budgetChanged" | "detailsChanged" | "participationCancelled" | "closed";
   familyId: string;
   exchangeId: string;
   version: number;
@@ -30,6 +30,8 @@ const notificationPublisher: DrawEvents = {
         return drawEvents.detailsChanged({...event, personIds: destinations}, tx);
       case "participationCancelled":
         return drawEvents.participationCancelled({...event, personIds: destinations}, tx);
+      case "closed":
+        return drawEvents.exchangeClosed({...event, personIds: destinations}, tx);
     }
   },
 };

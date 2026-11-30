@@ -6,6 +6,7 @@ import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items, participants, people} from "../../src/server/db/schema";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {practiceFamilies} from "../../src/server/draw/schema";
+import {passEarlyClose} from "../helpers/close-season";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {openKey} from "../helpers/pin-pad";
@@ -29,8 +30,6 @@ async function create(page: Page) {
   await page.getByLabel("Type the PIN again").fill("4268");
   await page.getByRole("button", {name: "Create my family"}).click();
   await page.getByRole("link", {name: "Not now"}).click();
-  // an unnamed exchange's main action is its first setup step
-  await page.getByRole("link", {name: "Start with the exchange"}).click();
   await expect(page.getByRole("heading", {name: "What should we call it?"})).toBeVisible();
   const familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
   return {familyId, manage: page.url(), exchangeId: page.url().match(/exchanges\/([^/]+)/)![1]};
@@ -80,6 +79,7 @@ for (const drawn of [false, true]) {
       await page.goto(family.manage);
       await page.getByRole("button", {name: en.draw.close, exact: true}).click();
       const confirmation = page.getByRole("dialog", {name: "Close Snowfall Christmas?", exact: true});
+      await passEarlyClose(confirmation);
       await confirmation.getByRole("button", {name: "Close Snowfall Christmas", exact: true}).click();
       await expect(page).toHaveURL(new RegExp(`/en/exchanges/${family.exchangeId}$`));
       await expect(page.getByRole("heading", {name: en.season.wrapTitle, exact: true})).toBeVisible();
@@ -154,6 +154,7 @@ test("unfinished onboarding returns to step one, practice keeps its return path,
     await page.goto(family.manage);
     await page.getByRole("button", {name: en.draw.close, exact: true}).click();
     const confirmation = page.getByRole("dialog", {name: "Close Snowfall Christmas?", exact: true});
+    await passEarlyClose(confirmation);
     await confirmation.getByRole("button", {name: "Close Snowfall Christmas", exact: true}).click();
     await expect(page).toHaveURL(new RegExp(`/en/exchanges/${family.exchangeId}$`));
     await expect(page.getByRole("heading", {name: en.season.wrapTitle, exact: true})).toBeVisible();

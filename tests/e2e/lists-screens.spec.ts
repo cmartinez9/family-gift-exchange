@@ -49,7 +49,7 @@ async function startFamily(page: Page) {
   await page.getByLabel(auth.confirmPin).fill(pin);
   await page.getByRole("button", {name: auth.createFamily}).click();
   await page.getByRole("link", {name: auth.notNow}).click();
-  await expect(page.getByRole("heading", {name: familyName})).toBeVisible();
+  await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
   const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session");
   return session!.value.split(".")[0];
 }

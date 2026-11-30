@@ -169,7 +169,8 @@ export async function practiceCommand(owner: DrawViewer, command: PracticeComman
     case "draw":
       return runDraw(viewer, exchangeId, command);
     case "close":
-      return closeExchange(viewer, exchangeId);
+      // a practice ends whenever its owner likes, and its pretend family is never notified
+      return closeExchange(viewer, exchangeId, {early: true, events: {publish: async () => {}}});
     case "participation":
       // practice shows every match anyway, so a late joiner needs no extra confirmation
       return changeParticipation(viewer, exchangeId, command.personId, command.status, command.expectedVersion, {revealing: true});

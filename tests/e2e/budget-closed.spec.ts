@@ -1,6 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {expect, test, type Page, type TestInfo} from "@playwright/test";
 import {Pool} from "pg";
+import {passEarlyClose} from "../helpers/close-season";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {openFamilyAfterDetails} from "../helpers/family-setup";
@@ -60,6 +61,7 @@ async function prepareClose(page: Page, exchangeId: string, name: string) {
   await page.getByRole("button", {name: en.draw.close, exact: true}).click();
   const dialog = page.getByRole("dialog", {name: en.season.closeTitle.replace("{name}", name), exact: true});
   await expect(dialog).toBeVisible();
+  await passEarlyClose(dialog);
   return dialog.getByRole("button", {name: en.season.closeConfirm.replace("{name}", name), exact: true});
 }
 

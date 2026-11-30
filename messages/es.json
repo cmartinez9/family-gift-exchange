@@ -445,6 +445,10 @@
         "title": "Se canceló tu participación",
         "body": "Ya no participas en este intercambio y no necesitas llevar un regalo para él."
       },
+      "exchange-closed": {
+        "title": "El intercambio terminó",
+        "body": "Tu lista se queda. Se borraron las marcas de regalos y «Lo que voy a regalar»."
+      },
       "gift-day-reminder": {
         "title": "Mañana es el intercambio",
         "body": "Revisa los detalles en la aplicación y acuérdate de llevar tu regalo."
@@ -540,7 +544,16 @@
         "draw": "El sorteo",
         "giftDay": "El día"
       },
-      "copyShort": "Copiar"
+      "copyShort": "Copiar",
+      "languagesLead": "En tu familia se leen varios idiomas, así que hay un mensaje en cada uno. Compartir los manda todos.",
+      "language": {
+        "en": "En inglés",
+        "es": "En español"
+      },
+      "copyIn": {
+        "en": "Copiar el mensaje en inglés",
+        "es": "Copiar el mensaje en español"
+      }
     },
     "inbox": {
       "title": "Notificaciones",
@@ -587,7 +600,8 @@
       "drawChanged": "El sorteo cambió. Actualiza la página para ver la versión más reciente.",
       "unavailable": "Algo salió mal. Inténtalo de nuevo en un momento.",
       "exchangeAlreadyOpen": "Cierra el intercambio actual antes de iniciar otro.",
-      "joinRevealing": "Agregar a esta persona ahora dejaría que alguien dedujera un emparejamiento. Abre de nuevo su hoja para decidir."
+      "joinRevealing": "Agregar a esta persona ahora dejaría que alguien dedujera un emparejamiento. Abre de nuevo su hoja para decidir.",
+      "closeEarly": "Todavía no llega el día de los regalos. Abre Cerrar intercambio otra vez y elige Cerrar de todos modos."
     },
     "blockers": {
       "tooFew": "Deben participar por lo menos cuatro personas.",
@@ -1188,6 +1202,7 @@
       "activity": "Actividad de la familia",
       "activitySub": "Llaves, PIN y seguridad",
       "manage": "Tú organizas",
+      "manageCo": "Ayudas a organizar",
       "newPin": "Crear un PIN nuevo",
       "newPinSub": "Face ID te dejó entrar, así que puedes elegir dígitos nuevos.",
       "newPinGo": "Elegir 4 dígitos nuevos",
@@ -1345,6 +1360,9 @@
     "closeMarks": "Se borran las marcas y lo que añadiste a «Regalos que voy a comprar».",
     "closeConfirm": "Cerrar {name}",
     "notYet": "Todavía no",
+    "early": "Los regalos son el {date}. ¿Cerrarlo de todos modos?",
+    "earlyLead": "Puede que todavía estén comprando. Si lo cierras ahora, se borran las marcas de regalos de todos antes del intercambio.",
+    "closeAnyway": "Cerrar de todos modos",
     "stitched": "LISTO",
     "wrapTitle": "Y eso es todo",
     "wrapLead": "{name} terminó. ¡Gracias por participar!",

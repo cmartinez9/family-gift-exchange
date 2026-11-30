@@ -35,7 +35,6 @@ for (const locale of ["es", "en"] as const) {
       await page.getByRole("button", {name: "Create my family"}).click();
       await page.getByRole("link", {name: "Not now"}).click();
       familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
-      await page.getByRole("link", {name: "Start with the exchange"}).click();
       await expect(page.getByRole("heading", {name: "What should we call it?", exact: true})).toBeVisible();
       const exchangeId = page.url().match(/exchanges\/([^/]+)/)![1];
       await page.getByRole("button", {name: en.draw.setup.nextPeople, exact: true}).click();

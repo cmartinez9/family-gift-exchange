@@ -91,7 +91,6 @@ test("set up a drawn exchange where Beto and Leo have nothing on their lists", a
   await page.getByLabel("Type the PIN again").fill("4268");
   await page.getByRole("button", {name: "Create my family"}).click();
   await page.getByRole("link", {name: "Not now"}).click();
-  await page.getByRole("link", {name: "Start with the exchange"}).click();
   await expect(page.getByRole("heading", {name: "What should we call it?"})).toBeVisible();
   state.familyId = (await context.cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
   state.exchangeId = page.url().match(/exchanges\/([^/]+)\/manage/)![1];

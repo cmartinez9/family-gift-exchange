@@ -1,9 +1,10 @@
 import {and, desc, eq, inArray, ne, sql} from "drizzle-orm";
-import {claims, exchanges, keepApart, participants, people} from "../db/schema";
+import {audit, claims, exchanges, keepApart, participants, people} from "../db/schema";
 import type {FamilyTransaction} from "../db/database";
 import {
   authorizeSubject, DrawError, lockOrganizer, requireOrganizer, withDrawFamily, type DrawViewer,
 } from "./access";
+import {beforeGiftDay} from "../messages/calendar";
 import {publishDraw, type DrawEvents} from "./events";
 import {exchangeDetails, participantIds, recordId, type ExchangeDetails} from "./inputs";
 import {assignments, drawRuleSnapshots, questions} from "./schema";
@@ -55,21 +56,36 @@ export async function editExchange(
   });
 }
 
-export async function closeExchange(viewer: DrawViewer, id: string) {
+/**
+ * Closes the season for everyone. Before gift day it needs `early`, the organizer's "Close anyway", so a
+ * stale or hasty tap can't end it while people are still shopping.
+ */
+export async function closeExchange(
+  viewer: DrawViewer, id: string, {early = false, events}: {early?: boolean; events?: DrawEvents} = {},
+) {
   requireOrganizer(viewer);
   const familyId = viewer.familyId;
   return withDrawFamily(viewer, async (tx) => {
     await lockOrganizer(tx, viewer);
     const exchange = await loadExchange(tx, familyId, recordId(id));
     if (exchange.status === "closed") return;
+    if (!early && beforeGiftDay(exchange.giftDay)) throw new DrawError("closeEarly");
+    const takingPart = (await currentParticipants(tx, familyId, exchange.id))
+      .filter(({status}) => status === "in").map(({id: personId}) => personId);
     await tx.update(exchanges).set({status: "closed"}).where(exchangeScope(familyId, exchange.id));
     // A closed exchange retains its details and seal, with no pairing history.
     await tx.delete(assignments).where(assignmentScope(familyId, exchange.id));
     await tx.delete(questions).where(and(eq(questions.familyId, familyId), eq(questions.exchangeId, exchange.id)));
-    await tx.delete(claims).where(eq(claims.familyId, familyId));
+    const cleared = await tx.delete(claims).where(eq(claims.familyId, familyId))
+      .returning({personId: claims.claimerId});
     await tx.delete(drawRuleSnapshots).where(and(
       eq(drawRuleSnapshots.familyId, familyId), eq(drawRuleSnapshots.exchangeId, exchange.id),
     ));
+    await tx.insert(audit).values({
+      familyId, actorId: viewer.personId, action: "exchange.closed", target: exchange.id, at: sql`clock_timestamp()`,
+    });
+    const told = [...new Set([viewer.personId, ...takingPart, ...cleared.map(({personId}) => personId)])];
+    await publishDraw(events, tx, {kind: "closed", familyId, exchangeId: exchange.id, version: exchange.version}, told);
   }, "update");
 }
 

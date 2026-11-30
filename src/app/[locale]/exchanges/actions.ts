@@ -28,6 +28,7 @@ async function drawAction<T>(operation: () => Promise<T>): Promise<T | {error: s
   try {
     return await operation();
   } catch (error) {
+    if (error instanceof DrawError && error.code === "closeEarly") await refreshDrawPages();
     return {error: t(`errors.${error instanceof DrawError ? error.code : "unavailable"}`)};
   }
 }
@@ -132,7 +133,7 @@ export async function manage(id: string, request: Management, _previous: FormSta
         return {feedback: t(possible ? "dryPossible" : "dryImpossible", {count: fewestChoices})};
       }
       case "close": {
-        await closeExchange(viewer, id);
+        await closeExchange(viewer, id, {early: field(data, "early") === "1"});
         const locale = await getLocale();
         revalidatePath(`/${locale}/lists`, "layout");
         revalidatePath(`/${locale}/account`);

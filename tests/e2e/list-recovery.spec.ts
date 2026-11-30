@@ -27,7 +27,7 @@ async function setup(page: Page): Promise<Fixture> {
   await page.getByLabel(auth.confirmPin).fill(pin);
   await page.getByRole("button", {name: auth.createFamily}).click();
   await page.getByRole("link", {name: auth.notNow}).click();
-  await expect(page.getByRole("link", {name: auth.sendKeys})).toBeVisible();
+  await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
   const cookie = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!;
   const [familyId, sessionId] = cookie.value.split(".");
   return database(familyId, async (tx) => {

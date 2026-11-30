@@ -88,7 +88,7 @@ export async function signedInDevices(tx: FamilyTransaction, viewer: Viewer, now
 export async function youSummary(tx: FamilyTransaction, viewer: Viewer, now: Date) {
   const {familyId, personId} = viewer;
   const [family] = await tx.select({name: families.name}).from(families).where(eq(families.id, familyId));
-  const [person] = await tx.select({noClothes: people.noClothes}).from(people)
+  const [person] = await tx.select({noClothes: people.noClothes, role: people.role}).from(people)
     .where(and(eq(people.familyId, familyId), eq(people.id, personId)));
   const mySizes = await tx.select({kind: sizes.kind, value: sizes.value}).from(sizes)
     .where(and(eq(sizes.familyId, familyId), eq(sizes.personId, personId)));
@@ -96,6 +96,7 @@ export async function youSummary(tx: FamilyTransaction, viewer: Viewer, now: Dat
   return {
     familyName: family?.name ?? "",
     noClothes: person?.noClothes ?? false,
+    coOrganizer: person?.role === "co_organizer",
     sizes: Object.fromEntries(mySizes.map(({kind, value}) => [kind, value])) as Record<string, string>,
     devices: devices.length,
     faceId: devices.find(({current}) => current)?.faceId ?? false,
