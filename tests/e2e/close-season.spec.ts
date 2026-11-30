@@ -10,6 +10,7 @@ import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
+import {openPerson} from "../helpers/open-person";
 
 // Closing a season ahead of gift day, the notice and Home that follow, the co-organizer's You, and the
 // family-chat message in each language the family reads, on a 390 by 844 phone in English and Spanish.
@@ -198,6 +199,49 @@ for (const locale of ["en", "es"] as const) {
       await confirm.click();
       await expect(organizer.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
       expect(await f.status()).toBe("closed");
+    } finally {
+      await f.close();
+    }
+  });
+
+  test(`closed Home retires an unread notice from a real anonymous question (${locale})`, async ({browser}) => {
+    const f = await family(browser, daysFromToday(0));
+    try {
+      const recipient = await f.signedIn("Aspen", locale);
+      // A nonempty list ensures the notice is eligible for Home's next-step card.
+      await recipient.goto(`/${locale}/lists/${f.ids.Aspen}`);
+      await recipient.getByRole("link", {name: messages.lists.enterYourself, exact: true}).click();
+      await recipient.getByLabel(messages.lists.title, {exact: true}).fill("Winter puzzle");
+      await recipient.getByRole("button", {name: messages.lists.saveItem, exact: true}).click();
+      await expect(recipient.getByRole("article", {name: "Winter puzzle", exact: true})).toBeVisible();
+
+      const asker = await f.signedIn("Ivy", locale);
+      await asker.goto(`/${locale}/exchanges/${f.exchangeId}`);
+      await openPerson(asker);
+      await asker.getByRole("button", {name: draw.person.ask.replace("{name}", "Aspen"), exact: true}).click();
+      await asker.getByLabel(draw.askLabel).fill("Would you like a winter puzzle?");
+      await asker.getByRole("button", {name: draw.askButton, exact: true}).click();
+      await expect(asker.getByText(draw.person.sentHint, {exact: true})).toBeVisible();
+      await recipient.goto(`/${locale}`);
+      await expect(recipient.getByRole("heading", {name: homeScreen.questionTitle, exact: true})).toBeVisible();
+      await shot(recipient, `active-question-home-${locale}`);
+
+      const organizer = await f.signedIn("Holly", locale);
+      await organizer.goto(`/${locale}/exchanges/${f.exchangeId}/manage`);
+      await organizer.getByRole("button", {name: draw.close, exact: true}).click();
+      await organizer.getByRole("dialog").getByRole("button", {
+        name: season.closeConfirm.replace("{name}", exchangeName), exact: true,
+      }).click();
+      await expect(organizer.getByRole("heading", {name: season.wrapTitle, exact: true})).toBeVisible();
+      await recipient.goto(`/${locale}`);
+      await expect(recipient.locator("[data-season='closed']")).toContainText(season.wrapTitle);
+      await expect(recipient.getByRole("heading", {name: homeScreen.questionTitle, exact: true})).toHaveCount(0);
+      await expect(recipient.getByText(en.notify.templates["question-asked"].title, {exact: true})).toHaveCount(0);
+      await expect(recipient.getByText(homeScreen.tapToRead, {exact: true})).toHaveCount(0);
+      await shot(recipient, `closed-question-home-${locale}`);
+      await recipient.goto(`/${locale}/notifications`);
+      await expect(recipient.getByText(en.notify.templates["question-asked"].title, {exact: true})).toBeVisible();
+      await shot(recipient, `closed-question-preserved-inbox-${locale}`);
     } finally {
       await f.close();
     }

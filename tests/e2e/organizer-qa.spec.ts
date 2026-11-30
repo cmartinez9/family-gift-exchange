@@ -12,6 +12,7 @@ import {authEvents, personalKeys, pinCredentials, pinResetRequests} from "../../
 import {assignments, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {openPerson} from "../helpers/open-person";
+import {passEarlyClose} from "../helpers/close-season";
 import {openKey, signInWithPin, typePin} from "../helpers/pin-pad";
 
 test.setTimeout(120_000);
@@ -171,7 +172,7 @@ test("F9 boundary: QR reuse continues with four minutes left; expiry and explici
   } finally {await f.close();}
 });
 
-test("F11: a locked-out member's PIN request outranks the sole organizer's question and empty list on Home", async ({browser}, info) => {
+test("F11: a locked-out member's PIN request outranks questions and the empty list, and stays beside the closed wrap", async ({browser}, info) => {
   const f = await family(browser);
   try {
     const organizer = await f.device(0), giver = await f.device(5), locked = await f.device(), other = await f.device(2);
@@ -198,6 +199,19 @@ test("F11: a locked-out member's PIN request outranks the sole organizer's quest
     }
     await other.goto("/en");
     await expect(other.getByRole("main")).not.toContainText("Marco asked");
+    await organizer.goto(f.manage);
+    await organizer.getByRole("button", {name: en.draw.close, exact: true}).click();
+    const closing = organizer.getByRole("dialog");
+    await passEarlyClose(closing);
+    await closing.getByRole("button", {name: en.season.closeConfirm.replace("{name}", "Christmas 2026"), exact: true}).click();
+    await expect(organizer.getByRole("heading", {name: en.season.wrapTitle, exact: true})).toBeVisible();
+    for (const [locale, messages, title] of [["en", en, "Marco asked for a new PIN"], ["es", es, "Marco pidió un PIN nuevo"]] as const) {
+      await organizer.goto(`/${locale}`);
+      await expect(organizer.locator("[data-season='closed']")).toContainText(messages.season.wrapTitle);
+      await expect(organizer.getByRole("heading", {name: title, exact: true})).toBeVisible();
+      await expect(organizer.getByRole("heading", {name: messages.homeScreen.questionTitle, exact: true})).toHaveCount(0);
+      await shot(organizer, info, `f11-closed-home-retains-reset-${locale}`);
+    }
     await record(info, "f11-persisted-request", {requests: (await f.database.db.select().from(pinResetRequests).where(eq(pinResetRequests.familyId, f.familyId))).map(r => ({person: f.names[f.ids.indexOf(r.personId)], pending: !r.answeredAt})), noticeRecipients: (await f.notices()).filter(n => n.template === "pin-reset-request").map(n => f.names[f.ids.indexOf(n.personId!)])});
   } finally {await f.close();}
 });
