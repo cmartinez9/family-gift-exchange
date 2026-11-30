@@ -266,6 +266,8 @@ it("closes a row once its key is sent, so it reads Sent with Send again and neve
   expect(row.querySelector('[role="status"]')?.textContent).toBe(en.auth.feedback.sent);
   expect(row.textContent).toContain(en.auth.status.sent);
   expect(button(en.draw.keys.sendAgain, row)).toBeDefined();
+  // the pressed Mark as sent is gone with the message, so focus stays in the row on Send again
+  expect(document.activeElement).toBe(button(en.draw.keys.sendAgain, row));
 
   await act(async () => button(en.draw.keys.sendAgain, row).click());
   expect(row.textContent).toContain(en.draw.keys.yourMessage);

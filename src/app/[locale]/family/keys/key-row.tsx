@@ -96,12 +96,20 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
   const [qr, setQr] = useState<string | null>(null);
   const [printBatch, setPrintBatch] = useState<Array<{person: KeyPerson; prepared?: Prepared}> | null>(null);
   const overlayOpener = useRef<HTMLElement | null>(null);
+  const sendAgain = useRef(new Map<string, HTMLButtonElement>());
+  const closedRow = useRef<string | null>(null);
   const waiting = people.filter(({joined}) => !joined);
   const qrIndex = people.findIndex(({id}) => id === qr);
   const qrPerson = people[qrIndex];
   const nextQr = qrPerson && people.slice(qrIndex + 1).find(({joined}) => !joined);
   const printReady = !pending && !!printBatch?.length && printBatch.every(({prepared}) =>
     prepared?.key?.qr && prepared.key.code && prepared.key.familyAddress);
+
+  useEffect(() => {
+    if (pending || !closedRow.current) return;
+    sendAgain.current.get(closedRow.current)?.focus({preventScroll: true});
+    closedRow.current = null;
+  }, [pending]);
 
   function prepare(person: KeyPerson, kind: KeyKind, into: "row" | "overlay" = "row", replace = false) {
     if (into === "row") setFeedback((all) => ({...all, [person.id]: {}}));
@@ -121,7 +129,10 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
       haptic("success");
       setSent((all) => new Set(all).add(person.id));
       // a sent row closes: it reads Sent, with Send again, never Sent beside an open message and a Send button
-      if (!person.joined) setPrepared((all) => ({...all, [person.id]: {}}));
+      if (!person.joined) {
+        setPrepared((all) => ({...all, [person.id]: {}}));
+        closedRow.current = person.id;
+      }
     }
   }
 
@@ -223,6 +234,11 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
                   </div>
                   {isSent && !person.joined && !open && (
                     <TextButton className="-mt-2 self-start px-0 pl-[58px] text-muted-ink max-[299px]:mt-0 max-[299px]:pl-0" disabled={pending}
+                      ref={(element) => {
+                        if (!element) return;
+                        sendAgain.current.set(person.id, element);
+                        return () => { sendAgain.current.delete(person.id); };
+                      }}
                       onClick={() => prepare(person, "share")}>{k("sendAgain")}</TextButton>
                   )}
                   {/* the closed row still confirms what just happened */}

@@ -295,6 +295,31 @@ it("lists keys still to send on the organizer's Home only once names are drawn, 
   await expect(tx(f.familyId, (t) => unsentKeys(t, member, now))).resolves.toEqual([]);
 });
 
+it("counts a printed card or a shown QR code as given for Home's keys card, without marking either sent", async () => {
+  const f = await fixture();
+  await tx(f.familyId, (t) => t.update(exchanges).set({status: "drawn"}).where(eq(exchanges.familyId, f.familyId)));
+  const unsent = (at = now) => tx(f.familyId, (t) => unsentKeys(t, f.viewer, at));
+  const sent = async () => (await tx(f.familyId, (t) => readiness(t, f.viewer, now)))!.sent;
+  // a prepared share key is not given out until it is marked sent
+  requireIssuedKey(await f.issue("share"));
+  await expect(unsent()).resolves.toEqual([{id: f.personId, name: "Snowbit"}]);
+
+  requireIssuedKey(await f.issue("print"));
+  await expect(unsent()).resolves.toEqual([]);
+  await expect(sent()).resolves.toEqual([]);
+  // a printed card lapses with the season, and its person is waiting again
+  await expect(unsent(new Date(now.getTime() + 400 * day))).resolves.toHaveLength(1);
+  await tx(f.familyId, (t) => t.update(personalKeys).set({revokedAt: now})
+    .where(and(eq(personalKeys.familyId, f.familyId), eq(personalKeys.kind, "print"))));
+  await expect(unsent()).resolves.toHaveLength(1);
+
+  requireIssuedKey(await f.issue("qr"));
+  await expect(unsent()).resolves.toEqual([]);
+  await expect(sent()).resolves.toEqual([]);
+  // a shown QR code that was never scanned stops working after ten minutes, and so stops counting
+  await expect(unsent(new Date(now.getTime() + 11 * 60_000))).resolves.toHaveLength(1);
+});
+
 it("omits pending PIN reset requests once an unjoined member has a helper", async () => {
   const f = await fixture();
   await expect(tx(f.familyId, (t) => requestPinReset(t, f.familyId, f.personId, makeDevice(), now)))
