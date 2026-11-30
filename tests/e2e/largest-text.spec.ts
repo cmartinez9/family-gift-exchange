@@ -653,7 +653,7 @@ for (const locale of ["en", "es"] as const) {
 
     // Home's countdown and band are a static header the cards scroll under, except at the largest text size,
     // where they scroll away so the cards keep the screen. A Home that fits the phone does not scroll at all.
-    for (const [width, height, longPlace] of [[195, 422, false], [375, 548, false], [390, 844, false], [320, 480, true]] as const) {
+    for (const [width, height, longPlace] of [[195, 422, false], [375, 548, false], [390, 844, false], [844, 390, false], [320, 480, true]] as const) {
       test(`Home's countdown header stays put and the page scrolls only as far as its cards at ${width}px`, async ({browser, baseURL}) => {
         const place = longPlace ? "Martinez Community Center, upstairs in the large celebration room, 1234 North Evergreen Avenue, Springfield, Illinois. Please use the garden entrance and meet us near the covered patio by the kitchen.".slice(0, 200) : "Ana's house";
         const f = await family(browser, new URL(baseURL!).origin, "drawn", "Christian", place);
@@ -665,8 +665,9 @@ for (const locale of ["en", "es"] as const) {
           const header = page.locator("[data-home-header]");
           await expect(header.locator("[data-countdown]")).toBeVisible();
           await settle(page);
-          const scrollAway = width < 300 || longPlace;
+          const scrollAway = width < 300 || height < 480 || longPlace;
           await expect(header).toHaveCSS("position", scrollAway ? "static" : "sticky");
+          await expect(header).toHaveCSS("z-index", scrollAway ? "auto" : "20");
           if (longPlace) {
             await expect(header).toContainText(place);
             expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--home-header-height"))).toBe("");
