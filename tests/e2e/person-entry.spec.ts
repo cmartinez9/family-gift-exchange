@@ -1,6 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {writeFileSync} from "node:fs";
-import {expect, test, type Browser, type BrowserContext} from "@playwright/test";
+import {expect, test, type Browser, type BrowserContext, type BrowserContextOptions} from "@playwright/test";
 import {and, eq, sql} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {aboutMe, exchanges, families, items, outbox, participants, people, sizes} from "../../src/server/db/schema";
@@ -49,11 +49,11 @@ async function family(browser: Browser) {
   const contexts: BrowserContext[] = [];
   const origin = new URL(test.info().project.use.baseURL!).origin;
   return {database, familyId, exchangeId, ids,
-    async page(personId = ids.giver) {
+    async page(personId = ids.giver, options: BrowserContextOptions = {}) {
       const token = secret();
       const session = await runForFamily(database.db, familyId, (tx) => createSession(tx, familyId, personId, digest(token), "iphone", new Date()));
       const context = await browser.newContext({viewport: {width: 375, height: 667}, isMobile: true, hasTouch: true,
-        ignoreHTTPSErrors: true, reducedMotion: "reduce"});
+        ignoreHTTPSErrors: true, reducedMotion: "reduce", ...options});
       contexts.push(context);
       await context.addCookies([
         {name: "__Host-fge-session", value: session.cookie, url: origin, secure: true, httpOnly: true, sameSite: "Lax"},
@@ -267,4 +267,87 @@ for (const language of ["en", "es"] as const) {
       } finally { await f.close(); }
     });
   }
+}
+
+// The reported flow, in desktop Safari's responsive mode at an iPhone Pro size (a desktop browser, so a page that
+// scrolls shows a scroll bar): TEST 2 has nothing on their list yet and the giver opens them for the first time.
+// The reveal is one screen before and after opening, and the pine page it settles into is the very page Home's
+// pass, Family's pass and a reload open: same words, the same "We'll also nudge them", and a way to ask.
+for (const language of ["en", "es"] as const) {
+  test(`the page right after the reveal is the one Home, Family and a reload open at an iPhone Pro size in ${language}`, async ({browser}, info) => {
+    const t = language === "en" ? en : es;
+    const PINE = "rgb(18, 87, 58)";
+    const f = await family(browser);
+    try {
+      await f.database.db.delete(items).where(and(eq(items.familyId, f.familyId), eq(items.ownerId, f.ids.recipient)));
+      await f.database.db.update(participants).set({seenVersion: null}).where(and(
+        eq(participants.familyId, f.familyId), eq(participants.personId, f.ids.giver)));
+      const page = await f.page(f.ids.giver, {viewport: {width: 393, height: 852}, isMobile: false, hasTouch: false});
+      const path = `/${language}/exchanges/${f.exchangeId}`;
+      const screen = () => page.evaluate(() => ({
+        scrolls: document.documentElement.scrollHeight > innerHeight || document.body.scrollHeight > innerHeight,
+        html: getComputedStyle(document.documentElement).backgroundColor,
+        body: getComputedStyle(document.body).backgroundColor,
+      }));
+      const details = page.getByRole("region", {name: t.draw.detailsTitle, exact: true});
+
+      await page.goto(path);
+      const tap = page.getByRole("button", {name: t.draw.person.revealTap, exact: true});
+      await expect(tap).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      expect((await screen()).scrolls, "the unopened reveal is one screen").toBe(false);
+      await expect(details, "exchange details wait on the person's page").toHaveCount(0);
+      await page.screenshot({path: info.outputPath(`1-reveal-before-${language}.png`)});
+
+      await tap.click();
+      const see = page.getByRole("button", {name: t.draw.person.seePage.replace("{name}", "Test 2"), exact: true});
+      await expect(page.locator("[data-reveal-next]")).not.toHaveAttribute("inert");
+      await expect(page.locator("main")).toHaveAttribute("data-ground", "pine");
+      expect(await screen(), "the opened reveal is one pine screen, without red around or under it")
+        .toEqual({scrolls: false, html: PINE, body: PINE});
+      await expect(details).toHaveCount(0);
+      await expect(see).toBeInViewport({ratio: 1});
+      await page.screenshot({path: info.outputPath(`2-reveal-after-${language}.png`)});
+
+      // the person's page, without its back row, which names wherever back goes
+      async function personPage(shot: string) {
+        await expect(page.getByRole("heading", {level: 1})).toContainText("Test 2");
+        await expect(page.getByRole("heading", {name: t.draw.person.emptyTitle.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+        await expect(page.getByText(t.draw.person.emptyHintNudge, {exact: true})).toBeVisible();
+        await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+        // an empty list is said once: no "Nothing yet" count beside it and no wishlist link under it
+        await expect(page.getByText(language === "en" ? "Nothing yet" : "Nada aún", {exact: true})).toHaveCount(0);
+        await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Test 2"), exact: true})).toHaveCount(0);
+        await expect(page.getByRole("button", {name: t.draw.reveal, exact: true})).toHaveCount(0);
+        await expect(details).toBeVisible();
+        const state = await screen();
+        expect({html: state.html, body: state.body}, "pine to the edges, scroll bar included").toEqual({html: PINE, body: PINE});
+        await page.screenshot({path: info.outputPath(`${shot}-${language}.png`), fullPage: true});
+        return page.locator("main").evaluate((main) => {
+          const copy = main.cloneNode(true) as HTMLElement;
+          copy.querySelectorAll("[data-back-row], [role=dialog]").forEach((node) => node.remove());
+          return copy.textContent!.replace(/\s+/g, " ").trim();
+        });
+      }
+
+      await see.click();
+      const afterReveal = await personPage("3-person-after-reveal");
+      for (const [entry, shot] of [[`/${language}`, "4-person-from-home"], [`/${language}/lists`, "5-person-from-family"]] as const) {
+        await page.goto(entry);
+        await expect(page.locator("[data-pass]")).toHaveAttribute("href", path);
+        await page.locator("[data-pass]").click();
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        expect(await personPage(shot), `${entry} opens the same person page`).toBe(afterReveal);
+      }
+      await page.reload();
+      expect(await personPage("6-person-after-reload"), "a reload opens the same person page").toBe(afterReveal);
+      await page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true}).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      // the question sheet is on screen, ready to type into
+      await expect(page.getByLabel(t.draw.askLabel, {exact: true})).toBeInViewport({ratio: 1});
+      await expect(page.getByRole("button", {name: t.draw.askButton, exact: true})).toBeInViewport({ratio: 1});
+      await page.getByRole("dialog").evaluate((dialog) => Promise.all(dialog.getAnimations({subtree: true}).map(({finished}) => finished)));
+      await page.screenshot({path: info.outputPath(`7-ask-from-home-${language}.png`)});
+    } finally { await f.close(); }
+  });
 }
