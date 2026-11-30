@@ -272,14 +272,18 @@ it("gets reset requests onto the board and replaces the old PIN only on activati
   expect(activity.map(({kind}) => kind)).toEqual(expect.arrayContaining(["keyUsed", "resetPrepared", "resetSent", "resetUsed"]));
 });
 
-it("lists keys still to send on the organizer's Home only once names are drawn, until each is marked sent", async () => {
+it("lists keys still to send on the organizer's Home only once names are drawn, for people in the draw, until each is marked sent", async () => {
   const f = await fixture();
   await f.add("Pebble", f.viewer.personId);
+  const leftOut = await f.add("Juniper");
+  await tx(f.familyId, (t) => t.update(participants).set({status: "out"})
+    .where(and(eq(participants.familyId, f.familyId), eq(participants.personId, leftOut))));
   const unsent = () => tx(f.familyId, (t) => unsentKeys(t, f.viewer, now));
   // before the draw, setup is still under way: no card
   await expect(unsent()).resolves.toEqual([]);
   await tx(f.familyId, (t) => t.update(exchanges).set({status: "drawn"}).where(eq(exchanges.familyId, f.familyId)));
-  // the organizer has joined and Pebble has a helper, so only Snowbit is waiting
+  await f.add("Latecomer");
+  // the organizer has joined, Pebble has a helper, Juniper is out of the draw and Latecomer came after it, so only Snowbit is waiting
   await expect(unsent()).resolves.toEqual([{id: f.personId, name: "Snowbit"}]);
   const shared = requireIssuedKey(await f.issue());
   await expect(unsent()).resolves.toHaveLength(1);

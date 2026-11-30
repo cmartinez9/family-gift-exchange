@@ -5,7 +5,7 @@ import {Card} from "@/components/ui/card";
 import {BackRow, PageTitle} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
-import {readiness} from "@/server/auth/families";
+import {readiness, unsentKeys} from "@/server/auth/families";
 import {appOrigin} from "@/server/auth/request";
 import {withFamily} from "@/server/db/client";
 import {SetupSteps} from "../../exchanges/setup";
@@ -15,31 +15,34 @@ export const metadata = {referrer: "no-referrer", robots: {index: false, follow:
 
 export default async function KeysPage() {
   const viewer = await requireViewer();
-  const board = await withFamily(viewer.familyId, (tx) => readiness(tx, viewer, new Date()));
+  const now = new Date();
+  const {board, waiting} = await withFamily(viewer.familyId, async (tx) => ({
+    board: await readiness(tx, viewer, now), waiting: await unsentKeys(tx, viewer, now),
+  }));
   if (!board?.canSendKeys) notFound();
   const [t, draw, ui, locale] = await Promise.all([getTranslations("auth"), getTranslations("draw"), getTranslations("ui"), getLocale()]);
   const familyLink = new URL(`/${locale}/sign-in?family=${viewer.familyId}`, appOrigin()).href;
   const names = new Map(board.members.map(({id, name}) => [id, name]));
   const own = board.members.filter(({helperId}) => !helperId);
   // the last setup step: names are drawn and someone still has a key to open
-  const setup = !board.constraintsOpen && own.some(({joinedAt}) => !joinedAt);
+  const setup = board.drawn && own.some(({joinedAt}) => !joinedAt);
   // back from the last step is the step before it, names drawn; otherwise the family page Send keys sits on
-  const parent = setup && board.exchangeId
+  const parent = setup
     ? {href: `/exchanges/${board.exchangeId}/manage/draw`, name: draw("setup.sealedTitle")}
     : {href: "/family", name: draw("season.peopleAndHouses")};
-  const unsent = own.filter(({id, joinedAt}) => !joinedAt && !board.sent.some(({personId}) => personId === id)).length;
+  const later = waiting.length > 0;
   return (
     <Screen back={parent.href} name={t("sendKeys")} className="print:min-h-0 print:bg-white print:text-black print:[&>[data-actions]]:hidden"
       actions={<>
         {/* a way on whether every key is sent or not: what is left waits on Home's gold card */}
         <ButtonLink href="/family/group-chat" transition="push" variant="outline" icon="share">{draw("keys.tellFamily")}</ButtonLink>
-        <ButtonLink href="/" icon="arrow" data-keys-onward="">{unsent ? draw("keys.finishLater") : draw("keys.done")}</ButtonLink>
+        <ButtonLink href="/" icon="arrow">{later ? draw("keys.finishLater") : draw("keys.done")}</ButtonLink>
       </>}>
       <div className="print:hidden">
         <BackRow href={parent.href} parent={parent.name} backLabel={ui("back")} />
         {setup && <SetupSteps step={5} />}
         <PageTitle title={t("sendKeys")} lead={draw("keys.lead")} />
-        {unsent > 0 && <p className="px-edge pt-2 text-body">{draw("keys.laterHint")}</p>}
+        {later && <p className="px-edge pt-2 text-body">{draw("keys.laterHint")}</p>}
       </div>
       <div id="requests" />
       <KeysList people={own.map(({id, name, joinedAt}) => ({
