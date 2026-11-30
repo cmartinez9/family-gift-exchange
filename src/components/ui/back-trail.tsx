@@ -5,18 +5,8 @@ import {createContext, use, useContext, useEffect, useSyncExternalStore, type Re
 import {routing} from "@/i18n/routing";
 
 /**
- * Where back goes: the screen you came from, by the name it gave itself, as on iOS.
- *
- * Every Screen marks itself on the trail as it opens. A tab root (Home, My list, Family) starts the trail
- * over; a pushed page goes on top, or, when it is already on the trail, cuts it back to itself, so going
- * back never stacks up. Any other screen (signing in, onboarding, a recovery page) clears it, so back
- * never returns to a step that is over. A pushed page's back row then names the screen under it and goes
- * there. With nothing under it (a shared link, a notification, a key, a reload: the trail lives only in
- * this page's memory) or a screen that gave no name, the back row keeps the parent the page named itself.
- *
- * The trail belongs to one person in one language: when you start or stop helping someone, sign in as
- * someone else, or change language, the old trail no longer counts, so back never lands on a screen
- * that person cannot see or names it in the other language.
+ * Shared in-memory destination resolver for BackRow and edge swipes.
+ * Navigation policy, including revisits and completed forms, lives in design/DESIGN.md#navigation.
  */
 
 export type TrailKind = "tab" | "push" | "root";
@@ -110,7 +100,7 @@ export function TrailMark({kind, name}: {kind: TrailKind; name?: string}) {
   return null;
 }
 
-/** The back destination for this page: where the person came from, or `fallback` with no trail. */
+/** Resolves the render-time back destination; see backFrom for fallback handling. */
 export function useBack(fallback: {href: string; label: string}) {
   const {scope, url} = useHere();
   const state = useSyncExternalStore(subscribe, readTrail, serverSnapshot);

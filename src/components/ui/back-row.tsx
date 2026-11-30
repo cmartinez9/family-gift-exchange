@@ -20,8 +20,8 @@ type BackRowProps = {
 
 /**
  * The back row of a pushed page: a 48px disc and the name of the screen back goes to, and optionally a
- * text link on the right, like an iOS navigation bar item ("Something wrong?"). Back goes to the screen
- * the person came from (see back-trail); opened any other way, to the parent the page names.
+ * text link on the right, like an iOS navigation bar item ("Something wrong?"). Destination policy is
+ * shared with edge swipes through back-trail; see design/DESIGN.md#navigation.
  */
 export function BackRow(props: BackRowProps) {
   return <Suspense fallback={<BackRowView {...props} />}><FollowedBackRow {...props} /></Suspense>;

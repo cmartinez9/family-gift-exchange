@@ -10,8 +10,8 @@ import {prefersReducedMotion} from "./reduced-motion";
 /**
  * Swiping from the left edge goes back, as in iOS: the page follows the finger and finishes past 120px
  * or on a flick; otherwise it settles back. The parent page is not rendered underneath, so the ground
- * shows, dimmed, where the parent would be. It goes where the back row does: the screen the person came
- * from, or `href` when there is none.
+ * shows, dimmed, where the parent would be. Destination policy is shared with the back row through
+ * back-trail; see design/DESIGN.md#navigation.
  */
 export function EdgeSwipeBack({href, children}: {href: string; children: ReactNode}) {
   const router = useRouter();

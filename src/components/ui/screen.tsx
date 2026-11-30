@@ -14,10 +14,11 @@ const EXIT = {"fge-push": "fge-push-out", "fge-back": "fge-back-out", "fge-tab":
  *
  * - `tab` marks a tab root (Home, My list, Family): the shared tab bar shows, and the content stays clear of it.
  *   Flex sizing lets the body shell (tokens.css) reserve banner space without a second viewport minimum.
- * - `back` marks a pushed page: swiping from the left edge goes back to it, or to the screen the person came
- *   from (see back-trail).
+ * - `back` marks a pushed page and supplies the fallback destination for its edge swipe; back-trail
+ *   resolves the destination shared with BackRow.
  * - `name` is what a back row on the next screen calls this one: "Home", "Ana’s list". A screen without one
- *   is never named as a back destination; pages pushed from it keep their own parent.
+ *   is never named as a back destination; pages pushed from it keep their own parent. See the entry-screen
+ *   and one-shot form policy in design/DESIGN.md#navigation before adding a name to a form.
  * - `actions` sit 34px above the bottom, over the home indicator; toasts float above them. At the largest
  *   text size they follow the content instead, so they never cover half the screen.
  *
