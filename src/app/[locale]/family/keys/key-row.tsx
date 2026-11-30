@@ -214,7 +214,7 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
                     {/* one control per state: Send, then the open message (its own Send it), then ✓ Sent */}
                     {person.joined || open ? null : isSent ? (
                       <span className="flex items-center gap-1.5 rounded-pill bg-card-track px-3.5 py-2 text-body-strong text-pine">
-                        <Icon name="check" size={18} strokeWidth={2.8} />{t("status.sent")}
+                        <Icon name="check" size={18} strokeWidth={2.8} />{k("sentChip")}
                       </span>
                     ) : (
                       <Button variant="small" icon="share" className="self-center" disabled={pending}

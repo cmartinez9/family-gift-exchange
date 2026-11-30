@@ -940,6 +940,7 @@
       "yourMessage": "Tu mensaje",
       "shareHint": "Se abre el menú para compartir de tu teléfono: elige el chat de {name}.",
       "notSentYet": "Sin enviar",
+      "sentChip": "Enviada",
       "sendAgain": "Enviar otra vez",
       "sameKey": "Es la misma llave de antes. Sigue funcionando y no se le vuelve a avisar a {name}.",
       "replaceKey": "Hacer una llave nueva",

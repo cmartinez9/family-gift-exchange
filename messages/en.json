@@ -940,6 +940,7 @@
       "yourMessage": "Your message",
       "shareHint": "Your phone’s own share menu opens: pick {name}’s chat.",
       "notSentYet": "Not sent yet",
+      "sentChip": "Sent",
       "sendAgain": "Send again",
       "sameKey": "Same key as before. It still works, and {name} isn’t notified again.",
       "replaceKey": "Make a new key instead",
