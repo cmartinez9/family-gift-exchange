@@ -50,7 +50,7 @@ export default async function WelcomeDonePage(props: DoneProps = {}) {
     }));
     return <BorrowedAllSet {...names} />;
   }
-  const [t, lists, later, assignment] = await Promise.all([
+  const [t, lists, later, {assignment, status}] = await Promise.all([
     getTranslations("getIn.done"), getTranslations("lists"), getTranslations("getIn.later"), welcomeAssignment(viewer),
   ]);
   const recipient = assignment?.recipientId
@@ -66,13 +66,13 @@ export default async function WelcomeDonePage(props: DoneProps = {}) {
   });
   return (
     <Screen actions={<ButtonLink href="/" icon="arrow">{t("home")}</ButtonLink>}>
-      <WelcomeSteps step={5} done allDone={sizes && things > 0 && home === "added"} waitingStep={assignment?.recipientId ? undefined : 2} />
+      <WelcomeSteps step={5} done allDone={sizes && things > 0 && home === "added"} waitingStep={status === "waiting" || (assignment && !assignment.recipientId) ? 2 : undefined} />
       <Greeting heading top={t("top")} bottom={t("bottom")} />
       <div className="px-edge pt-7">
         <Card flush className="px-5 py-2">
           <KnitIn as="ul" className="fge-rows flex flex-col">
             <Row done title={t("backIn")} sub={face ? t("backInFace") : t("backInPin")} />
-            {recipient ? <Row done title={lists("givingTo", {name: recipient.name})} /> : !assignment && <Row done={false} title={later("title")} />}
+            {recipient ? <Row done title={lists("givingTo", {name: recipient.name})} /> : status === "waiting" && <Row done={false} title={later("title")} />}
             <Row done={sizes} title={sizes ? t("sizes") : t("sizesLater")} />
             <Row done={things > 0} title={things > 0 ? t("list", {count: things}) : t("listLater")} sub={things > 0 ? t("listSub") : undefined} />
             {home && <Row done={home === "added"} title={home === "added" ? t("homeScreen") : t("homeScreenLater")} />}

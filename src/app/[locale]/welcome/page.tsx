@@ -1,4 +1,5 @@
-import {getTranslations} from "next-intl/server";
+import {getLocale, getTranslations} from "next-intl/server";
+import {redirect} from "next/navigation";
 import {ButtonLink, TextLink} from "@/components/ui/button";
 import {requireViewer} from "@/server/auth";
 import {organizerName} from "@/server/auth/account";
@@ -16,7 +17,8 @@ import {PersonLater, WelcomePerson} from "./person-step";
  */
 export default async function WelcomePage() {
   const viewer = await requireViewer();
-  const assignment = await welcomeAssignment(viewer);
+  const {assignment, status} = await welcomeAssignment(viewer);
+  if (!assignment && status !== "waiting") redirect(`/${await getLocale()}/welcome/sizes`);
   const [t, getIn] = await Promise.all([getTranslations("draw"), getTranslations("getIn")]);
   const next = <ButtonLink href="/welcome/sizes" icon="arrow" prefetch={false}>{getIn("person.next")}</ButtonLink>;
 

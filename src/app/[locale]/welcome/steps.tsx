@@ -302,7 +302,9 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
           <Button type="submit" icon="plus" disabled={pending || preparing || !photo}>{t("add")}</Button>
           <TextButton className="self-center" disabled={preparing || pending} onClick={() => setMode("words")}>{back("helperBack")}</TextButton>
         </>
-        : <ButtonLink href={nextHref} replace={replace} icon="arrow">{nextLabel}</ButtonLink>}>
+        : title.trim()
+          ? <TextLink href={nextHref} replace={replace} className="self-center">{t("later")}</TextLink>
+          : <ButtonLink href={nextHref} replace={replace} icon="arrow">{nextLabel}</ButtonLink>}>
         {steps}
         <PageTitle title={t("title")} lead={t("lead")} />
         {cameraInput}

@@ -752,10 +752,35 @@ it.each([
     await editLink(link);
     await advance(500);
     // an empty field has no Add at all, only the way on; anything typed keeps Add disabled
-    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled ?? true).toBe(true);
+    const add = container.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (link === "") expect(add).toBeNull();
+    else {
+      expect(add).not.toBeNull();
+      expect(add!.disabled).toBe(true);
+    }
     expect(fetch).not.toHaveBeenCalled();
   },
 );
+
+it.each(["en", "es"] as const)("keeps saving the main action for a written onboarding wish in %s", async (locale) => {
+  const t = (locale === "es" ? es : en).getIn;
+  welcome.addFirstThing.mockResolvedValueOnce({added: true});
+  await render(<AddStep ownerId="person" />, locale);
+  await click(t.paste.yourself);
+  const next = () => [...container.querySelectorAll("a")].find((link) => link.textContent === t.add.nextHomeScreen);
+  expect(next()?.getAttribute("href")).toBe("/welcome/home-screen");
+  await editField('input[name="title"]', "Wool socks");
+  expect(next()).toBeUndefined();
+  const later = [...container.querySelectorAll("a")].find((link) => link.textContent === t.add.later);
+  expect(later?.getAttribute("href")).toBe("/welcome/home-screen");
+  expect(button(t.add.add).disabled).toBe(false);
+  await editField('input[name="title"]', " ");
+  expect(next()).toBeDefined();
+  await editField('input[name="title"]', "Wool socks");
+  await act(async () => { container.querySelector("form")!.requestSubmit(); });
+  expect((welcome.addFirstThing.mock.calls[0][2] as FormData).get("title")).toBe("Wool socks");
+  expect(router.push).toHaveBeenCalledExactlyOnceWith("/welcome/home-screen");
+});
 
 it("shows a rejected link preview as a failure and recovers after the link is edited", async () => {
   vi.useFakeTimers();

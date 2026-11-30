@@ -13,7 +13,7 @@ export default async function WelcomeSizesPage(props: WelcomeProps = {}) {
   const viewer = await requireWelcomeViewer(props);
   const [initial, assignment] = await Promise.all([
     withFamily(viewer.familyId, (tx) => mySizes(tx, viewer.familyId, viewer.actingAs)),
-    viewer.borrowed ? null : welcomeAssignment(viewer),
+    viewer.borrowed ? null : welcomeAssignment(viewer).then(({assignment}) => assignment),
   ]);
   return <SizesStep ownerId={viewer.actingAs} initial={initial} profileHref={viewer.borrowed ? `/welcome/sizes/more?borrowed=${viewer.sessionId}` : `/lists/${viewer.actingAs}/profile`}
     personOpened={Boolean(assignment?.recipientId)}
