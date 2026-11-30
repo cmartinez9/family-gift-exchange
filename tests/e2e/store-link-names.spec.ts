@@ -10,6 +10,7 @@ import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items, people} from "../../src/server/db/schema";
 import {settled} from "../helpers/pin-pad";
+import {startFamily} from "../helpers/start-family";
 
 // Real store requests, real server actions, and persisted rows: no network or service mocks.
 // Opt in explicitly; retailer availability must not make the normal CI suite flaky.
@@ -40,16 +41,9 @@ function observe(label: string, row: Awaited<ReturnType<typeof stored>>[number])
 }
 async function start(page: Page, locale: "en" | "es") {
   const {auth} = locale === "en" ? en : es;
-  await page.goto(`/${locale}/start`);
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE ?? process.env.ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(`Live links ${randomUUID().slice(0, 8)}`);
-  await page.getByLabel(auth.yourName).fill("Rosa");
-  await page.getByLabel(auth.pin, {exact: true}).fill("4268");
-  await page.getByLabel(auth.confirmPin).fill("4268");
-  await page.getByRole("button", {name: auth.createFamily}).click();
+  familyId = await startFamily(page, {familyName: `Live links ${randomUUID().slice(0, 8)}`, name: "Rosa", pin: "4268", language: locale});
   await page.getByRole("link", {name: auth.notNow}).click();
   await expect(page).not.toHaveURL(/face-id/);
-  familyId = (await page.context().cookies()).find(c => c.name === "__Host-fge-session")!.value.split(".")[0];
   const [owner] = await inFamily(tx => tx.select({id: people.id}).from(people).where(eq(people.familyId, familyId)));
   ownerId = owner.id;
 }

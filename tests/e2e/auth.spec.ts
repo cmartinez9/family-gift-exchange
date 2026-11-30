@@ -7,21 +7,15 @@ import {families} from "../../src/server/db/schema";
 import {pushSubscriptions} from "../../src/server/messages/schema";
 import {expectHome, openKey, settled, signInWithPin, signOut, skipFaceId, typePin} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {startFamily as startOrganizerFamily} from "../helpers/start-family";
 
 const pin = "1987";
 
 async function startFamily(page: Page, familyName: string) {
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill(familyName);
-  await page.getByLabel("Your name or nickname").fill("Northstar");
-  await page.getByLabel("4-digit PIN").fill(pin);
-  await page.getByLabel("Type the PIN again").fill(pin);
-  await page.getByRole("button", {name: "Create my family"}).click();
-  await expect(page.getByRole("heading", {name: "Use Face ID next time?"})).toBeVisible();
+  const familyId = await startOrganizerFamily(page, {familyName, name: "Northstar", pin});
   const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session");
   expect(session).toMatchObject({httpOnly: true, secure: true, sameSite: "Lax"});
-  return session!.value.split(".")[0];
+  return familyId;
 }
 
 async function removeFamily(familyId: string) {

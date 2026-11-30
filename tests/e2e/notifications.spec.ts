@@ -11,6 +11,7 @@ import {claims, exchanges, families, items, outbox, people} from "../../src/serv
 import {tomorrowInExchangeCalendar} from "../../src/server/messages/calendar";
 import {openKey, skipFaceId} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {startFamily} from "../helpers/start-family";
 
 const execute = promisify(execFile);
 const pin = "4268";
@@ -33,17 +34,9 @@ for (const language of ["en", "es"] as const) {
     });
     let familyId: string | undefined;
     try {
-      await page.goto(`/${language}/start`);
-      await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-      await page.getByLabel(auth.familyName).fill(`Notification ${randomUUID().slice(0, 6)}`);
-      await page.getByLabel(auth.yourName).fill("Holly");
-      await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-      await page.getByLabel(auth.confirmPin).fill(pin);
-      await page.getByRole("button", {name: auth.createFamily}).click();
-      await expect(page.getByRole("heading", {name: getIn.face.title})).toBeVisible();
+      familyId = await startFamily(page, {familyName: `Notification ${randomUUID().slice(0, 6)}`, name: "Holly", pin, language});
       await page.getByRole("link", {name: auth.notNow}).click();
       await openFamilyAfterDetails(page, language);
-      familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
       const scoped = <T,>(fn: Parameters<typeof runForFamily<T>>[2]) => runForFamily(db, familyId!, fn);
 
       for (const name of ["Noel", "Cedar"]) {

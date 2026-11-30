@@ -291,6 +291,11 @@
     scroll-padding-bottom: calc(160px + var(--safe-bottom));
   }
 
+  /* a fit screen's actions follow its form (screen.tsx): a focused field needs room only for the button under it */
+  html:has(main[data-fit]) {
+    scroll-padding-bottom: 112px;
+  }
+
   /* paper is white: print ink on it, whatever the ground */
   @media print {
     html,

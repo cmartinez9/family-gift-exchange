@@ -8,6 +8,7 @@ import {pinCredentials, pinResetRequests} from "../../src/server/auth/schema";
 import {hashPin} from "../../src/server/auth/pin";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {practiceFamilies} from "../../src/server/draw/schema";
+import {startFamily} from "../helpers/start-family";
 
 // Walks the organizer's setup and draw, the season, and each member's person, on the Sweater Weather
 // screens, at 390 by 844. Every screen is checked with axe and photographed into test-results/design.
@@ -100,16 +101,9 @@ test("setup: the exchange, who's in, who lives where, and the draw", async ({bro
   await page.goto("/en/start");
   await expect(page.getByRole("heading", {name: "Run your family’s gift exchange"})).toBeVisible();
   await shot(page, "f7-7_1-start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE ?? process.env.ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill("The Riveras");
-  await page.getByLabel("Your name or nickname").fill("Christian");
-  await page.getByLabel("4-digit PIN").fill("4268");
-  await page.getByLabel("Type the PIN again").fill("4268");
-  await page.getByRole("button", {name: "Create my family"}).click();
+  state.familyId = await startFamily(page, {familyName: "The Riveras", name: "Christian", pin: "4268"});
   await page.getByRole("link", {name: "Not now"}).click();
   await expect(page.getByRole("heading", {name: "What should we call it?"})).toBeVisible();
-  const session = (await context.cookies()).find(({name}) => name === "__Host-fge-session")!;
-  state.familyId = session.value.split(".")[0];
 
   state.exchangeId = page.url().match(/exchanges\/([^/]+)\/manage/)![1];
   await page.getByLabel("Exchange name").fill("Christmas 2026");

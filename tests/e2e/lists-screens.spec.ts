@@ -8,6 +8,7 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {claims, exchanges, families, items, outbox, people} from "../../src/server/db/schema";
+import {startFamily as startOrganizerFamily} from "../helpers/start-family";
 
 // Home, My list and Family as the Sweater Weather design draws them (flows 3, 4 and 5), on a 390 by 844
 // phone. Each screen is checked with axe and photographed into test-results/design/.
@@ -41,17 +42,10 @@ function isoDay(offset: number) {
 async function startFamily(page: Page) {
   const {auth} = en;
   const familyName = `Hollyberry ${randomUUID().slice(0, 6)}`;
-  await page.goto("/en/start");
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(familyName);
-  await page.getByLabel(auth.yourName).fill("Rosa");
-  await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-  await page.getByLabel(auth.confirmPin).fill(pin);
-  await page.getByRole("button", {name: auth.createFamily}).click();
+  const familyId = await startOrganizerFamily(page, {familyName, name: "Rosa", pin});
   await page.getByRole("link", {name: auth.notNow}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
-  const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session");
-  return session!.value.split(".")[0];
+  return familyId;
 }
 
 type Family = {familyId: string; rosa: string; ana: string; tito: string; leo: string; christian: string; exchangeId: string};

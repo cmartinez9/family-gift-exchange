@@ -76,12 +76,14 @@ export function pinForm(pin: string, confirmation = pin) {
  * Make a 4-digit PIN (1.3 to 1.5): type four digits, see at once why an easy one is refused, then type it
  * once more. `save` gets the PIN when both match, owns navigation on success, and returns an error on failure.
  */
-export function MakePin({save, top, footer}: {
+export function MakePin({save, top, footer, saving}: {
   save: (pin: string) => Promise<AuthResult | void>;
   /** The step bar, when this is part of onboarding. */
   top?: ReactNode;
   /** A line under the keypad: "Ask Christian for help". */
   footer?: ReactNode;
+  /** What the line under the slots says while saving, when it is more than the PIN: "Making your family". */
+  saving?: string;
 }) {
   const t = useTranslations("getIn.pin");
   const feedback = useTranslations("auth.feedback");
@@ -150,7 +152,7 @@ export function MakePin({save, top, footer}: {
           }}
           onComplete={completion.schedule}
           middle={<div className="-mx-edge">
-            {pending ? <div role="status"><GroundNote icon="lock">{t("saving")}</GroundNote></div>
+            {pending ? <div role="status"><GroundNote icon="lock">{saving ?? t("saving")}</GroundNote></div>
               : problem ? <Refusal problem={problem} version={version} />
                 : <GroundNote icon="lock">{t("hint")}</GroundNote>}
           </div>} />

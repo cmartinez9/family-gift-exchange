@@ -8,6 +8,7 @@ import {exchanges, families, outbox, people} from "../../src/server/db/schema";
 import {openKey} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
 import {openPerson} from "../helpers/open-person";
+import {startFamily} from "../helpers/start-family";
 
 const organizer = "Holly";
 const guests = ["Cedar", "Juniper", "Maple", "Spruce"];
@@ -76,16 +77,9 @@ for (const language of ["en", "es"] as const) {
     }
 
     try {
-      await page.goto(path("/start"));
-      await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-      await page.getByLabel(auth.familyName).fill(trialFamily);
-      await page.getByLabel(auth.yourName).fill(organizer);
-      await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-      await page.getByLabel(auth.confirmPin).fill(pin);
-      await page.getByRole("button", {name: auth.createFamily}).click();
+      familyId = await startFamily(page, {familyName: trialFamily, name: organizer, pin, language});
       await page.getByRole("link", {name: auth.notNow}).click();
       await openFamilyAfterDetails(page, language);
-      familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
 
       for (const name of guests) {
         await page.goto(path("/family"));

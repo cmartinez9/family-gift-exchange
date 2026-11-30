@@ -6,6 +6,7 @@ import sharp from "sharp";
 import en from "../../messages/en.json" with {type: "json"};
 import {connectDatabase, runForFamily, type FamilyTransaction} from "../../src/server/db/database";
 import {claims, exchanges, families, items, people, sizes} from "../../src/server/db/schema";
+import {startFamily} from "../helpers/start-family";
 
 const {auth, lists, ui} = en;
 const pin = "4268";
@@ -19,13 +20,7 @@ async function database<T>(familyId: string, action: (tx: FamilyTransaction) => 
 }
 
 async function setup(page: Page): Promise<Fixture> {
-  await page.goto("/en/start");
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(`Recovery ${randomUUID().slice(0, 6)}`);
-  await page.getByLabel(auth.yourName).fill("Holly");
-  await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-  await page.getByLabel(auth.confirmPin).fill(pin);
-  await page.getByRole("button", {name: auth.createFamily}).click();
+  await startFamily(page, {familyName: `Recovery ${randomUUID().slice(0, 6)}`, name: "Holly", pin});
   await page.getByRole("link", {name: auth.notNow}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
   const cookie = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!;

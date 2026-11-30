@@ -12,6 +12,7 @@ import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import {practiceFamilies} from "../../src/server/draw/schema";
 import {listNudges} from "../../src/server/messages/schema";
 import {openPerson} from "../helpers/open-person";
+import {startFamily} from "../helpers/start-family";
 
 // Organizer nudges on Who's in, and the quiet nudge when a giver finds their person's list empty.
 // Each new or changed screen is checked with axe and photographed at 390 by 844.
@@ -83,16 +84,9 @@ test("set up a drawn exchange where Beto and Leo have nothing on their lists", a
   state.contexts.push(context);
   const page = await context.newPage();
   state.organizer = page;
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE ?? process.env.ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill("The Riveras");
-  await page.getByLabel("Your name or nickname").fill("Christian");
-  await page.getByLabel("4-digit PIN").fill("4268");
-  await page.getByLabel("Type the PIN again").fill("4268");
-  await page.getByRole("button", {name: "Create my family"}).click();
+  state.familyId = await startFamily(page, {familyName: "The Riveras", name: "Christian", pin: "4268"});
   await page.getByRole("link", {name: "Not now"}).click();
   await expect(page.getByRole("heading", {name: "What should we call it?"})).toBeVisible();
-  state.familyId = (await context.cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
   state.exchangeId = page.url().match(/exchanges\/([^/]+)\/manage/)![1];
   await page.getByLabel("Exchange name").fill("Christmas 2026");
   await page.getByLabel("Gift day", {exact: true}).fill("2026-12-24");

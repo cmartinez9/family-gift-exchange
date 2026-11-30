@@ -7,20 +7,13 @@ import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families} from "../../src/server/db/schema";
 import {openKey, signInWithPin, signOut, skipFaceId, typePin} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {enterInvite, startFamily} from "../helpers/start-family";
 
 const pin = "4268";
 const replacementPin = "6285";
 
 async function createFamily(page: Page) {
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill(`Recovery ${randomUUID().slice(0, 6)}`);
-  await page.getByLabel("Your name or nickname").fill("Organizer");
-  await page.getByLabel("4-digit PIN").fill(pin);
-  await page.getByLabel("Type the PIN again").fill(pin);
-  await page.getByRole("button", {name: "Create my family"}).click();
-  await expect(page.getByRole("heading", {name: "Use Face ID next time?"})).toBeVisible();
-  const familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
+  const familyId = await startFamily(page, {familyName: `Recovery ${randomUUID().slice(0, 6)}`, name: "Organizer", pin});
   await page.getByRole("link", {name: "Not now"}).click();
   await openFamilyAfterDetails(page);
   await expect(page.getByRole("link", {name: "Send keys"})).toBeVisible();
@@ -464,15 +457,15 @@ test("member dispute revokes the authenticating passkey and later PIN sessions w
   }
 });
 
-test("family creation rejects an invalid organizer invitation before creating a session", async ({page}, info) => {
+test("family creation rejects an invalid organizer invitation before asking for anything else", async ({page}, info) => {
   await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill("not-an-owner-invitation");
-  await page.getByLabel("Family or exchange name").fill("Invitation guard");
-  await page.getByLabel("Your name or nickname").fill("Organizer");
-  await page.getByLabel("4-digit PIN").fill(pin);
-  await page.getByLabel("Type the PIN again").fill(pin);
-  await page.getByRole("button", {name: "Create my family"}).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText("That organizer invitation code didn't match.");
+  await enterInvite(page, "not-an-owner-invitation");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("That organizer invitation code didn't match.");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Check it with the person who gave it to you.");
+  // still the first step: no names or PIN asked for, and no session
+  await expect(page.getByRole("heading", {name: "Run your family’s gift exchange", exact: true})).toBeVisible();
+  await expect(page.getByLabel("Organizer invitation code")).toHaveValue("not-an-owner-invitation");
+  await expect(page.getByLabel("Family or exchange name")).toHaveCount(0);
   expect((await page.context().cookies()).some(({name}) => name === "__Host-fge-session")).toBe(false);
   await capture(page, info, "invalid-organizer-invitation");
   const familyId = await createFamily(page);
