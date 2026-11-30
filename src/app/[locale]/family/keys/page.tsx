@@ -23,12 +23,23 @@ export default async function KeysPage() {
   const own = board.members.filter(({helperId}) => !helperId);
   // the last setup step: names are drawn and someone still has a key to open
   const setup = !board.constraintsOpen && own.some(({joinedAt}) => !joinedAt);
+  // back from the last step is the step before it, names drawn; otherwise the family page Send keys sits on
+  const parent = setup && board.exchangeId
+    ? {href: `/exchanges/${board.exchangeId}/manage/draw`, name: draw("setup.sealedTitle")}
+    : {href: "/family", name: draw("season.peopleAndHouses")};
+  const unsent = own.filter(({id, joinedAt}) => !joinedAt && !board.sent.some(({personId}) => personId === id)).length;
   return (
-    <Screen back="/family" name={t("sendKeys")} className="print:min-h-0 print:bg-white print:text-black print:[&>[data-actions]]:hidden"
-      actions={<ButtonLink href="/family/group-chat" transition="push" icon="share">{draw("keys.tellFamily")}</ButtonLink>}>
+    <Screen back={parent.href} name={t("sendKeys")} className="print:min-h-0 print:bg-white print:text-black print:[&>[data-actions]]:hidden"
+      actions={<>
+        {/* a way on whether every key is sent or not: what is left waits on Home's gold card */}
+        <ButtonLink href="/family/group-chat" transition="push" variant="outline" icon="share">{draw("keys.tellFamily")}</ButtonLink>
+        <ButtonLink href="/" icon="arrow" data-keys-onward="">{unsent ? draw("keys.finishLater") : draw("keys.done")}</ButtonLink>
+      </>}>
       <div className="print:hidden">
-        {setup ? <SetupSteps step={5} /> : <BackRow href="/family" parent={draw("season.peopleAndHouses")} backLabel={ui("back")} />}
+        <BackRow href={parent.href} parent={parent.name} backLabel={ui("back")} />
+        {setup && <SetupSteps step={5} />}
         <PageTitle title={t("sendKeys")} lead={draw("keys.lead")} />
+        {unsent > 0 && <p className="px-edge pt-2 text-body">{draw("keys.laterHint")}</p>}
       </div>
       <div id="requests" />
       <KeysList people={own.map(({id, name, joinedAt}) => ({

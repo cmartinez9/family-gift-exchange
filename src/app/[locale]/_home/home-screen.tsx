@@ -11,7 +11,7 @@ import {HomeTop} from "@/components/ui/page-header";
 import {Pass} from "@/components/ui/pass";
 import {Screen} from "@/components/ui/screen";
 import type {Viewer} from "@/server/auth";
-import {waitingPinResets} from "@/server/auth/families";
+import {unsentKeys, waitingPinResets} from "@/server/auth/families";
 import {withFamily} from "@/server/db/client";
 import {myPerson, unansweredQuestionCount} from "@/server/draw";
 import {getClosedSeason, getListExchangeCard, listFamilyWishlists} from "@/server/lists";
@@ -57,10 +57,10 @@ function seasonNews(template: Template) {
  * no longer take the gold card.
  */
 export async function HomeScreen({viewer}: {viewer: Viewer}) {
-  const [members, exchange, closed, getting, notices, pinResets, t, lists, tabs, format, draw, wrap] = await Promise.all([
+  const [members, exchange, closed, getting, notices, [pinResets, unsent], t, lists, tabs, format, draw, wrap] = await Promise.all([
     listFamilyWishlists(viewer), getListExchangeCard(viewer), getClosedSeason(viewer), getGettingList(viewer),
     listNotifications(viewer),
-    withFamily(viewer.familyId, (tx) => waitingPinResets(tx, viewer)),
+    withFamily(viewer.familyId, async (tx) => [await waitingPinResets(tx, viewer), await unsentKeys(tx, viewer, new Date())] as const),
     getTranslations("homeScreen"), getTranslations("lists"), getTranslations("ui.tabs"), getFormatter(),
     getTranslations("draw"), getTranslations("season"),
   ]);
@@ -84,7 +84,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const listEmpty = (listOwner?.itemCount ?? 0) === 0;
   const unread = notices.filter(({isRead}) => !isRead);
   const nextNotice = closed ? unread.find(({template}) => !seasonNews(template)) : unread[0];
-  const next = homeNextStep({pinResets: pinResets.length, questions, listEmpty, unread: nextNotice ? 1 : 0});
+  const next = homeNextStep({pinResets: pinResets.length, questions, unsentKeys: unsent.length, listEmpty, unread: nextNotice ? 1 : 0});
   const [firstReset] = pinResets;
 
   return (
@@ -142,6 +142,15 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
             <ButtonLink variant="card" icon="message" href={`/exchanges/${exchange.id}?answer=1`} prefetch={false} transition="push"
               className="mt-3.5">
               {t("questionButton")}
+            </ButtonLink>
+          </Card>
+        ) : next === "keys" ? (
+          // names are drawn and someone is still waiting for their key: Send keys picks up where the organizer left off
+          <Card tone="next">
+            <h2 className="text-card-title break-words">{t("keysTitle", {count: unsent.length, name: unsent[0].name})}</h2>
+            <p className="pt-0.5 text-body text-gold-ink">{t("keysLead")}</p>
+            <ButtonLink variant="card" icon="share" href="/family/keys" transition="push" className="mt-3.5">
+              {t("keysButton")}
             </ButtonLink>
           </Card>
         ) : next === "list" ? (

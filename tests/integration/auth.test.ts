@@ -6,13 +6,13 @@ import {afterEach, expect, it, vi} from "vitest";
 import {requireIssuedKey} from "../helpers/issued-key";
 import {withFamily} from "../../src/server/db/client";
 import type {FamilyTransaction} from "../../src/server/db/database";
-import {claims, families, households, participants, people} from "../../src/server/db/schema";
+import {claims, exchanges, families, households, participants, people} from "../../src/server/db/schema";
 import {addListItem, getWishlist} from "../../src/server/lists";
 import {claimItem, getGettingList, setClaimTick} from "../../src/server/lists/claims";
 import {
   allowCodeTry, disputeUsedKey, inspectKey, issueKey, lockFamily, markKeySent, redeemKey, requestPinReset, signInWithPin, type Device
 } from "../../src/server/auth/access";
-import {addMembers, createFamily, saveMember, readiness, signInFamily, changeCoOrganizer, saveHousehold, removeMember, waitingPinResets} from "../../src/server/auth/families";
+import {addMembers, createFamily, saveMember, readiness, signInFamily, changeCoOrganizer, saveHousehold, removeMember, unsentKeys, waitingPinResets} from "../../src/server/auth/families";
 import {authEvents, authLimits, passkeys, personalKeys, pinCredentials, pinResetRequests, sessionDisputes, sessions} from "../../src/server/auth/schema";
 import {findViewer, parseSession, digest, secret} from "../../src/server/auth/session";
 import {account, actFor, disputeEvent, disputeSession, endSessions, listKeyDisputes, listSessionDisputes} from "../../src/server/auth/security";
@@ -270,6 +270,25 @@ it("gets reset requests onto the board and replaces the old PIN only on activati
   const recovered = (await resolve(activation.session!.cookie))!;
   const {activity} = await tx(f.familyId, (t) => account(t, recovered));
   expect(activity.map(({kind}) => kind)).toEqual(expect.arrayContaining(["keyUsed", "resetPrepared", "resetSent", "resetUsed"]));
+});
+
+it("lists keys still to send on the organizer's Home only once names are drawn, until each is marked sent", async () => {
+  const f = await fixture();
+  await f.add("Pebble", f.viewer.personId);
+  const unsent = () => tx(f.familyId, (t) => unsentKeys(t, f.viewer, now));
+  // before the draw, setup is still under way: no card
+  await expect(unsent()).resolves.toEqual([]);
+  await tx(f.familyId, (t) => t.update(exchanges).set({status: "drawn"}).where(eq(exchanges.familyId, f.familyId)));
+  // the organizer has joined and Pebble has a helper, so only Snowbit is waiting
+  await expect(unsent()).resolves.toEqual([{id: f.personId, name: "Snowbit"}]);
+  const shared = requireIssuedKey(await f.issue());
+  await expect(unsent()).resolves.toHaveLength(1);
+  await expect(tx(f.familyId, (t) => markKeySent(t, f.viewer, shared.id!, now))).resolves.toBe(true);
+  await expect(unsent()).resolves.toEqual([]);
+  // an expired sent key is waiting again, as Send keys shows it
+  await expect(tx(f.familyId, (t) => unsentKeys(t, f.viewer, new Date(now.getTime() + 400 * day)))).resolves.toHaveLength(1);
+  const member = (await resolve((await f.redeem(shared.token!, makeDevice())).session!.cookie))!;
+  await expect(tx(f.familyId, (t) => unsentKeys(t, member, now))).resolves.toEqual([]);
 });
 
 it("omits pending PIN reset requests once an unjoined member has a helper", async () => {

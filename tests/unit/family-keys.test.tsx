@@ -248,3 +248,27 @@ it("keeps the current QR open when an earlier person joins during a roster refre
   await act(async () => button(en.draw.keys.done, dialog).click());
   expect(container.querySelector("dialog")).toBeNull();
 });
+
+it("closes a row once its key is sent, so it reads Sent with Send again and never offers Send beside it", async () => {
+  prepareKey.mockResolvedValue(key("invitation"));
+  sentKey.mockResolvedValue({success: "sent"});
+  const row = container.querySelector<HTMLLIElement>("#member-alex")!;
+  await act(async () => button("Send", row).click());
+  expect(row.textContent).toContain(en.draw.keys.yourMessage);
+  // the open message has its own Send it; the row's Send steps aside
+  expect(button("Send", row)).toBeUndefined();
+  expect(row.textContent).toContain(en.draw.keys.notSentYet);
+
+  await act(async () => button(en.auth.markSent, row).click());
+  expect(sentKey).toHaveBeenLastCalledWith("invitation");
+  expect(row.textContent).not.toContain(en.draw.keys.yourMessage);
+  expect(button("Send", row)).toBeUndefined();
+  expect(row.querySelector('[role="status"]')?.textContent).toBe(en.auth.feedback.sent);
+  expect(row.textContent).toContain(en.auth.status.sent);
+  expect(button(en.draw.keys.sendAgain, row)).toBeDefined();
+
+  await act(async () => button(en.draw.keys.sendAgain, row).click());
+  expect(row.textContent).toContain(en.draw.keys.yourMessage);
+  expect(button("Send", row)).toBeUndefined();
+  expect(button(en.draw.keys.sendAgain, row)).toBeUndefined();
+});

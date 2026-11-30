@@ -39,7 +39,10 @@
     "resetButton": "{count, plural, one {Enviarle una llave nueva a {name}} other {Ver quién lo pidió}}",
     "questionTitle": "Una pregunta para ti",
     "questionLead": "{count, plural, one {Alguien tiene una pregunta para ti. Solo esa persona verá tu respuesta.} other {Alguien tiene # preguntas para ti. Solo esa persona verá tus respuestas.}}",
-    "questionButton": "Responder"
+    "questionButton": "Responder",
+    "keysTitle": "{count, plural, one {Falta enviar la llave de {name}} other {Faltan # llaves por enviar}}",
+    "keysLead": "Los nombres ya están sorteados. Cada persona abre su propia llave.",
+    "keysButton": "Enviar llaves"
   },
   "ui": {
     "tabs": {
@@ -930,6 +933,8 @@
     "keys": {
       "lead": "Cada persona recibe su propia llave, en su propio chat.",
       "tellFamily": "Avisarle a la familia",
+      "finishLater": "Terminar después",
+      "laterHint": "¿No vas a enviarlas todas ahora? Inicio te guarda las demás.",
       "chatLead": "Un mensaje listo para el chat de tu familia. Nunca dice quién tiene a quién.",
       "addressHint": "Para volver después sin una llave.",
       "yourMessage": "Tu mensaje",
