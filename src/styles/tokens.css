@@ -204,6 +204,8 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  /* the soft edge under the status bar (ui.css, .fge-status-edge): nothing where there is no status bar */
+  --status-fade: min(var(--safe-top), var(--space-status-fade));
 }
 
 @layer base {
@@ -312,7 +314,12 @@
     }
   }
 
-  /* focus and scrolling keep things clear of the floating tab bar */
+  /* focus and scrolling keep things clear of the status bar's ground and its fade */
+  html {
+    scroll-padding-top: calc(var(--safe-top) + var(--status-fade));
+  }
+
+  /* and of the floating tab bar */
   html:has([data-screen="tab"]) {
     scroll-padding-bottom: calc(var(--space-tab-bar-clearance) + var(--safe-bottom));
   }
@@ -320,7 +327,7 @@
   /* and clear of Home's sticky countdown header, while it stays put (home-header.tsx) */
   @media (min-width: 300px) and (min-height: 480px) {
     html:has([data-home-header]) {
-      scroll-padding-top: calc(var(--home-header-height, 0px) + var(--safe-top));
+      scroll-padding-top: calc(var(--home-header-height, var(--status-fade)) + var(--safe-top));
     }
   }
 

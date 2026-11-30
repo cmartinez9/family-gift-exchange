@@ -275,7 +275,7 @@
   content: "";
   position: absolute;
   inset: 100% 0 auto;
-  height: min(var(--safe-top), var(--space-status-fade));
+  height: var(--status-fade);
   background: linear-gradient(to bottom, var(--ground), color-mix(in srgb, var(--ground) 0%, transparent));
   opacity: 0;
   transition: opacity var(--motion-reduced-motion) ease-out;

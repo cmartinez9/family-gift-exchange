@@ -122,6 +122,17 @@ test("content passes under the ground at the status bar and ends clear of the ta
   await expect.poll(async () => (await measure()).fadeOpacity).toBe(1);
   result = await measure();
   expect(result.main).toBeLessThanOrEqual(result.bar.top);
+  // a control above the screen, revealed as focus moving back up or an anchor reveals it (at the nearest
+  // edge), stops clear of the ground and its fade, never under the clock
+  const revealed = await page.evaluate(() => {
+    const target = [...document.querySelectorAll<HTMLElement>("main :is(a[href], button:not([disabled]))")].find((element) => {
+      const {top, height} = element.getBoundingClientRect();
+      return height > 0 && top < -innerHeight && top + scrollY > innerHeight;
+    });
+    target?.scrollIntoView({block: "nearest"});
+    return target?.getBoundingClientRect().top;
+  });
+  expect(revealed).toBeGreaterThanOrEqual(62 + 16 - 1);
   // with no status bar to clear, it is nothing
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-top", "0px"));
   result = await measure();
