@@ -54,7 +54,7 @@ afterEach(async () => {
 });
 
 function page(locale: "en" | "es", seen: boolean, practice = false,
-  opened: OpenedPerson | null = seen && !practice ? {id: secondAlexId, name: "Alex", list: {items: [scarf], sizes: "Tops L", about: []}} : null) {
+  opened: OpenedPerson | null = seen && !practice ? {id: secondAlexId, name: "Alex", list: {items: [scarf], sizes: "Tops L", about: []}, nudged: false} : null) {
   return (
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es} timeZone="UTC">
       <MemberPerson context={practice ? {...context, practice: true} : context} seen={seen} opened={opened} canReport={false} canAsk={seen}
@@ -160,7 +160,7 @@ it("keeps Ask open when reopened after a successful question", async () => {
 it("sends a tapped question idea as the idea, and edited words as written", async () => {
   memberAction.mockResolvedValue({});
   await act(async () => root.render(page("es", true, false,
-    {id: secondAlexId, name: "Elena", list: {items: [scarf], sizes: null, about: []}})));
+    {id: secondAlexId, name: "Elena", list: {items: [scarf], sizes: null, about: []}, nudged: false})));
   const ask = [...container.querySelectorAll("button")].find((element) => element.textContent?.includes("Hazle una pregunta a Elena"))!;
   await act(async () => ask.click());
   expect(container.querySelector("dialog")?.textContent).toContain(es.draw.person.askLanguageNote);
@@ -275,7 +275,7 @@ it("turns the whole reveal screen pine once opened, with nothing under the gift"
 
 it("shows a list's count, its things and the wishlist link together", async () => {
   await act(async () => root.render(page("en", true, false, {id: secondAlexId, name: "Alex", list: {items: [scarf], sizes: "Tops M",
-    about: [{field: "likes", value: "Birds"}, {field: "colors", value: "Green"}]}})));
+    about: [{field: "likes", value: "Birds"}, {field: "colors", value: "Green"}]}, nudged: false})));
   expect(container.querySelector("#person-list")?.closest("div")?.textContent).toContain("1 thing");
   expect(container.textContent).toContain("Blue scarf");
   expect(container.querySelector('a[href^="/lists/"]')?.textContent).toBe("Open Alex's wishlist");

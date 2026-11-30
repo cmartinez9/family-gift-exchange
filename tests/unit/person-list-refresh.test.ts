@@ -66,7 +66,7 @@ it.each(["reveal", "revisit"] as const)("requests the existing empty-list nudge 
     revealMyPerson.mockResolvedValue({person: {id: "alex", displayName: "Alex"}});
     expect(await reveal({id: "exchange", subject: viewer.actingAs, version: 1})).toMatchObject({personId: "alex", nudged: true});
   } else {
-    expect(await loadOpenedPerson(viewer, "exchange", 1)).toEqual({id: "alex", name: "Alex", list: {items: [], sizes: null, about: []}});
+    expect(await loadOpenedPerson(viewer, "exchange", 1)).toEqual({id: "alex", name: "Alex", list: {items: [], sizes: null, about: []}, nudged: true});
     expect(myPerson).toHaveBeenCalledWith(viewer, "exchange");
   }
   expect(getWishlist).toHaveBeenCalledWith(viewer, "alex");
@@ -90,12 +90,14 @@ it("does not request a nudge for a populated recipient list", async () => {
   getWishlist.mockResolvedValue({owner: {name: "Alex", noClothes: false}, sizes: [], about: {}, items: [
     {id: "scarf", title: "Blue scarf", store: null, price: null, note: null, hasPhoto: false, hasIcon: false},
   ]});
-  expect((await loadOpenedPerson(viewer, "exchange", 1))?.list.items).toHaveLength(1);
+  const opened = await loadOpenedPerson(viewer, "exchange", 1);
+  expect(opened?.list.items).toHaveLength(1);
+  expect(opened?.nudged).toBe(false);
   expect(noteEmptyListViewed).not.toHaveBeenCalled();
 });
 
 it("still opens the person if the nudge request fails", async () => {
   getWishlist.mockResolvedValue({owner: {name: "Alex", noClothes: false}, sizes: [], about: {}, items: []});
   noteEmptyListViewed.mockRejectedValue(new Error("unavailable"));
-  expect((await loadOpenedPerson(viewer, "exchange", 1))?.name).toBe("Alex");
+  expect(await loadOpenedPerson(viewer, "exchange", 1)).toMatchObject({name: "Alex", nudged: false});
 });

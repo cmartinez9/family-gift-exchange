@@ -183,6 +183,28 @@ it.each(["en", "es"] as const)("opens a seen person on direct entry and after an
   expectFacts(locale);
 });
 
+it.each(["en", "es"] as const)("shows the same empty-list hint right after the reveal and on a later visit in %s", async (locale) => {
+  settings.locale = locale;
+  const messages = locale === "en" ? en : es;
+  const empty = {items: [], sizes: null, about: []};
+  const state = {status: "ready", seen: false, canReport: false, subjectName: "Sam",
+    exchange: {id: "exchange", name: "Christmas", version: 1, budgetAmount: null}};
+  reveal.mockResolvedValue({personName: "Alex", personId: "alex", list: empty, nudged: true});
+  memberDrawStatus.mockResolvedValue(state);
+  await renderPage();
+  await act(async () => button(messages.draw.person.revealTap).click());
+  await act(async () => button(messages.draw.person.seePage.replace("{name}", "Alex")).click());
+  expect(container.textContent).toContain(messages.draw.person.emptyHintNudge);
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  memberDrawStatus.mockResolvedValue({...state, seen: true});
+  loadOpenedPerson.mockResolvedValue({id: "alex", name: "Alex", list: empty, nudged: true});
+  await renderPage();
+  expect(loadOpenedPerson).toHaveBeenCalledWith(viewer, "exchange", 1);
+  expect(container.querySelector("h1")?.textContent).toContain("Alex");
+  expect(container.textContent).toContain(messages.draw.person.emptyHintNudge);
+});
+
 it("keeps the person hidden when the authorized opened person cannot be loaded", async () => {
   memberDrawStatus.mockResolvedValue({status: "ready", seen: true, canReport: false, subjectName: "Sam",
     exchange: {id: "exchange", name: "Christmas", version: 1, budgetAmount: null}});

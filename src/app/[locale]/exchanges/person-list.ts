@@ -11,8 +11,8 @@ export type PersonItem = {
 };
 /** What your person's page shows after the reveal: their list, a sizes line and what they put in About me. */
 export type PersonList = {items: PersonItem[]; sizes: string | null; about: Array<{field: AboutField; value: string}>};
-/** Your person, already opened: who they are and their list. */
-export type OpenedPerson = {id: string; name: string; list: PersonList};
+/** Your person, already opened: who they are, their list, and whether an empty list asked for a nudge. */
+export type OpenedPerson = {id: string; name: string; list: PersonList; nudged: boolean};
 
 /** Your person's list, sizes and About me for their page, read with the viewer's own access. A practice person has no list. */
 export async function loadPersonList(viewer: Viewer, personId: string): Promise<{name: string; list: PersonList} | undefined> {
@@ -47,8 +47,9 @@ export async function loadOpenedPerson(viewer: Viewer, exchangeId: string, versi
   const assignment = await myPerson(viewer, exchangeId);
   if (!assignment?.recipientId || assignment.version !== version) return null;
   const person = await loadPersonList(viewer, assignment.recipientId);
-  if (person?.list.items.length === 0) {
-    await noteEmptyListViewed(viewer, exchangeId, assignment.recipientId).catch(() => false);
-  }
-  return person ? {id: assignment.recipientId, ...person} : null;
+  if (!person) return null;
+  const nudged = person.list.items.length === 0
+    ? await noteEmptyListViewed(viewer, exchangeId, assignment.recipientId).catch(() => false)
+    : false;
+  return {id: assignment.recipientId, ...person, nudged};
 }
