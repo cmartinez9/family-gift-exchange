@@ -11,7 +11,7 @@ import {exchanges, families, participants, people} from "../../src/server/db/sch
 import {assignments, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
-import {openKey} from "../helpers/pin-pad";
+import {openKey, settled, typePin} from "../helpers/pin-pad";
 
 // A member's whole first visit is one guided flow: every step says where you are, back goes to the step before,
 // the person step has one way on, and the home-screen step is part of it on your own phone, skipped when the app
@@ -21,7 +21,7 @@ const phone = {viewport: {width: 402, height: 792}, isMobile: true, hasTouch: tr
 const names = ["Paloma", "Marisol", "Tomas", "Ignacio"] as const;
 type Name = (typeof names)[number];
 
-async function family(browser: Browser, drawn: boolean) {
+async function family(browser: Browser, drawn: boolean, availability: "normal" | "notParticipating" | "damagedDraw" = "normal") {
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   const familyId = randomUUID();
   const exchangeId = randomUUID();
@@ -45,6 +45,13 @@ async function family(browser: Browser, drawn: boolean) {
     await database.db.insert(assignments).values(order.map((giverId) => ({familyId, exchangeId, giverId, version: 1,
       recipientSealed: sealText(key, {familyId, exchangeId, giverId, version: 1, field: "assignment"}, next.get(giverId)!)})));
   }
+  if (availability === "notParticipating") {
+    await database.db.update(participants).set({status: "out"}).where(eq(participants.personId, ids.Marisol));
+  } else if (availability === "damagedDraw") {
+    // An opened encrypted record that recovery cannot authenticate must not promise a future draw.
+    await database.db.update(participants).set({seenVersion: 1}).where(eq(participants.personId, ids.Marisol));
+    await database.db.update(assignments).set({recipientSealed: Buffer.alloc(32)}).where(eq(assignments.giverId, ids.Marisol));
+  }
   const origin = new URL(test.info().project.use.baseURL!).origin;
   const contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
   return {
@@ -60,7 +67,7 @@ async function family(browser: Browser, drawn: boolean) {
       const link = `${origin}/en/key/${familyId}~${issued.token}`;
       await openKey(page, link, "5281");
       await page.getByRole("link", {name: en.auth.notNow, exact: true}).click();
-      await expect(page).toHaveURL(/\/en\/welcome$/);
+      await expect(page).toHaveURL(availability === "normal" ? /\/en\/welcome$/ : /\/en\/welcome\/sizes$/);
       return {page, link};
     },
     async close() {
@@ -91,6 +98,7 @@ test("with names drawn: the reveal first, then one way on, and back goes to the 
     await expect(page.getByRole("button", {name: /^See .+’s page$/})).toHaveCount(0);
     await expect(page.locator("[data-reveal-next] a, [data-reveal-next] button")).toHaveCount(1);
     await expect(page.locator("[data-actions]")).toHaveCount(0);
+    await expect(page.getByRole("button", {name: en.draw.report, exact: true})).toHaveCount(0);
     expect(await scrolls(page)).toBe(false);
 
     // a reload keeps the name and the one way on, without the reveal again
@@ -164,7 +172,7 @@ test("from the home-screen icon the home-screen step goes straight on to All set
   }
 });
 
-test("opened inside another app's browser, the guide says to open it in Safari first, with a link to copy", async ({browser}) => {
+test("opened inside another app's browser, the guide says to open it in Safari first, with a link to copy", async ({browser}, info) => {
   const f = await family(browser, false);
   try {
     const {page} = await f.firstVisit({
@@ -173,7 +181,141 @@ test("opened inside another app's browser, the guide says to open it in Safari f
     await page.goto("/en/welcome/home-screen");
     await expect(page.getByRole("heading", {name: en.homeScreenGuide.inAppTitleSafari})).toBeVisible();
     await expect(page.getByRole("button", {name: en.homeScreenGuide.copy})).toBeVisible();
+    await settled(page);
+    await page.screenshot({path: info.outputPath("in-app-open-in-safari.png"), fullPage: true});
+    if (browser.browserType().name() === "chromium") {
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.getByRole("button", {name: en.homeScreenGuide.copy, exact: true}).click();
+      await expect(page.getByText(en.homeScreenGuide.copiedSafari, {exact: true})).toBeVisible();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      expect(copied).toMatch(/^https:\/\/localhost:\d+\/en\/sign-in\?family=[0-9a-f-]+$/);
+      const safari = await browser.newContext(phone);
+      try {
+        const signIn = await safari.newPage();
+        await signIn.goto(copied);
+        await expect(signIn.getByRole("link", {name: "Marisol", exact: true})).toBeVisible();
+        await settled(signIn);
+        await signIn.screenshot({path: info.outputPath("copied-family-sign-in.png"), fullPage: true});
+        await signIn.getByRole("link", {name: "Marisol", exact: true}).click();
+        await expect(signIn.getByRole("heading", {name: t.enter.title, exact: true})).toBeVisible();
+        await typePin(signIn, "5281");
+        await expect(signIn).toHaveURL(/\/en$/);
+      } finally { await safari.close(); }
+    }
   } finally {
     await f.close();
   }
+});
+
+for (const availability of ["notParticipating", "damagedDraw"] as const) {
+  test(`${availability}: skip the unavailable person without a back loop or a future-person promise`, async ({browser}, info) => {
+    const f = await family(browser, true, availability);
+    try {
+      const {page} = await f.firstVisit();
+      await expect(page.getByRole("heading", {name: t.sizes.title, exact: true})).toBeVisible();
+      await expect(page.getByRole("link", {name: `${en.ui.back} ${t.steps.person}`, exact: true})).toHaveCount(0);
+      await expect(page.locator("[data-edge-swipe]")).toHaveCount(0);
+      await page.mouse.move(5, 220);
+      await page.mouse.down();
+      await page.mouse.move(180, 220, {steps: 12});
+      await page.mouse.up();
+      await expect(page).toHaveURL(/\/welcome\/sizes$/);
+      await settled(page);
+      await page.screenshot({path: info.outputPath(`${availability}-sizes.png`), fullPage: true});
+      await page.getByRole("link", {name: t.sizes.skip, exact: true}).click();
+      await page.getByRole("link", {name: t.add.nextHomeScreen, exact: true}).click();
+      await page.getByRole("link", {name: t.sizes.skip, exact: true}).click();
+      await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
+      await expect(page.getByText(t.later.title, {exact: true})).toHaveCount(0);
+      await settled(page);
+      await page.screenshot({path: info.outputPath(`${availability}-done.png`), fullPage: true});
+    } finally { await f.close(); }
+  });
+}
+
+test("typed wishlist input keeps Add primary and saves the item through onboarding", async ({browser}, info) => {
+  const f = await family(browser, false);
+  try {
+    const {page} = await f.firstVisit();
+    await page.getByRole("link", {name: t.person.next, exact: true}).click();
+    await page.getByRole("link", {name: t.sizes.skip, exact: true}).click();
+    for (const invalid of ["https://", "not a link", "ftp://example.com/socks"]) {
+      await page.getByLabel(t.paste.field, {exact: true}).fill(invalid);
+      await expect(page.locator('button[type="submit"]')).toBeDisabled();
+      await expect(page.getByRole("link", {name: t.add.nextHomeScreen, exact: true})).toHaveCount(0);
+      await expect(page.getByRole("link", {name: t.add.later, exact: true})).toBeVisible();
+    }
+    await page.getByLabel(t.paste.field, {exact: true}).fill("");
+    await page.getByRole("button", {name: t.paste.yourself, exact: true}).click();
+    await page.getByLabel(t.add.what, {exact: true}).fill("Wool socks");
+    await expect(page.getByRole("link", {name: t.add.nextHomeScreen, exact: true})).toHaveCount(0);
+    await expect(page.getByRole("link", {name: t.add.later, exact: true})).toBeVisible();
+    await page.screenshot({path: info.outputPath("words-add-primary.png"), fullPage: true});
+    await page.getByRole("button", {name: t.add.add, exact: true}).click();
+    await expect(page.getByRole("heading", {name: t.homeStep.title, exact: true})).toBeVisible();
+    await page.getByRole("link", {name: t.sizes.skip, exact: true}).click();
+    await expect(page.getByText("1 thing on your list", {exact: true})).toBeVisible();
+    await page.getByRole("link", {name: t.done.home, exact: true}).click();
+    await page.getByRole("link", {name: en.ui.tabs.list, exact: true}).click();
+    await expect(page.getByText("Wool socks", {exact: true})).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Wool socks", {exact: true})).toBeVisible();
+    await page.screenshot({path: info.outputPath("wishlist-item-persisted.png"), fullPage: true});
+  } finally { await f.close(); }
+});
+
+test("the home-screen guide plays, pauses, changes phone, and stays available after onboarding", async ({browser}, info) => {
+  test.setTimeout(60_000);
+  const f = await family(browser, false);
+  try {
+    const {page} = await f.firstVisit({
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Version/26.1 Mobile/15E148 Safari/604.1",
+      recordVideo: {dir: info.outputPath("video"), size: phone.viewport},
+    });
+    await page.getByRole("link", {name: t.person.next, exact: true}).click();
+    await page.getByRole("link", {name: t.sizes.skip, exact: true}).click();
+    await page.getByRole("button", {name: t.paste.yourself, exact: true}).click();
+    await page.getByLabel(t.add.what, {exact: true}).fill("Warm slippers");
+    await page.getByRole("button", {name: t.add.add, exact: true}).click();
+    const guide = en.homeScreenGuide;
+    const demo = page.getByRole("img", {name: guide.demoIphone, exact: true});
+    await expect(demo).toBeVisible();
+    const initial = await demo.getAttribute("data-scene");
+    await page.screenshot({path: info.outputPath("iphone-guide-playing.png"), fullPage: true});
+    await expect(demo).not.toHaveAttribute("data-scene", initial!, {timeout: 6000});
+    await page.getByRole("button", {name: guide.pause, exact: true}).click();
+    const paused = await demo.getAttribute("data-scene");
+    await page.waitForTimeout(3000);
+    await expect(demo).toHaveAttribute("data-scene", paused!);
+    for (const step of [1, 2, 3]) {
+      await page.getByRole("button", {name: guide.showStep.replace("{step}", String(step)), exact: true}).click();
+      await expect(page.getByRole("list", {name: guide.steps}).locator('[aria-current="step"]')).toHaveText(guide[`iphoneStep${step}` as "iphoneStep1"]);
+      await settled(page);
+      await page.screenshot({path: info.outputPath(`iphone-step-${step}.png`), fullPage: true});
+    }
+    await page.getByRole("button", {name: guide.haveAndroid, exact: true}).click();
+    await expect(page.getByRole("img", {name: guide.demoAndroid, exact: true})).toBeVisible();
+    await page.getByRole("button", {name: guide.showStep.replace("{step}", "2"), exact: true}).click();
+    await settled(page);
+    await page.screenshot({path: info.outputPath("android-step-2.png"), fullPage: true});
+    await page.getByRole("button", {name: guide.play, exact: true}).click();
+    await page.getByRole("link", {name: t.homeStep.added, exact: true}).click();
+    await expect(page.getByText(t.done.homeScreen, {exact: true})).toBeVisible();
+    await expect(page.getByText(t.later.title, {exact: true})).toBeVisible();
+    await settled(page);
+    await page.screenshot({path: info.outputPath("waiting-member-all-set.png"), fullPage: true});
+    await page.getByRole("link", {name: t.done.home, exact: true}).click();
+    await expect(page).toHaveURL(/\/en$/);
+    for (const route of ["/en", "/en/account", "/en/notifications"]) {
+      if (new URL(page.url()).pathname !== route) await page.goto(route);
+      const trigger = route === "/en" ? en.homeScreen.installButton : en.notify.install.prompt;
+      await page.getByRole("button", {name: trigger, exact: true}).click();
+      await expect(page.getByRole("dialog", {name: guide.iphoneTitle, exact: true})).toBeVisible();
+      await expect(page.getByRole("img", {name: guide.demoIphone, exact: true})).toBeVisible();
+      await settled(page);
+      await page.screenshot({path: info.outputPath(`shared-guide-${route.split("/").pop()}.png`), fullPage: true});
+      await page.getByRole("button", {name: guide.gotIt, exact: true}).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  } finally { await f.close(); }
 });

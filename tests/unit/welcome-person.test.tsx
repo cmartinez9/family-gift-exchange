@@ -1,7 +1,7 @@
+// @vitest-environment jsdom
 import type {ReactNode} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {NextIntlClientProvider} from "next-intl";
-import {JSDOM} from "jsdom";
 import {beforeEach, expect, it, vi} from "vitest";
 import en from "../../messages/en.json";
 import {DrawError} from "../../src/server/draw/access";
@@ -50,7 +50,7 @@ async function render(page: ReactNode) {
 }
 
 async function expectSizesBack(available: boolean) {
-  const page = new JSDOM(await render(await WelcomeSizesPage())).window.document;
+  const page = new DOMParser().parseFromString(await render(await WelcomeSizesPage()), "text/html");
   expect(page.querySelector("h1")?.textContent).toBe(en.getIn.sizes.title);
   expect(page.querySelector('a[href="/welcome/list"]')?.textContent).toBe(en.getIn.sizes.skip);
   const back = page.querySelector('a[href="/welcome"]');
@@ -75,7 +75,7 @@ beforeEach(() => {
 it("promises a person later only to a participant waiting for names to be drawn", async () => {
   const markup = await render(await WelcomePage());
   expect(markup).toContain(en.getIn.later.title);
-  expect(new JSDOM(markup).window.document.querySelector("[data-page-title] p")?.textContent)
+  expect(new DOMParser().parseFromString(markup, "text/html").querySelector("[data-page-title] p")?.textContent)
     .toBe(en.getIn.later.leadOrganizer.replace("{organizer}", "Paloma"));
   expect(markup).toContain('href="/welcome/sizes"');
   expect(await render(await WelcomeDonePage())).toContain(en.getIn.later.title);

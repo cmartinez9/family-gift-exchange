@@ -81,7 +81,7 @@ export async function waitingPinResets(tx: FamilyTransaction, viewer: Viewer) {
 }
 
 /**
- * Supplies the people for [Home's keys card](../../../README.md#wishlists-and-gifts).
+ * Supplies the people for [Home's keys card](../../../README.md#wishlists-and-gifts), excluding profiles a helper looks after.
  * Expired or revoked keys must not suppress a reminder to give someone a working key.
  */
 export async function unsentKeys(tx: FamilyTransaction, viewer: Viewer, now: Date) {
