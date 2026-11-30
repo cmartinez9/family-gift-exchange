@@ -285,7 +285,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
                 <p className="text-body font-bold">{formatter.number(Number(previewCard.price), {style: "currency", currency: "USD"})}</p>
               )}
               {!displayPhoto && (
-                <p className="text-body">{t(previewCard.title ? "noPicture" : "noDetails", {store: previewCard.store})}</p>
+                <p className="text-body">{t(previewCard.title || previewCard.price !== null ? "noPicture" : "noDetails", {store: previewCard.store})}</p>
               )}
               <a href={previewCard.url} className="inline-flex min-h-12 items-center self-start text-body font-semibold underline underline-offset-4"
                 target="_blank" rel="noreferrer">{t("openProduct")}</a>

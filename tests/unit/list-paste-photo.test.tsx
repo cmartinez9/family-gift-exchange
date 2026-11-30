@@ -258,3 +258,17 @@ it("asks for a name only while the item's link has given none", async () => {
   await paste(field, {text: "https://walmart.com/p/1"});
   expect(container.textContent).toContain(hint("Walmart"));
 });
+
+it.each([
+  {title: null, price: "24.00", message: en.lists.noPicture},
+  {title: "Desk lamp", price: null, message: en.lists.noPicture},
+  {title: null, price: null, message: en.lists.noDetails},
+])("says only what a preview without a picture left out (name $title, price $price)", async ({title, price, message}) => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+    card: {url: "https://www.amazon.com/dp/B0CHWRXH8B", title, price, store: "Amazon", icon: "amazon"},
+  })));
+  await render(<ItemForm ownerId={ownerId} kind="link" />);
+  await paste(container.querySelector('textarea[name="link"]')!, {text: "https://www.amazon.com/dp/B0CHWRXH8B"});
+  const card = container.querySelector(`section[aria-label="${en.lists.previewTitle}"]`)!;
+  expect(card.textContent).toContain(message.replace("{store}", "Amazon"));
+});
