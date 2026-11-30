@@ -128,7 +128,7 @@ it("carries a failed opening POST's identity through the lock screen to Face ID 
   expect(actions.finishFaceIdSignIn).toHaveBeenCalledExactlyOnceWith(response, {value: "token", typed: false, openingId});
   expect(actions.noticeUsedKeyLink).toHaveBeenCalledOnce();
   // Face ID sign-in opens on Home; You offers a new PIN for the few minutes after
-  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/");
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/", {transitionTypes: ["fge-fade"]});
 });
 
 it.each([

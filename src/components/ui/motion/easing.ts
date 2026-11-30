@@ -1,8 +1,8 @@
 // The motion values the Web Animations API needs in script. They mirror the --motion-* and --ease-* tokens.
 export const EASE = {
   interface: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-  back: "cubic-bezier(0.4, 0, 0.6, 1)",
-  sheetClose: "cubic-bezier(0.4, 0, 1, 1)",
+  /** Every move between screens, both ways, and sheets: iOS's own sheet curve. */
+  page: "cubic-bezier(0.32, 0.72, 0, 1)",
   pill: "cubic-bezier(0.3, 1.25, 0.5, 1)",
   pop: "cubic-bezier(0.3, 1.6, 0.5, 1)",
   unravel: "cubic-bezier(0.55, 0, 0.8, 0.35)",
@@ -12,15 +12,17 @@ export const EASE = {
 } as const;
 
 export const DURATION = {
-  push: 380,
-  back: 300,
-  backSwipeFinish: 220,
+  /** push, back, a card opening into its page and closing back into it, a back swipe's finish */
+  page: 360,
+  /** the next step of a flow, and the step before */
+  step: 300,
+  /** tabs, and screens that are not above or beside each other */
+  fade: 200,
   backSwipeCancel: 240,
-  tab: 220,
   tabPill: 340,
-  sheet: 420,
+  sheet: 360,
   sheetScrim: 300,
-  sheetClose: 260,
+  sheetClose: 280,
   sheetSettle: 300,
   press: 120,
   arrive: 340,

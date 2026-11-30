@@ -38,8 +38,8 @@ async function Proof({viewer, id}: {viewer: Viewer; id: string}) {
       <div className="flex flex-col gap-2 px-edge pt-3">
         <ErrorBlock title={t(`errors.${result.code}`)} />
         <nav className="flex flex-col items-start" aria-label={t("checkDraw")}>
-          <TextLink href="/account" className="text-snow-white">{t("account")}</TextLink>
-          <TextLink href={`/exchanges/${id}/manage`} prefetch={false} className="text-snow-white">{t("backToManage")}</TextLink>
+          <TextLink href="/account" transition="push" className="text-snow-white">{t("account")}</TextLink>
+          <TextLink href={`/exchanges/${id}/manage`} prefetch={false} transition="back" className="text-snow-white">{t("backToManage")}</TextLink>
         </nav>
       </div>
     );
@@ -98,7 +98,7 @@ async function Hub({state, viewer, check}: {state: OrganizerState; viewer: Viewe
   return (
     <Screen back="/" name={name}>
       <BackRow href="/" parent={t("person.backHome")} backLabel={ui("back")}
-        right={<AppLink href={`/exchanges/${id}`} prefetch={false} className="fge-press ml-auto inline-flex min-h-12 max-w-full items-center px-3 text-right text-body font-semibold text-snow-white underline underline-offset-4">{t("yourPerson")}</AppLink>} />
+        right={<AppLink href={`/exchanges/${id}`} prefetch={false} transition="push" className="fge-press ml-auto inline-flex min-h-12 max-w-full items-center px-3 text-right text-body font-semibold text-snow-white underline underline-offset-4">{t("yourPerson")}</AppLink>} />
       <PageTitle title={name} lead={t("season.lead")} />
       {state.exchange.disputedRevealRepairedAt && <div className="px-edge pt-3"><Card><p role="status" className="text-body">{t("disputedRevealRepaired")}</p></Card></div>}
 
@@ -194,7 +194,7 @@ export default async function ManagePage({params, searchParams}: {
   // setup, step 1: the exchange
   if (!version && status !== "closed") {
     return (
-      <FormScreen action={saveDetailsAndContinue.bind(null, id)} label={t("setup.nextPeople")} back="/exchanges" below={
+      <FormScreen action={saveDetailsAndContinue.bind(null, id)} label={t("setup.nextPeople")} back="/exchanges" move="step" below={
         <CloseSeason exchangeId={id} name={state.exchange.name} giftDay={state.exchange.giftDay} />
       } top={<>
         <BackRow href="/exchanges" parent={t("title")} backLabel={ui("back")} />

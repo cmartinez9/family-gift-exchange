@@ -103,7 +103,7 @@ it("keeps every onboarding step out of the history on a borrowed phone", async (
   expect(container.querySelector("[data-back-row]")).toBeNull();
   expect(container.querySelector("[data-edge-swipe]")).toBeNull();
   await click(en.getIn.sizes.next);
-  expect(router.replace).toHaveBeenCalledWith("/welcome/list");
+  expect(router.replace).toHaveBeenCalledWith("/welcome/list", {transitionTypes: ["fge-step"]});
   expect(router.push).not.toHaveBeenCalled();
   expect(container.querySelector('a[href="/welcome/list"]')?.hasAttribute("data-replace")).toBe(true);
 });
@@ -197,5 +197,5 @@ it("preserves the borrowed session identity in onboarding links", async () => {
   await render(<SizesStep personStepAvailable ownerId="rosa" initial={{noClothes: false, sizes: {}}}
     profileHref="/welcome/sizes/more?borrowed=borrowed-rosa" replace borrowedSessionId="borrowed-rosa" />);
   await click(en.getIn.sizes.next);
-  expect(router.replace).toHaveBeenCalledWith("/welcome/list?borrowed=borrowed-rosa");
+  expect(router.replace).toHaveBeenCalledWith("/welcome/list?borrowed=borrowed-rosa", {transitionTypes: ["fge-step"]});
 });

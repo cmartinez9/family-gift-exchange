@@ -179,10 +179,10 @@ describe("yarn blocks and items", () => {
     expect(over).toContain("left:63px");
   });
 
-  it("keeps your person on a pine pass that opens their page", () => {
+  it("keeps your person on a pine pass that opens into their page", () => {
     const markup = html(<Pass name="BETO" lead="You're giving to" onlyYou="Only you can see this" budget="$50" href="/person" openLabel="Open Beto's page" />);
     expect(markup).toContain('href="/person"');
-    expect(markup).toContain('data-transition="fge-push"');
+    expect(markup).toContain('data-transition="fge-open"');
     expect(markup).toContain('data-tone="mine"');
     expect(markup).toContain('<span class="sr-only">BETO</span>');
     expect(markup).toContain("Open Beto&#x27;s page");
@@ -217,7 +217,7 @@ describe("buttons, navigation and inputs", () => {
     expect(markup).toContain('data-transition="fge-tab"');
   });
 
-  it("shows the shared tab bar only on tab roots", async () => {
+  it("shows the shared tab bar only on tab roots, and keeps it in the page for the move away", async () => {
     const tabs = {home: {label: "Home", href: "/"}, list: {label: "My list", href: "/lists"}, family: {label: "Family", href: "/family"}};
     await render(<TabBarHost label="Tabs" tabs={tabs} />);
     expect(container.querySelector("nav")).toBeNull();
@@ -225,8 +225,9 @@ describe("buttons, navigation and inputs", () => {
     expect(container.querySelector("nav [aria-current='page']")?.textContent).toBe("Family");
     expect(container.querySelector("a[data-tab='list']")?.getAttribute("href")).toBe("/lists/me");
     expect(document.body.dataset.tabs).toBe("on");
+    // a screen without tabs: the bar stays in the page, as taking it out would cut the move short; ui.css hides it
     await render(<TabBarHost label="Tabs" tabs={tabs} />);
-    expect(container.querySelector("nav")).toBeNull();
+    expect(container.querySelector("nav [aria-current='page']")?.textContent).toBe("Family");
     expect(document.body.dataset.tabs).toBeUndefined();
   });
 
@@ -350,15 +351,18 @@ describe("motion and feedback", () => {
     expect(shade.style.display).toBe("block");
     clock.mockReturnValue(elapsed);
     pointer(endType, 10 + distance);
-    expect(push).not.toHaveBeenCalled();
-    expect(animations.length).toBeGreaterThan(0);
-    animations.forEach((animation) => animation.onfinish?.());
 
     if (navigates) {
-      expect(push).toHaveBeenCalledOnce();
-      expect(push).toHaveBeenCalledWith("/family");
+      // back carries on from where the finger let go: the page stays there, the shade goes, and the move is on its way
+      expect(push).toHaveBeenCalledExactlyOnceWith("/family", {transitionTypes: ["fge-back"]});
+      expect(page.style.transform).toBe(`translateX(${distance}px)`);
+      expect(shade.style.display).toBe("none");
+      expect(document.documentElement.dataset.move).toBe("swipe");
+      expect(document.documentElement.style.getPropertyValue("--move-x")).toBe(`${distance}px`);
     } else {
       expect(push).not.toHaveBeenCalled();
+      expect(animations.length).toBeGreaterThan(0);
+      animations.forEach((animation) => animation.onfinish?.());
       expect(page.style.transform).toBe("");
       expect(shade.style.display).toBe("none");
     }

@@ -4,6 +4,7 @@ import {useActionState, useEffect, useRef, useState, useTransition, type ReactNo
 import {startAuthentication, startRegistration} from "@simplewebauthn/browser";
 import {useFormatter, useTranslations} from "next-intl";
 import {Link, useRouter} from "@/i18n/navigation";
+import {moveView, useMoveRouter} from "@/components/ui/navigation";
 import {Avatar} from "@/components/ui/avatar";
 import {ErrorBlock} from "@/components/ui/blocks";
 import {Button, TextButton, TextLink} from "@/components/ui/button";
@@ -15,6 +16,7 @@ import {FairIsleBand} from "@/components/ui/knit/knit-svg";
 import {KnitMotif} from "@/components/ui/knit/knit-motif";
 import {fitCell, STITCH_CELL, StitchedText} from "@/components/ui/knit/stitched-text";
 import {haptic} from "@/components/ui/motion/haptic";
+import {beginMove} from "@/components/ui/motion/page-motion";
 import {BackRow, PageTitle} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
 import {Sheet} from "@/components/ui/sheet";
@@ -122,8 +124,8 @@ export function useFaceId(enroll: boolean, onDone: () => void, onFail?: () => vo
 export function FaceIdTile({next = "/"}: {next?: string}) {
   const t = useTranslations("getIn.back");
   const auth = useTranslations("auth");
-  const router = useRouter();
-  const {failed, pending, begin} = useFaceId(false, () => router.replace(next));
+  const router = useMoveRouter();
+  const {failed, pending, begin} = useFaceId(false, () => router.replace(next, "fade"));
   const asked = useRef(false);
   useEffect(() => {
     if (asked.current || !window.matchMedia("(display-mode: standalone)").matches || !window.PublicKeyCredential) return;
@@ -145,8 +147,8 @@ export function FaceIdTile({next = "/"}: {next?: string}) {
 /** "Use Face ID instead": the same sign-in, as a text link. */
 export function FaceIdLink({label, next = "/", opening}: {label: string; next?: string; opening?: KeyOpening}) {
   const auth = useTranslations("auth");
-  const router = useRouter();
-  const {failed, pending, begin} = useFaceId(false, () => router.replace(next), undefined, opening);
+  const router = useMoveRouter();
+  const {failed, pending, begin} = useFaceId(false, () => router.replace(next, "fade"), undefined, opening);
   return (
     <div className="flex flex-col items-center">
       <TextButton onClick={begin} disabled={pending}>{label}</TextButton>
@@ -159,8 +161,10 @@ export function FaceIdLink({label, next = "/", opening}: {label: string; next?: 
 export function FaceIdOffer({next, steps, help}: {next: string; steps: boolean; help: ReactNode}) {
   const t = useTranslations("getIn.face");
   const auth = useTranslations("auth");
-  const router = useRouter();
-  const {failed, pending, begin} = useFaceId(true, () => router.replace(next));
+  const router = useMoveRouter();
+  // onboarding goes on to its next step; anywhere else this is a crossfade to where you were going
+  const move = steps ? "step" : "fade";
+  const {failed, pending, begin} = useFaceId(true, () => router.replace(next, move));
   return (
     <Screen actions={help}>
       {steps && <WelcomeSteps step={1} />}
@@ -179,7 +183,7 @@ export function FaceIdOffer({next, steps, help}: {next: string; steps: boolean; 
             <Button variant="card" icon="faceid" onClick={begin} disabled={pending}>{t("yes")}</Button>
             {failed && <p role="alert" className="pt-2 text-body font-semibold">{auth("faceUnavailable")}</p>}
             {/* replace: back from the next step skips this offer, as it does once Face ID is set up */}
-            <TextLink href={next} replace>{auth("notNow")}</TextLink>
+            <TextLink href={next} replace transition={move}>{auth("notNow")}</TextLink>
           </div>
         </Card>
       </div>
@@ -222,8 +226,10 @@ export function KeyWelcome({familyId, value, typed, entry, sender, organizer, ot
   if (phase === "pin") {
     const save = useKey.bind(null, familyId, value, typed, entry.preview ?? null, openingId);
     return (
-      <Screen>
+      <Screen key="pin">
         <MakePin top={steps ?? <div aria-hidden="true" className="h-6" />} save={async (pin) => {
+          // a PIN made goes on to Face ID: onboarding's next step, or a crossfade for a replacement key
+          beginMove(steps ? "step" : "fade");
           const result = await save({}, pinForm(pin));
           if (result.error === "usedKey") setUsed(result);
           return result;
@@ -234,22 +240,23 @@ export function KeyWelcome({familyId, value, typed, entry, sender, organizer, ot
 
   if (phase === "helper") {
     return (
-      <Screen actions={help}>
+      <Screen key="helper" actions={help}>
         {steps}
         <div className="px-edge pt-8 pb-6">
-          <HelpingKey name={entry.name} typed={typed} onHandOver={() => setPhase("pin")} onBack={() => setPhase("hello")} />
+          <HelpingKey name={entry.name} typed={typed} onHandOver={() => moveView("step", () => setPhase("pin"))}
+            onBack={() => moveView("back", () => setPhase("hello"))} />
         </div>
       </Screen>
     );
   }
 
   return (
-    <Screen actions={<>
+    <Screen key="hello" actions={<>
       <Button onClick={() => {
         haptic("light");
-        setPhase("pin");
+        moveView("step", () => setPhase("pin"));
       }}>{t("yes")}</Button>
-      <Button variant="outline" onClick={() => setPhase("helper")}>{t("helping", {name: entry.name})}</Button>
+      <Button variant="outline" onClick={() => moveView("push", () => setPhase("helper"))}>{t("helping", {name: entry.name})}</Button>
       <div className="flex flex-wrap items-start justify-center gap-x-1">
         {otherLanguage && (
           <Link href={otherLanguage.href} locale={otherLanguage.locale} lang={otherLanguage.locale}
@@ -344,19 +351,23 @@ export function SignInWithPin({familyId, personId, name, organizer, backHref, fa
 
   if (view.kind === "locked") {
     return <Locked minutes={view.minutes} name={name} familyId={familyId} personId={personId} organizer={organizer}
-      onRetry={() => setView({kind: "pin"})} faceId={faceId} />;
+      onRetry={() => moveView("fade", () => setView({kind: "pin"}))} faceId={faceId} />;
   }
   if (view.kind === "forgot") {
     return <Forgot familyId={familyId} personId={personId} organizer={organizer} doneHref={backHref}
-      onKeep={() => setView({kind: "pin"})} />;
+      onKeep={() => moveView("back", () => setView({kind: "pin"}))} />;
   }
   return (
     <Screen back={backHref}>
       <BackRow href={backHref} parent={back("notMe", {name})} />
       <EnterPin title={t("title")} lead={t("lead", {name})} organizer={organizer}
-        onLocked={(minutes) => setView({kind: "locked", minutes})}
-        submit={(data) => enterPin(familyId, personId, {}, data)}
-        left={<TextButton className="px-1 text-snow-white" onClick={() => setView({kind: "forgot"})}>{t("forgot")}</TextButton>}
+        onLocked={(minutes) => moveView("fade", () => setView({kind: "locked", minutes}))}
+        submit={(data) => {
+          // the right PIN opens Home
+          beginMove("fade");
+          return enterPin(familyId, personId, {}, data);
+        }}
+        left={<TextButton className="px-1 text-snow-white" onClick={() => moveView("push", () => setView({kind: "forgot"}))}>{t("forgot")}</TextButton>}
         footer={<AskForHelp organizer={organizer} asker={{familyId, personId}} />} />
     </Screen>
   );
@@ -549,7 +560,7 @@ export function FindFamily() {
   const feedback = useTranslations("auth.feedback");
   const [state, submit, pending] = useActionState(openFamily, {});
   return (
-    <Screen actions={<TextLink href="/start" className="self-center">{who("start")}</TextLink>}>
+    <Screen actions={<TextLink href="/start" transition="push" className="self-center">{who("start")}</TextLink>}>
       <PageTitle title={t("title")} lead={t("lead")} className="pt-10" />
       <form action={submit} className="flex flex-col gap-3 px-edge pt-6">
         <Card className="flex flex-col gap-3 p-[18px]">

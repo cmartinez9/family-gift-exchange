@@ -104,7 +104,7 @@ export function StartForm({art}: {art: ReactNode}) {
       <Button type="submit" form={id} icon="arrow" disabled={!hydrated || pending} {...keepFocus}>{t("continue")}</Button>
       {names
         ? <TextButton onClick={() => setStep("invite")} className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextButton>
-        : <TextLink href="/" className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextLink>}
+        : <TextLink href="/" transition="back" className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextLink>}
     </>}>
       {art}
       {/* typing: the lead steps aside and the gaps close up, so the fields and the button stay above the keyboard */}

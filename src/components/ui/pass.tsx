@@ -8,7 +8,7 @@ import {AppLink} from "./navigation";
 /**
  * The pass: your person, a pine card kept at the top of Home and Family, the way a boarding pass stays
  * on top in a wallet. The name stays knitted; the card says "Only you can see this" and the budget.
- * With `href` the whole card opens your person's page.
+ * With `href` the whole card opens your person's page, growing into it; back closes the page into the card again.
  */
 export function Pass({name, lead, onlyYou, budget, href, openLabel}: {
   name: string;
@@ -52,7 +52,7 @@ export function Pass({name, lead, onlyYou, budget, href, openLabel}: {
   if (!href) return <Card tone="mine" data-pass="">{body}</Card>;
   return (
     // never prefetched: opening your person is something you choose to do
-    <AppLink href={href} transition="push" prefetch={false} className={cn("fge-press block rounded-card")} data-pass="">
+    <AppLink href={href} transition="open" prefetch={false} className={cn("fge-press block rounded-card")} data-pass="">
       <Card tone="mine" as="span">{body}</Card>
     </AppLink>
   );

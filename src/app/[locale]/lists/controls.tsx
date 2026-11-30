@@ -23,13 +23,15 @@ export function FormFeedback({error, className}: {error?: Feedback; className?: 
 }
 
 export function ListForm({
-  action, label, variant = "card", className, children,
+  action, label, variant = "card", className, children, move,
 }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   label: string;
   variant?: "card" | "outline";
   className?: string;
   children?: ReactNode;
+  /** How the screen the form returns to arrives: "back" when it goes back up to the list (page-motion.ts). */
+  move?: "back";
 }) {
   const [state, dispatch, pending] = useActionState<FormState, FormData>(
     (previous, form) => runListAction(() => action(previous, form)), {},
@@ -39,7 +41,7 @@ export function ListForm({
     if (state.status === "saved") toast(t("saved"));
   }, [state, t]);
   return (
-    <form action={dispatch} onReset={(event) => event.preventDefault()} className={cn("flex flex-col gap-3", className)}>
+    <form action={dispatch} onReset={(event) => event.preventDefault()} data-move={move} className={cn("flex flex-col gap-3", className)}>
       {children}
       <Button type="submit" variant={variant} disabled={pending}>{pending ? t("saving") : label}</Button>
       <FormFeedback error={state.error} />

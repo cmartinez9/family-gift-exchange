@@ -122,7 +122,7 @@ export default async function FamilyPage() {
             {member.needsNewKey && <p className="text-body font-semibold">{t("feedback.needsNewKey")}</p>}
             {request && (
               <p className="text-body font-semibold">{t("requestAt", {at: format.dateTime(request.at, activityDateFormat)})}{" "}
-                <AppLink className="underline underline-offset-4" href={`/family/keys#member-${id}`}>{t("resetPin")}</AppLink>
+                <AppLink className="underline underline-offset-4" href={`/family/keys#member-${id}`} transition="push">{t("resetPin")}</AppLink>
               </p>
             )}
           </div>
@@ -147,8 +147,8 @@ export default async function FamilyPage() {
   return (
     <Screen back={setup ? (board.exchangeId ? `${hub}/people` : "/exchanges") : hub} name={draw(setup ? "setup.housesTitle" : "season.peopleAndHouses")}
       actions={setup && board.exchangeId ? (unnamed
-        ? <ButtonLink href={hub} transition="push" icon="arrow">{draw("setup.startExchange")}</ButtonLink>
-        : <ButtonLink href={`${hub}/draw`} transition="push" icon="arrow">{draw("setup.nextDraw")}</ButtonLink>) : undefined}>
+        ? <ButtonLink href={hub} transition="step-back" icon="arrow">{draw("setup.startExchange")}</ButtonLink>
+        : <ButtonLink href={`${hub}/draw`} transition="step" icon="arrow">{draw("setup.nextDraw")}</ButtonLink>) : undefined}>
       {setup ? (
         <>
           <SetupSteps step={3} />

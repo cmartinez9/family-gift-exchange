@@ -2,16 +2,20 @@
 
 import {useEffect, useRef, type ReactNode} from "react";
 import {useRouter} from "@/i18n/navigation";
+import {TRANSITION_TYPES} from "../navigation";
 import {backHrefNow} from "../back-trail";
 import {BACK_SWIPE_DISTANCE, DURATION, EASE, EDGE_WIDTH, FLICK_VELOCITY} from "./easing";
 import {haptic} from "./haptic";
+import {swipeBack} from "./page-motion";
 import {prefersReducedMotion} from "./reduced-motion";
 
 /**
  * Swiping from the left edge goes back, as in iOS: the page follows the finger and finishes past 120px
- * or on a flick; otherwise it settles back. The parent page is not rendered underneath, so the ground
- * shows, dimmed, where the parent would be. Destination policy is shared with the back row through
- * back-trail; see design/DESIGN.md#navigation.
+ * or on a flick; otherwise it settles back. The parent page is not rendered underneath while you drag, so
+ * the ground shows, dimmed, where the parent would be. Let go past the threshold and back carries on from
+ * where the page is: it stays under your finger's last place until the parent is ready, then slides the rest
+ * of the way out while the parent comes in (page-motion.ts swipeBack). Destination policy is shared with the
+ * back row through back-trail; see design/DESIGN.md#navigation.
  */
 export function EdgeSwipeBack({href, children}: {href: string; children: ReactNode}) {
   const router = useRouter();
@@ -23,12 +27,17 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
     if (!element || !shade) return;
     let drag: {x0: number; y0: number; t0: number; dx: number; id: number; left: number; horizontal: boolean | null} | null = null;
 
+    // Listened for on the document: while a move between screens plays, the screen is drawn by the view
+    // transition and does not take the pointer itself, so a swipe started then lands on the page's root.
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || document.querySelector("dialog[open]")) return;
+      const target = event.target instanceof Node ? event.target : null;
+      if (!target || !(element.contains(target) || target === document.documentElement || target === document.body)) return;
       const left = element.getBoundingClientRect().left;
       if (event.clientX - left > EDGE_WIDTH) return;
       drag = {x0: event.clientX, y0: event.clientY, t0: performance.now(), dx: 0, id: event.pointerId, left, horizontal: null};
     };
+    let prefetched = false;
     const move = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.id) return;
       const dx = Math.max(0, event.clientX - drag.x0), dy = Math.abs(event.clientY - drag.y0);
@@ -38,8 +47,19 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
           drag = null;
           return;
         }
-        element.setPointerCapture(event.pointerId);
+        try {
+          element.setPointerCapture(event.pointerId);
+        } catch {
+          // the pointer already went; the drag still ends on the document
+        }
+        // the ground under the page, whatever it is on this screen
+        shade.style.backgroundColor = getComputedStyle(document.body).backgroundColor;
         shade.style.display = "block";
+        // the parent may well be where this ends: ask for it now, so letting go finds it ready
+        if (!prefetched) {
+          prefetched = true;
+          router.prefetch?.(backHrefNow(href));
+        }
       }
       if (!drag.horizontal) return;
       drag.dx = dx;
@@ -53,17 +73,19 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
       drag = null;
       if (!horizontal) return;
       const velocity = dx / Math.max(1, performance.now() - t0);
-      element.style.transform = "";
-      shade.style.transform = "";
-      shade.style.filter = "";
       const reduce = prefersReducedMotion();
       if (event.type === "pointerup" && (dx > BACK_SWIPE_DISTANCE || velocity > FLICK_VELOCITY)) {
         haptic("soft");
-        const leave = element.animate([{transform: `translateX(${dx}px)`}, {transform: "translateX(100%)"}],
-          {duration: reduce ? 0 : DURATION.backSwipeFinish, easing: "ease-out", fill: "forwards"});
-        leave.onfinish = () => router.push(backHrefNow(href));
+        // the page stays where the finger left it, and the parent comes in under it: no ground in between
+        shade.style.display = "none";
+        swipeBack(dx, element.offsetWidth);
+        const to = backHrefNow(href);
+        router.push(to, {transitionTypes: TRANSITION_TYPES.back});
         return;
       }
+      element.style.transform = "";
+      shade.style.transform = "";
+      shade.style.filter = "";
       element.animate([{transform: `translateX(${dx}px)`}, {transform: "none"}], {duration: reduce ? 0 : DURATION.backSwipeCancel, easing: EASE.interface});
       shade.animate([{transform: `translateX(${-117 + dx * 0.3}px)`}, {transform: "translateX(-30%)"}],
         {duration: reduce ? 0 : DURATION.backSwipeCancel, easing: EASE.interface}).onfinish = () => {
@@ -71,21 +93,23 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
       };
     };
 
-    element.addEventListener("pointerdown", down);
-    element.addEventListener("pointermove", move);
-    element.addEventListener("pointerup", end);
-    element.addEventListener("pointercancel", end);
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
     return () => {
-      element.removeEventListener("pointerdown", down);
-      element.removeEventListener("pointermove", move);
-      element.removeEventListener("pointerup", end);
-      element.removeEventListener("pointercancel", end);
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", end);
     };
   }, [href, router]);
 
   return (
-    <div className="relative flex flex-1 flex-col">
-      <div ref={under} aria-hidden="true" className="fixed inset-0 bg-sweater-red" style={{display: "none", filter: "brightness(.8)"}} />
+    // the page dragged past the right edge must not widen the document: a wider document is a viewport change,
+    // which would cut the move back short
+    <div className="relative flex flex-1 flex-col overflow-x-clip">
+      <div ref={under} aria-hidden="true" className="fixed inset-0" style={{display: "none", filter: "brightness(.8)"}} />
       <div ref={page} className="relative flex flex-1 flex-col" style={{touchAction: "pan-y"}} data-edge-swipe="">{children}</div>
     </div>
   );

@@ -42,6 +42,8 @@ vi.mock("next-intl/server", () => ({
     createTranslator({locale: "en", messages: en, namespace}),
 }));
 vi.mock("../../src/app/[locale]/sign-in/actions", () => actions);
+// a new member with no person to open yet: onboarding goes on to its sizes
+vi.mock("../../src/app/[locale]/welcome/assignment", () => ({welcomeAssignment: async () => null}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
   useRouter: () => ({push: vi.fn(), replace: vi.fn()}),

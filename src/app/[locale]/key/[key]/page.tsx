@@ -95,7 +95,7 @@ export default async function KeyPage({params}: {params: Promise<{key: string}>}
     const device = auth(`device.${await currentDeviceKind()}`);
     return (
       <Screen actions={<>
-        <ButtonLink href="/" icon="home">{t("home", {current: currentName})}</ButtonLink>
+        <ButtonLink href="/" icon="home" transition="fade">{t("home", {current: currentName})}</ButtonLink>
         {help}
       </>}>
         {entry.usedAt && <UsedKeyOpening link={raw} />}

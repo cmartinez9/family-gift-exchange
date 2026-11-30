@@ -72,8 +72,8 @@ export async function SignInScreen({search = {}}: {search?: Search}) {
       <RefreshSession />
       {face ? <>
         <FaceIdTile />
-        <TextLink href={pinHref}>{t("usePin")}</TextLink>
-      </> : <ButtonLink href={pinHref}>{shared ? auth("signIn") : t("pin")}</ButtonLink>}
+        <TextLink href={pinHref} transition="push">{t("usePin")}</TextLink>
+      </> : <ButtonLink href={pinHref} transition="push">{shared ? auth("signIn") : t("pin")}</ButtonLink>}
       {family && familyHelp(family)}
     </section>
   );
@@ -141,9 +141,9 @@ async function WelcomeBack({name, pinHref, othersHref, faceId, help}: {
   return (
     <Screen actions={<>
       {faceId
-        ? <TextLink href={pinHref} className="self-center">{t("usePin")}</TextLink>
+        ? <TextLink href={pinHref} transition="push" className="self-center">{t("usePin")}</TextLink>
         : <ButtonLink href={pinHref} transition="push">{t("pin")}</ButtonLink>}
-      <TextLink href={othersHref} className="self-center">{t("notMe", {name})}</TextLink>
+      <TextLink href={othersHref} transition="push" className="self-center">{t("notMe", {name})}</TextLink>
       {help}
     </>}>
       <div className="pt-10"><Greeting heading top={t("hi")} bottom={hello("name", {name})} /></div>
@@ -200,7 +200,7 @@ async function Paused({familyId, organizer, help}: {familyId: string | null; org
   const t = await getTranslations("getIn.paused");
   return (
     <Screen actions={<>
-      <ButtonLink href={familyId ? `/sign-in?family=${familyId}` : "/sign-in"}>{t("ok")}</ButtonLink>
+      <ButtonLink href={familyId ? `/sign-in?family=${familyId}` : "/sign-in"} transition="fade">{t("ok")}</ButtonLink>
       {help}
     </>}>
       <div aria-hidden="true" className="flex justify-center pt-9"><KnitMotif name="lock" cell={11} /></div>

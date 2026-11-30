@@ -19,7 +19,7 @@ export default async function WelcomePage() {
   const {assignment, status} = await welcomeAssignment(viewer);
   if (!assignment && status !== "waiting") redirect(`/${await getLocale()}/welcome/sizes`);
   const [t, getIn] = await Promise.all([getTranslations("draw"), getTranslations("getIn")]);
-  const next = <ButtonLink href="/welcome/sizes" icon="arrow" prefetch={false}>{getIn("person.next")}</ButtonLink>;
+  const next = <ButtonLink href="/welcome/sizes" icon="arrow" prefetch={false} transition="step">{getIn("person.next")}</ButtonLink>;
 
   if (!assignment) {
     const organizer = await withFamily(viewer.familyId, (tx) => organizerName(tx, viewer.familyId));
@@ -39,7 +39,7 @@ export default async function WelcomePage() {
           canReport={false} canAsk={false} budget={assignment.budgetAmount === null ? null : Number(assignment.budgetAmount)}
           outgoing={[]} incoming={[]} back="/" backLabel={t("person.backHome")} answerHref={`/exchanges/${context.id}?answer=1`}
           steps={<WelcomeSteps step={2} />}
-          onboarding={{next, skip: <TextLink href="/welcome/sizes" prefetch={false} className="self-center">{getIn("sizes.skip")}</TextLink>}} />
+          onboarding={{next, skip: <TextLink href="/welcome/sizes" prefetch={false} transition="step" className="self-center">{getIn("sizes.skip")}</TextLink>}} />
       } />
   );
 }

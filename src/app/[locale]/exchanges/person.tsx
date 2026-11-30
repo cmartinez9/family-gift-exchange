@@ -17,7 +17,7 @@ import {haptic} from "@/components/ui/motion/haptic";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {prefersReducedMotion} from "@/components/ui/motion/reduced-motion";
 import {UnravelReveal} from "@/components/ui/motion/unravel-reveal";
-import {AppLink} from "@/components/ui/navigation";
+import {AppLink, moveView} from "@/components/ui/navigation";
 import {BackRow, SectionHeading} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
 import {Sheet} from "@/components/ui/sheet";
@@ -131,7 +131,7 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
             lead: t("person.lead"), onlyYou: t("person.onlyYou"),
           }}
           next={person && (onboarding?.next
-            ?? <Button icon="arrow" onClick={() => setView("person")}>{t("person.seePage", {name: person.name})}</Button>)} />
+            ?? <Button icon="arrow" onClick={() => moveView("step", () => setView("person"))}>{t("person.seePage", {name: person.name})}</Button>)} />
         {error && (
           <div className="absolute inset-x-edge top-[150px] z-10 flex flex-col gap-2">
             <ErrorBlock title={error} />
@@ -147,7 +147,7 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
     return (
       // the reveal owns the screen and is one screen: the exchange's details wait on your person's page, and in
       // onboarding the way on is the one button the name brings, where every step puts its main button
-      <Screen ground={pine ? "pine" : "red"} back={onboarding ? undefined : back} name={screenName}>
+      <Screen key="reveal" ground={pine ? "pine" : "red"} back={onboarding ? undefined : back} name={screenName}>
         {stage}
       </Screen>
     );
@@ -166,7 +166,7 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
     <Button icon="gift" onClick={() => open()}>{t("reveal")}</Button>
   ) : undefined;
   return (
-    <Screen ground="pine" back={back} name={screenName} actions={actions}>
+    <Screen key="person" ground="pine" back={back} name={screenName} actions={actions}>
       {steps}
       <BackRow href={back} parent={backLabel} backLabel={ui("back")}
         right={canReport && <TextButton className="text-snow-white" onClick={() => setReport(true)}>{t("report")}</TextButton>} />

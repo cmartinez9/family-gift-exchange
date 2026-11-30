@@ -15,7 +15,7 @@ import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {requireIssuedKey} from "../helpers/issued-key";
-import {openKey} from "../helpers/pin-pad";
+import {openKey, settled} from "../helpers/pin-pad";
 
 // The first reveal on a phone's first screen: "Or tap here to open it" is there without scrolling, for anyone
 // who cannot press and hold, on the smallest and largest iPhones and at the largest text size (the browser
@@ -149,6 +149,8 @@ for (const language of ["en", "es"] as const) {
           const tap = page.getByRole("button", {name: t.draw.person.revealTap, exact: true});
           await expect(tap).toBeVisible();
           await page.waitForLoadState("networkidle");
+          // the screen has finished arriving: a screen still moving in does not take taps yet
+          await settled(page);
           await page.screenshot({path: join(folder, `${where}-${size.name}-${language}.png`)});
           expect(await reachable(page, t.draw.person.revealTap), `${where}: the tap fallback is on screen`).toBe(true);
           expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -189,7 +191,7 @@ for (const language of ["en", "es"] as const) {
             await expect(page.locator("[data-reveal-next]")).toHaveCSS("opacity", "1");
             await expect(page.locator("main")).toHaveAttribute("data-ground", "pine");
             await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-open.png`)});
-            expect((await screenState(page)).ground, "pine to the edges once open").toBe(PINE);
+            await expect.poll(async () => (await screenState(page)).ground, {message: "pine to the edges once open"}).toBe(PINE);
             if (fits) {
               expect((await screenState(page)).scrolls, "the opened reveal fits one screen").toBe(false);
               expect(await page.evaluate(() => window.scrollY), "opening keeps the viewport at the top").toBe(0);
@@ -203,7 +205,7 @@ for (const language of ["en", "es"] as const) {
             await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");
             await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Christian"), exact: true})).toBeVisible();
             await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Christian"), exact: true})).toHaveCount(0);
-            expect((await screenState(page)).ground).toBe(PINE);
+            await expect.poll(async () => (await screenState(page)).ground).toBe(PINE);
             await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-from-home.png`)});
             await page.reload();
             await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");

@@ -239,7 +239,9 @@ it("keeps an early keyboard hold advancing through effect replay", async () => {
   let frame = 0;
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.set(++frame, callback); return frame; });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
-  reveal.mockReturnValue(new Promise(() => {}));
+  // the name never comes while the gift unravels; the reveal ends with the test, so no later move waits on it
+  let finish: (value: unknown) => void = () => {};
+  reveal.mockReturnValue(new Promise((done) => { finish = done; }));
   function EarlyHold() {
     useLayoutEffect(() => {
       container.querySelector('button[aria-label]')!.dispatchEvent(new KeyboardEvent("keydown", {key: " ", bubbles: true}));
@@ -255,6 +257,7 @@ it("keeps an early keyboard hold advancing through effect replay", async () => {
   expect(Number(container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow"))).toBeGreaterThan(15);
   await act(async () => root.render(null));
   expect(frames.size).toBe(0);
+  await act(async () => finish({error: "unavailable"}));
 });
 
 it("turns the whole reveal screen pine once opened, with nothing under the gift", async () => {

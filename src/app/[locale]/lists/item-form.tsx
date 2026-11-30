@@ -249,7 +249,8 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   );
 
   return (
-    <form action={submit} onReset={(event) => event.preventDefault()} className="flex flex-col gap-4" data-item-form={mode}>
+    <form action={submit} onReset={(event) => event.preventDefault()} className="flex flex-col gap-4" data-item-form={mode}
+      data-move="back">
       {kind === "link" && (
         <>
           <TextArea id={`${ids}-link`} label={t("url")} hint={t("linkHint")} name="link" rows={2} value={link} required maxLength={3000}
