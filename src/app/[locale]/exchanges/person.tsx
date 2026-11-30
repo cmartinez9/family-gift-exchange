@@ -36,8 +36,6 @@ type Suggestion = (typeof SUGGESTIONS)[number];
 /**
  * Your person: the reveal the first time, then their page — pine, because only you may see it. It is the one
  * page for your person: the reveal settles into it, and Home's and Family's pass open straight onto it.
- * The name comes from the reveal itself, or from `opened` when the pass already showed it; otherwise the
- * page keeps it hidden until it is opened on this visit.
  */
 export function MemberPerson({context, seen, opened, canReport, canAsk, budget, outgoing, incoming, back, backLabel, name: screenName, answerHref, exchangeFacts, steps, continuation}: {
   context: MemberContext;

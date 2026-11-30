@@ -4,6 +4,7 @@ import type {Viewer} from "@/server/auth";
 import {myPerson} from "@/server/draw";
 import {getWishlist} from "@/server/lists";
 import {aboutFields, sizeKinds, sizePresets, type AboutField} from "@/server/lists/validation";
+import {noteEmptyListViewed} from "@/server/messages";
 
 export type PersonItem = {
   id: string; title: string; store: string | null; price: string | null; photo: string | null; note: string | null;
@@ -26,7 +27,7 @@ export async function loadPersonList(viewer: Viewer, personId: string): Promise<
   const system = sizePresets.shoeSystem.find((preset) => preset === sizes.get("shoeSystem"));
   const shown = list.owner.noClothes ? [t("noClothes")] : sizeKinds.flatMap((kind) => {
     const value = sizes.get(kind);
-    if (!value || kind === "shoeSystem" || kind === "other") return [];
+    if (!value || kind === "shoeSystem") return [];
     return [`${t(`size.${kind}`)} ${value}${kind === "shoes" && system ? ` (${t(`shoe.${system}`)})` : ""}`];
   });
   return {name: list.owner.name, list: {
@@ -42,13 +43,12 @@ export async function loadPersonList(viewer: Viewer, personId: string): Promise<
   }};
 }
 
-/**
- * The person this viewer already opened for this draw, for screens that open straight onto their page
- * (Home's and Family's pass). Null until they have opened it, or when the draw has moved on.
- */
 export async function loadOpenedPerson(viewer: Viewer, exchangeId: string, version: number): Promise<OpenedPerson | null> {
   const assignment = await myPerson(viewer, exchangeId);
   if (!assignment?.recipientId || assignment.version !== version) return null;
   const person = await loadPersonList(viewer, assignment.recipientId);
+  if (person?.list.items.length === 0) {
+    await noteEmptyListViewed(viewer, exchangeId, assignment.recipientId).catch(() => false);
+  }
   return person ? {id: assignment.recipientId, ...person} : null;
 }

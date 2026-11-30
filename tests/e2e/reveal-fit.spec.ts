@@ -32,7 +32,7 @@ const sizes = [
 const names = ["Christian", "Rosa", "Beto"] as const;
 type Name = (typeof names)[number];
 
-async function family(browser: Browser) {
+async function family(browser: Browser, recipientName = "Christian") {
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   const familyId = randomUUID();
   const exchangeId = randomUUID();
@@ -43,7 +43,7 @@ async function family(browser: Browser) {
   const pinHash = await hashPin(process.env.E2E_AUTH_SECRET!, "4268");
   const joinedAt = new Date(Date.now() - 7 * 86_400_000);
   await database.db.insert(families).values({id: familyId, name: `Martinez family ${familyId.slice(0, 4)}`});
-  await database.db.insert(people).values(names.map((name) => ({familyId, id: ids[name], displayName: name,
+  await database.db.insert(people).values(names.map((name) => ({familyId, id: ids[name], displayName: name === "Christian" ? recipientName : name,
     role: name === "Christian" ? "organizer" as const : "member" as const})));
   await database.db.insert(pinCredentials).values([ids.Christian, ids.Beto].map((personId) => ({familyId, personId, pinHash, joinedAt, changedAt: joinedAt})));
   await database.db.insert(exchanges).values({familyId, id: exchangeId, name: "Christmas 2026", giftDay: "2026-12-24",
@@ -169,12 +169,15 @@ for (const language of ["en", "es"] as const) {
             // Home's pass opens the same pine page, straight onto the person, with a way to ask
             await page.goto(`/${language}`);
             await page.locator("[data-pass]").click();
-            await expect(page).toHaveURL(new RegExp(`/${language}/exchanges/${f.exchangeId}\\?open=1$`));
+            await expect(page).toHaveURL(new RegExp(`/${language}/exchanges/${f.exchangeId}$`));
             await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");
             await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Christian"), exact: true})).toBeVisible();
             await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Christian"), exact: true})).toHaveCount(0);
             expect((await screenState(page)).ground).toBe(PINE);
             await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-from-home.png`)});
+            await page.reload();
+            await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");
+            await expect(page.getByRole("button", {name: t.draw.reveal, exact: true})).toHaveCount(0);
           }
         }
       } finally {
@@ -182,4 +185,28 @@ for (const language of ["en", "es"] as const) {
       }
     });
   }
+
+  test(`enlarged reveal controls grow with a long recipient label in ${language}`, async ({browser}) => {
+    const recipient = "Christopher Alexander Martinez";
+    const f = await family(browser, recipient);
+    try {
+      const page = await f.signedIn("Beto", {viewport: {width: 195, height: 422}, isMobile: true, hasTouch: true,
+        ignoreHTTPSErrors: true, reducedMotion: "reduce"});
+      await page.goto(`/${language}/exchanges/${f.exchangeId}`);
+      await page.getByRole("button", {name: t.draw.person.revealTap, exact: true}).click();
+      const see = page.getByRole("button", {name: t.draw.person.seePage.replace("{name}", recipient), exact: true});
+      await expect(page.locator("[data-reveal-next]")).not.toHaveAttribute("inert");
+      expect(await page.locator("[data-reveal]").evaluate((stage) => {
+        const band = stage.querySelector("[data-reveal-band]")!.getBoundingClientRect();
+        const next = stage.querySelector("[data-reveal-next]")!.getBoundingClientRect();
+        return band.bottom <= next.top && next.bottom <= stage.getBoundingClientRect().bottom;
+      })).toBe(true);
+      await see.scrollIntoViewIfNeeded();
+      expect(await reachable(page, (await see.textContent())!.trim())).toBe(true);
+      await see.click();
+      await expect(page.getByRole("heading", {level: 1})).toContainText(recipient);
+    } finally {
+      await f.close();
+    }
+  });
 }

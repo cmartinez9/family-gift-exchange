@@ -10,12 +10,11 @@ import {SeasonWrap} from "../season-wrap";
 
 export default async function MemberExchangePage({params, searchParams}: {
   params: Promise<{exchangeId: string}>;
-  /** `open`: from Home's or Family's pass, which already shows your person, so the page opens straight onto them. */
-  searchParams: Promise<{answer?: string; fixed?: string; open?: string}>;
+  searchParams: Promise<{answer?: string; fixed?: string}>;
 }) {
   const viewer = await requireViewer();
   const {exchangeId} = await params;
-  const {answer, fixed, open} = await searchParams;
+  const {answer, fixed} = await searchParams;
   const t = await getTranslations("draw");
   const organizer = viewer.isOrganizer && viewer.actingAs === viewer.personId;
   const state = await drawPage(memberDrawStatus(viewer, exchangeId));
@@ -33,7 +32,7 @@ export default async function MemberExchangePage({params, searchParams}: {
       questions={current ? questions.incoming : []} />;
   }
   if (fixed && !state.seen) return <FixedScreen href={self} />;
-  const opened = open && state.seen ? await loadOpenedPerson(viewer, exchangeId, context.version) : null;
+  const opened = state.seen ? await loadOpenedPerson(viewer, exchangeId, context.version) : null;
   return (
     <MemberPerson key={`${context.subject}/${context.version}`} context={context} seen={state.seen} opened={opened} canReport={state.canReport}
       canAsk={state.seen} budget={state.exchange.budgetAmount === null ? null : Number(state.exchange.budgetAmount)}

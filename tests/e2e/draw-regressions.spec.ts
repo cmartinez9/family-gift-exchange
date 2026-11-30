@@ -241,7 +241,6 @@ test("nonparticipating organizer draws, members retain schedules in both languag
     await capture(mp, info, "second-anonymous-question-sent");
     await mp.goto(`/es/exchanges/${family.exchangeId}`);
     await facts("es");
-    await mp.getByRole("button", {name: es.draw.reveal, exact: true}).click();
     await expect(mp.getByRole("heading", {level: 1})).toContainText(recipient);
     await facts("es");
     await mp.setViewportSize({width: 320, height: 844});

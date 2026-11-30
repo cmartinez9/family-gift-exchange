@@ -319,7 +319,6 @@ test("your person: the reveal, their page, asking, answering and something wrong
   await expect(page.getByText("Wool hiking socks, 3 pack")).toBeVisible();
   await shot(page, "f6-6_1-your-person");
   await pages[emptyGiver].goto(member);
-  await pages[emptyGiver].getByRole("button", {name: "Open your person"}).click();
   await expect(pages[emptyGiver].getByRole("heading", {name: `${recipients[emptyGiver]} hasn’t added anything yet`})).toBeVisible();
   await shot(pages[emptyGiver], "f6-6_2-list-is-empty");
   const person = recipients[giver];
@@ -345,16 +344,13 @@ test("your person: the reveal, their page, asking, answering and something wrong
   await expect(answerer.getByText("You’ve answered.")).toBeVisible();
 
   await page.goto(member);
-  await page.getByRole("button", {name: "Open your person"}).click();
   await expect(page.getByText(`${person} answered`)).toBeVisible();
   await shot(page, "f6-6_5-answered");
   await page.goto(member.replace("/en/", "/es/"));
-  await page.getByRole("button", {name: "Descubrir a tu persona"}).click();
   await expect(page.getByText(`${person} respondió`)).toBeVisible();
   await shot(page, "es-f6-6_5-answered");
 
   await page.goto(member);
-  await page.getByRole("button", {name: "Open your person"}).click();
   await page.getByRole("button", {name: "Something wrong?"}).click();
   await expect(page.getByRole("heading", {name: `Can’t give to ${person}?`})).toBeVisible();
   await shot(page, "f6-6_7-cant-give");

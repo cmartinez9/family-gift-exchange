@@ -1332,7 +1332,7 @@
     "handSignOut": "Cuando {name} termine, toca “{signOut}” para que este teléfono no guarde su sesión.",
     "handReady": "{name} ya tiene el teléfono",
     "readyTitle": "La persona de {name} está lista",
-    "readyLead": "Pásale tu teléfono a {name}. Toca “Mostrar a {name}”; después, {name} toca “Descubrir a tu persona”. Tú puedes mirar hacia otro lado.",
+    "readyLead": "Pásale tu teléfono a {name}. Toca “Mostrar a {name}”; después, {name} mantiene presionado el regalo o toca “O toca aquí para abrirlo”. Tú puedes mirar hacia otro lado.",
     "show": "Mostrar a {name}",
     "later": "Más tarde"
   },

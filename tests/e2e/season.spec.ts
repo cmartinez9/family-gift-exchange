@@ -214,7 +214,7 @@ for (const language of ["en", "es"] as const) {
         const match = giverPage.getByRole("link").filter({hasText: lists.onlyYou});
         await expect(match).toBeVisible();
         // the pass opens your person's one page, straight onto them
-        await expect(match).toHaveAttribute("href", `${new URL(memberUrl).pathname}?open=1`);
+        await expect(match).toHaveAttribute("href", `${new URL(memberUrl).pathname}`);
         await expect(match).toHaveAccessibleName(new RegExp(lists.openPerson.replace("{name}", recipient)));
         if (route === path("/lists")) {
           const remaining = giverPage.locator("main li a");

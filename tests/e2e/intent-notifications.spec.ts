@@ -122,7 +122,7 @@ for (const surface of ["home", "family lists"] as const) {
         const recipient = other.page.getByRole("link").filter({hasText: messages.lists.onlyYou});
         await expect(recipient).toBeVisible();
         await expect(recipient).toHaveAccessibleName(new RegExp(messages.lists.openPerson.replace("{name}", "Person C")));
-        await expect(recipient).toHaveAttribute("href", `/${locale}/exchanges/${f.exchangeId}?open=1`);
+        await expect(recipient).toHaveAttribute("href", `/${locale}/exchanges/${f.exchangeId}`);
         if (surface === "family lists") {
           const remaining = other.page.locator("main li a");
           expect(await remaining.evaluateAll((links) => links.map((link) => link.getAttribute("href"))))

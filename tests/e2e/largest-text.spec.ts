@@ -351,18 +351,15 @@ const screens: Screen[] = [
   }},
   {name: "your-person", who: "Christian", path: (f) => `/exchanges/${f.exchangeId}`},
   {name: "your-person-christian-list", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
-    await page.getByRole("button", {name: t.draw.reveal, exact: true}).click();
     await expect(page.getByRole("heading", {name: t.draw.person.listTitle.replace("{name}", "Christian"), exact: true})).toBeVisible();
   }},
   {name: "your-person-question-waiting", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
-    await page.getByRole("button", {name: t.draw.reveal, exact: true}).click();
     await page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Christian"), exact: true}).click();
     await page.getByLabel(t.draw.askLabel, {exact: true}).fill("What color would you like?");
     await page.getByRole("button", {name: t.draw.askButton, exact: true}).click();
     await expect(page.locator('[data-question="waiting"]')).toContainText(t.draw.person.sentTo.replace("{name}", "Christian"));
   }},
   {name: "your-person-question-idea", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
-    await page.getByRole("button", {name: t.draw.reveal, exact: true}).click();
     await page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Christian"), exact: true}).click();
     await page.getByRole("button", {name: t.draw.person.suggestions.size, exact: true}).click();
     await expect(page.getByLabel(t.draw.askLabel, {exact: true})).toHaveValue(t.draw.person.suggestionText.size);
@@ -511,7 +508,6 @@ for (const locale of ["en", "es"] as const) {
       const second = await drawn.open("Christian", {...largest, reducedMotion: "reduce"});
       try {
         await first.goto(`/${locale}/exchanges/${drawn.exchangeId}`);
-        await first.getByRole("button", {name: t.draw.reveal, exact: true}).click();
         await expect(first.getByRole("heading", {name: t.draw.person.listTitle.replace("{name}", "Rosa"), exact: true})).toBeVisible();
         await second.goto(`/${locale}/account`);
         const section = second.locator("section").filter({has: second.getByRole("heading", {name: t.auth.revealActivity, exact: true})});
@@ -621,7 +617,6 @@ for (const locale of ["en", "es"] as const) {
         try {
           const t = messages[locale];
           await page.goto(`/${locale}/exchanges/${drawn.exchangeId}`);
-          await page.getByRole("button", {name: t.draw.reveal, exact: true}).click();
           await expect(page.getByRole("heading", {name: t.draw.person.listTitle.replace("{name}", "Rosa"), exact: true})).toBeVisible();
           for (const path of ["/", "/lists"]) {
             await page.goto(`/${locale}${path}`);
@@ -648,7 +643,7 @@ for (const locale of ["en", "es"] as const) {
             expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
             await pass.click();
             // the pass opens your person's page straight onto them
-            await expect(page).toHaveURL((url) => url.pathname === `/${locale}/exchanges/${drawn.exchangeId}` && url.search === "?open=1");
+            await expect(page).toHaveURL((url) => url.pathname === `/${locale}/exchanges/${drawn.exchangeId}` && url.search === "");
             await expect(page.getByRole("heading", {level: 1})).toContainText("Rosa");
           }
         } finally {
@@ -837,7 +832,6 @@ for (const locale of ["en", "es"] as const) {
         const page = await f.open("Beto", {...largest, reducedMotion: "reduce", locale: locale === "en" ? "en-US" : "es-US"});
         await page.goto(`/${locale}/exchanges/${f.exchangeId}`);
         const t = messages[locale];
-        await page.getByRole("button", {name: t.draw.reveal, exact: true}).click();
         const answer = page.locator('[data-question="answered"]');
         await expect(answer).toContainText(t.draw.person.answeredBy.replace("{name}", "Christopher"));
         await expect(answer).toContainText("Blue, please.");

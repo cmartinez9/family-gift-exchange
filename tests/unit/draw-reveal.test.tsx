@@ -5,6 +5,7 @@ import {NextIntlClientProvider} from "next-intl";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import en from "../../messages/en.json";
 import es from "../../messages/es.json";
+import type {OpenedPerson} from "../../src/app/[locale]/exchanges/person-list";
 
 const {reveal, readPersonList, memberAction} = vi.hoisted(() => ({reveal: vi.fn(), readPersonList: vi.fn(), memberAction: vi.fn()}));
 
@@ -52,10 +53,11 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function page(locale: "en" | "es", seen: boolean, practice = false) {
+function page(locale: "en" | "es", seen: boolean, practice = false,
+  opened: OpenedPerson | null = seen && !practice ? {id: secondAlexId, name: "Alex", list: {items: [scarf], sizes: "Tops L", about: []}} : null) {
   return (
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es} timeZone="UTC">
-      <MemberPerson context={practice ? {...context, practice: true} : context} seen={seen} canReport={false} canAsk={seen}
+      <MemberPerson context={practice ? {...context, practice: true} : context} seen={seen} opened={opened} canReport={false} canAsk={seen}
         budget={50} outgoing={[]} incoming={[]} back="/" backLabel="Home" answerHref="?answer=1" />
     </NextIntlClientProvider>
   );
@@ -66,12 +68,8 @@ function button(name: string) {
 }
 
 it.each(["en", "es"] as const)("opens the revealed Alex and links to the exact assigned wishlist in %s", async (locale) => {
-  reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId, list: {items: [scarf], sizes: "Tops L", about: []}});
   await act(async () => root.render(page(locale, true)));
-  expect(container.querySelector('a[href^="/lists/"]')).toBeNull();
   expect(reveal).not.toHaveBeenCalled();
-  await act(async () => button(locale === "en" ? "Open your person" : "Descubrir a tu persona").click());
-  expect(reveal).toHaveBeenCalledOnce();
   const link = container.querySelector<HTMLAnchorElement>('a[href^="/lists/"]')!;
   expect(link.getAttribute("href")).toBe(`/lists/${secondAlexId}`);
   expect(link.getAttribute("href")).not.toBe(`/lists/${firstAlexId}`);
@@ -105,7 +103,7 @@ it("keeps synthetic practice reveals inside practice", async () => {
 it.each([false, true])("recovers a reveal after a transport rejection (seen: %s)", async (seen) => {
   reveal.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({personName: "Alex", personId: secondAlexId,
     list: {items: [scarf], sizes: null, about: []}});
-  await act(async () => root.render(page("en", seen)));
+  await act(async () => root.render(page("en", seen, false, null)));
   await act(async () => button(seen ? en.draw.reveal : en.draw.person.revealTap).click());
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(en.draw.errors.unavailable);
   expect(container.querySelector('a[href^="/lists/"]')).toBeNull();
@@ -124,10 +122,8 @@ it("keeps Ask open when reopened after a successful question", async () => {
     animations.push(animation);
     return animation as unknown as Animation;
   });
-  reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId});
   memberAction.mockResolvedValue({feedback: "Question sent"});
   await act(async () => root.render(page("en", true)));
-  await act(async () => button("Open your person").click());
   const ask = [...container.querySelectorAll("button")].find((element) => element.textContent?.includes("Ask Alex"))!;
   await act(async () => ask.click());
   await act(async () => button(en.draw.person.suggestions.size).click());
@@ -144,10 +140,9 @@ it("keeps Ask open when reopened after a successful question", async () => {
 });
 
 it("sends a tapped question idea as the idea, and edited words as written", async () => {
-  reveal.mockResolvedValue({personName: "Elena", personId: secondAlexId});
   memberAction.mockResolvedValue({});
-  await act(async () => root.render(page("es", true)));
-  await act(async () => button(es.draw.reveal).click());
+  await act(async () => root.render(page("es", true, false,
+    {id: secondAlexId, name: "Elena", list: {items: [scarf], sizes: null, about: []}})));
   const ask = [...container.querySelectorAll("button")].find((element) => element.textContent?.includes("Hazle una pregunta a Elena"))!;
   await act(async () => ask.click());
   expect(container.querySelector("dialog")?.textContent).toContain(es.draw.person.askLanguageNote);
@@ -262,10 +257,8 @@ it("turns the whole reveal screen pine once opened, with nothing under the gift"
 });
 
 it("shows a list's count, its things and the wishlist link together", async () => {
-  reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId, list: {items: [scarf], sizes: "Tops M",
-    about: [{field: "likes", value: "Birds"}, {field: "colors", value: "Green"}]}});
-  await act(async () => root.render(page("en", true)));
-  await act(async () => button("Open your person").click());
+  await act(async () => root.render(page("en", true, false, {id: secondAlexId, name: "Alex", list: {items: [scarf], sizes: "Tops M",
+    about: [{field: "likes", value: "Birds"}, {field: "colors", value: "Green"}]}})));
   expect(container.querySelector("#person-list")?.closest("div")?.textContent).toContain("1 thing");
   expect(container.textContent).toContain("Blue scarf");
   expect(container.querySelector('a[href^="/lists/"]')?.textContent).toBe("Open Alex's wishlist");

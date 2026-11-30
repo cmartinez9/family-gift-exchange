@@ -44,7 +44,7 @@ export default async function FamilyListsPage() {
         {exchange && recipient && (
           <div className="px-edge pt-4">
             {/* your person's one page, as from Home */}
-            <Pass name={recipient.name} lead={t("passLead")} onlyYou={t("onlyYou")} href={`/exchanges/${exchange.id}?open=1`}
+            <Pass name={recipient.name} lead={t("passLead")} onlyYou={t("onlyYou")} href={`/exchanges/${exchange.id}`}
               openLabel={t("openPerson", {name: recipient.name})}
               budget={exchange?.budgetAmount ? money(exchange.budgetAmount) : undefined} />
           </div>

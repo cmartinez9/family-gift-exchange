@@ -542,7 +542,9 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   const band = useMemo(() => <FairIsleBand kind="flake" cell={7} />, []);
 
   return (
-    <div ref={stage} className={`fge-reveal relative ${fit ? "min-h-[620px]" : "min-h-[720px]"} flex-1 overflow-hidden text-snow-white`}
+    <div ref={stage} className={`fge-reveal relative grid ${fit ? "min-h-[620px]" : "min-h-[720px]"} flex-1 overflow-hidden text-snow-white`}
+      style={{gridTemplateColumns: "minmax(0, 1fr)",
+        gridTemplateRows: `minmax(${BAND_ROOM_TOP}px, ${BAND_TOP}px) auto minmax(16px, 1fr) auto 34px`}}
       data-reveal={phase}>
       <div data-pine="" className="absolute inset-0 bg-pine" style={{opacity: 0}} />
 
@@ -612,17 +614,12 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       </div>
       <div className="sr-only" aria-live="assertive">{revealed && <Title>{announce}</Title>}</div>
 
-      {/* the band sits under the name and the button 34px above the bottom; on a short screen the band rises, never under the button */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[34px] flex flex-col" style={{top: BAND_ROOM_TOP}}>
-        <div aria-hidden="true" className="min-h-0" style={{flex: `0 1 ${BAND_TOP - BAND_ROOM_TOP}px`}} />
-        <div data-reveal-band="" className="shrink-0" style={{opacity: 0}}>
-          {band}
-        </div>
-        <div aria-hidden="true" className="min-h-4 flex-1" />
-        <div data-reveal-next="" inert className="flex shrink-0 flex-col gap-1.5 px-edge"
-          style={{opacity: 0, pointerEvents: "none"}}>
-          {next}
-        </div>
+      <div data-reveal-band="" className="pointer-events-none row-start-2" style={{opacity: 0}}>
+        {band}
+      </div>
+      <div data-reveal-next="" inert className="row-start-4 flex flex-col gap-1.5 px-edge"
+        style={{opacity: 0, pointerEvents: "none"}}>
+        {next}
       </div>
     </div>
   );

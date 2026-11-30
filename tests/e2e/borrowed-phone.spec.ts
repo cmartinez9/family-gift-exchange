@@ -493,6 +493,12 @@ for (const language of ["en", "es"] as const) {
         await expect(page.getByRole("heading", {name: t.getIn.pin.againTitle})).toBeVisible();
         await typePin(page, "5281");
         await page.getByRole("button", {name: t.draw.person.revealTap}).click();
+        await expect(page.locator("[data-reveal-next]")).not.toHaveAttribute("inert");
+        expect(await page.locator("[data-reveal]").evaluate((stage) => {
+          const band = stage.querySelector("[data-reveal-band]")!.getBoundingClientRect();
+          const next = stage.querySelector("[data-reveal-next]")!.getBoundingClientRect();
+          return band.bottom <= next.top && next.bottom <= stage.getBoundingClientRect().bottom;
+        })).toBe(true);
         await page.getByRole("button", {name: fill(t.borrowed.hide, {person: "Beto"})}).click();
         await expect(page.getByRole("heading", {name: `${t.borrowed.backTitle} ${ana}`})).toBeVisible();
         await settle(page);
