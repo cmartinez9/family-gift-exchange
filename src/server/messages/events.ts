@@ -1,5 +1,5 @@
 import "server-only";
-import {and, eq, isNull} from "drizzle-orm";
+import {and, eq, inArray, isNull} from "drizzle-orm";
 import {organizerContacts} from "../auth/account";
 import {withFamily} from "../db/client";
 import type {FamilyTransaction} from "../db/database";
@@ -59,6 +59,16 @@ export const drawEvents = {
     notifyExchange(event, "exchange-details-changed", tx, event.personIds),
   participationCancelled: (event: PlansChangedEvent, tx?: FamilyTransaction) =>
     notifyExchange(event, "participation-cancelled", tx, event.personIds),
+  exchangeClosed: (event: PlansChangedEvent, tx?: FamilyTransaction) =>
+    record(event.familyId, tx, async (transaction) => {
+      const recipients = await transaction.select({personId: people.id, language: people.language}).from(people)
+        .where(and(
+          eq(people.familyId, event.familyId), inArray(people.id, [...event.personIds]), isNull(people.removedAt),
+        ));
+      await enqueueMessages(transaction, recipients.map((recipient): Message => ({
+        ...recipient, familyId: event.familyId, template: "exchange-closed",
+      })));
+    }),
   /** The notice names neither the asker nor the question. */
   questionAsked: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-asked", tx),
   questionAnswered: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-answered", tx),

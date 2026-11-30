@@ -8,6 +8,6 @@ export function groupChatMessages(language: Language, appAddress: string, family
 
   return (["wishlists", "draw", "giftDay"] as const).map((id) => {
     const text = t(`groupChat.${id}`, {address: address.href});
-    return {id, text, whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`};
+    return {id, text, topic: t(`groupChat.topic.${id}`), whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`};
   });
 }

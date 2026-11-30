@@ -294,7 +294,9 @@ test("a Spanish member requests a PIN reset and the organizer reads it and share
     await expect(page.getByRole("region", {name: "Wishlist reminder"})).toBeVisible();
     await page.getByText("The draw", {exact: true}).click();
     const draw = page.getByRole("region", {name: "Names are drawn!"});
-    await draw.getByRole("button", {name: "Copy message"}).click();
+    // Pino reads Spanish, so the family gets the message in both languages, each with its own Copy
+    await expect(page.getByRole("region", {name: "¡Ya se hizo el sorteo!"})).toContainText("¡Ya se hizo el sorteo!");
+    await draw.getByRole("button", {name: "Copy the English message"}).click();
     await expect(page.getByRole("status").filter({hasText: "Message copied."})).toBeVisible();
     const copied = await page.evaluate(() => sessionStorage.getItem("notification-copy"));
     const chatAddress = new URL(address);
@@ -302,10 +304,13 @@ test("a Spanish member requests a PIN reset and the organizer reads it and share
     expect(copied).toContain(chatAddress.href);
     expect(copied).not.toContain(code);
     await page.getByRole("button", {name: "Share to the group chat", exact: true}).click();
-    expect(await page.evaluate(() => sessionStorage.getItem("notification-share"))).toBe(copied);
+    const shared = await page.evaluate(() => sessionStorage.getItem("notification-share"));
+    const spanishAddress = new URL(chatAddress);
+    spanishAddress.pathname = "/es/sign-in";
+    expect(shared).toBe(`${copied}\n\n¡Ya se hizo el sorteo! Abre la aplicación para ver a quién le darás un regalo. ${spanishAddress.href}`);
     const whatsapp = new URL((await page.getByRole("link", {name: "Share on WhatsApp"}).getAttribute("href"))!);
     expect(whatsapp.origin).toBe("https://wa.me");
-    expect(whatsapp.searchParams.get("text")).toBe(copied);
+    expect(whatsapp.searchParams.get("text")).toBe(shared);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
 
     await page.goto("/es/family/group-chat");

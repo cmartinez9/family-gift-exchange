@@ -10,6 +10,7 @@ export const templates = [
   "draw-redrawn",
   "exchange-details-changed",
   "participation-cancelled",
+  "exchange-closed",
   "gift-day-reminder",
   "pin-reset-request",
   "key-opened-elsewhere",

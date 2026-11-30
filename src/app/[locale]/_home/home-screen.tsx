@@ -14,26 +14,55 @@ import type {Viewer} from "@/server/auth";
 import {waitingPinResets} from "@/server/auth/families";
 import {withFamily} from "@/server/db/client";
 import {myPerson, unansweredQuestionCount} from "@/server/draw";
-import {getListExchangeCard, listFamilyWishlists} from "@/server/lists";
+import {getClosedSeason, getListExchangeCard, listFamilyWishlists} from "@/server/lists";
 import {getGettingList} from "@/server/lists/claims";
 import {listNotifications} from "@/server/messages/inbox";
 import {daysUntilInExchangeCalendar} from "@/server/messages/calendar";
+import type {Template} from "@/server/messages/templates";
 import {tabHrefs} from "../lists/tabs";
 import {HomeHeader} from "./home-header";
 import {InstallCard} from "./install-card";
 import {homeNextStep} from "./next-step";
 import {OfflineNotice} from "./offline-notice";
 
+/** Notices about the season itself, which a closed season makes old news. */
+function seasonNews(template: Template) {
+  switch (template) {
+    case "practice-reminder":
+    case "names-drawn":
+    case "list-reminder":
+    case "plans-changed":
+    case "draw-redrawn":
+    case "exchange-details-changed":
+    case "participation-cancelled":
+    case "exchange-closed":
+    case "gift-day-reminder":
+    case "budget-changed":
+    case "question-asked":
+    case "question-answered":
+    case "list-nudge":
+    case "sizes-nudge":
+    case "list-sizes-nudge":
+    case "person-nudge":
+      return true;
+    default:
+      return false;
+  }
+}
+
 /**
  * Home: the season and you at the top, the stitched countdown, your person's pass first, then at most one
- * gold card for the one thing to do now, then quiet rows for what is yours.
+ * gold card for the one thing to do now, then quiet rows for what is yours. Once the season is closed and
+ * no new one is open, it says so in its own card that opens the wrap, and older notices about the season
+ * no longer take the gold card.
  */
 export async function HomeScreen({viewer}: {viewer: Viewer}) {
-  const [members, exchange, getting, notices, pinResets, t, lists, tabs, format, draw] = await Promise.all([
-    listFamilyWishlists(viewer), getListExchangeCard(viewer), getGettingList(viewer), listNotifications(viewer),
+  const [members, exchange, closed, getting, notices, pinResets, t, lists, tabs, format, draw, wrap] = await Promise.all([
+    listFamilyWishlists(viewer), getListExchangeCard(viewer), getClosedSeason(viewer), getGettingList(viewer),
+    listNotifications(viewer),
     withFamily(viewer.familyId, (tx) => waitingPinResets(tx, viewer)),
     getTranslations("homeScreen"), getTranslations("lists"), getTranslations("ui.tabs"), getFormatter(),
-    getTranslations("draw"),
+    getTranslations("draw"), getTranslations("season"),
   ]);
   const assignment = exchange ? await myPerson(viewer, exchange.id) : null;
   const questions = exchange && assignment ? await unansweredQuestionCount(viewer, exchange.id) : 0;
@@ -43,7 +72,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const recipient = members.find(({id}) => id === recipientId);
   const helped = members.filter(({helperId}) => helperId === viewer.personId);
   const now = new Date();
-  const season = (exchange?.name ?? t("season", {year: now.getUTCFullYear()})).split(/\s+/);
+  const season = (exchange?.name ?? closed?.name ?? t("season", {year: now.getUTCFullYear()})).split(/\s+/);
   const days = exchange?.giftDay ? daysUntilInExchangeCalendar(exchange.giftDay, now) : null;
   const giftDay = exchange?.giftDay ? new Date(`${exchange.giftDay}T00:00:00Z`) : null;
   const line = giftDay && [
@@ -54,7 +83,8 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const wrapped = getting.filter((item) => item.wrapped).length;
   const listEmpty = (listOwner?.itemCount ?? 0) === 0;
   const unread = notices.filter(({isRead}) => !isRead);
-  const next = homeNextStep({pinResets: pinResets.length, questions, listEmpty, unread: unread.length});
+  const nextNotice = closed ? unread.find(({template}) => !seasonNews(template)) : unread[0];
+  const next = homeNextStep({pinResets: pinResets.length, questions, listEmpty, unread: nextNotice ? 1 : 0});
   const [firstReset] = pinResets;
 
   return (
@@ -80,6 +110,18 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
           <Pass name={recipient.name} lead={lists("passLead")} onlyYou={lists("onlyYou")} href={`/lists/${recipient.id}`}
             openLabel={lists("openPerson", {name: recipient.name})}
             budget={exchange?.budgetAmount ? money(exchange.budgetAmount) : undefined} />
+        )}
+        {closed && (
+          <AppLink href={`/exchanges/${closed.id}`} transition="push" className="fge-press block rounded-card" data-season="closed">
+            <Card as="span" className={cn("flex-row items-center gap-3.5 py-5 pr-4 pl-4", stackRow)}>
+              <IconDisc icon="gift" className="bg-pine" />
+              <span className={cn("flex min-w-0 flex-1 flex-col", stackWords)}>
+                <span className="text-card-title">{wrap("wrapTitle")}</span>
+                <span className="text-body text-muted-ink">{wrap("wrapLead", {name: closed.name})}</span>
+              </span>
+              <Chevron />
+            </Card>
+          </AppLink>
         )}
         {next === "pinReset" ? (
           // someone is locked out: the organizer's next step comes before their own list
@@ -109,13 +151,13 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
               {t("listButton")}
             </ButtonLink>
           </Card>
-        ) : next === "notice" ? (
+        ) : next === "notice" && nextNotice ? (
           // a notice that needs you is the next step; the inbox reads it
           <AppLink href="/notifications" transition="push" className="fge-press block rounded-card">
             <Card tone="next" as="span" className={cn("flex-row items-center gap-3.5 py-5 pr-4 pl-4", stackRow)}>
               <IconDisc icon="message" />
               <span className={cn("flex min-w-0 flex-1 flex-col", stackWords)}>
-                <span className="text-card-title" lang={unread[0].language}>{unread[0].title}</span>
+                <span className="text-card-title" lang={nextNotice.language}>{nextNotice.title}</span>
                 <span className="text-body text-gold-ink">{t("tapToRead")}</span>
               </span>
               <Chevron />

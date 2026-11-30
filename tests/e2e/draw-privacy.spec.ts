@@ -19,7 +19,6 @@ async function readyFamily(page: Page, sittingOut = false) {
   await page.getByLabel("Type the PIN again").fill("4268");
   await page.getByRole("button", {name: "Create my family"}).click();
   await page.getByRole("link", {name: "Not now"}).click();
-  await page.getByRole("link", {name: en.draw.setup.startExchange}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle, exact: true})).toBeVisible();
   await expect(page).toHaveURL(/\/exchanges\/[^/]+\/manage(?:\/details)?$/);
   const manage = page.url().replace(/\/details$/, "");

@@ -19,10 +19,11 @@ const actions = vi.hoisted(() => ({
 const server = vi.hoisted(() => ({
   getViewer: vi.fn(), requireViewer: vi.fn(), organizerContacts: vi.fn(), peopleOnDevice: vi.fn(), signInFamily: vi.fn(),
   rememberedFamily: vi.fn(), currentDeviceHash: vi.fn(), currentDeviceKind: vi.fn(),
-  inspectKey: vi.fn(), activePerson: vi.fn(), keySender: vi.fn(), peopleWithFaceId: vi.fn(),
+  inspectKey: vi.fn(), activePerson: vi.fn(), keySender: vi.fn(), peopleWithFaceId: vi.fn(), listExchanges: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth", () => ({getViewer: server.getViewer, requireViewer: server.requireViewer}));
+vi.mock("@/server/draw", () => ({listExchanges: server.listExchanges}));
 vi.mock("@/server/auth/access", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../src/server/auth/access")>(), inspectKey: server.inspectKey, activePerson: server.activePerson,
 }));
@@ -55,6 +56,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   server.getViewer.mockResolvedValue(null);
   server.requireViewer.mockResolvedValue({familyId: routeFamilyId, personId: "rosa", isOrganizer: false});
+  server.listExchanges.mockReset().mockResolvedValue([]);
   server.rememberedFamily.mockResolvedValue("family");
   server.currentDeviceHash.mockResolvedValue("phone");
   server.currentDeviceKind.mockResolvedValue("iphone");
@@ -347,6 +349,28 @@ it.each([{}, {setup: "1"}, {welcome: "1"}])("keeps help on the Face ID offer and
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(en.auth.faceUnavailable);
   await tap("Ask Christian for help");
   expect(actions.forgotPin).toHaveBeenCalledExactlyOnceWith(routeFamilyId, "rosa");
+});
+
+it("retries a failed setup lookup before offering the Face ID destination", async () => {
+  server.requireViewer.mockResolvedValue({familyId: routeFamilyId, personId: "rosa", isOrganizer: true});
+  const failure = new Error("Draw lookup unavailable");
+  server.listExchanges.mockRejectedValueOnce(failure).mockResolvedValueOnce([{id: "new-exchange", status: "setup"}]);
+  const page = () => FaceIdPage({searchParams: Promise.resolve({setup: "1"})});
+
+  await expect(page()).rejects.toBe(failure);
+  await render(await page());
+
+  const notNow = [...container.querySelectorAll("a")].find((element) => element.textContent === en.auth.notNow);
+  expect(notNow?.getAttribute("href")).toBe("/exchanges/new-exchange/manage");
+  expect(server.listExchanges).toHaveBeenCalledTimes(2);
+});
+
+it("offers the family destination after a successful lookup finds no unfinished setup", async () => {
+  server.requireViewer.mockResolvedValue({familyId: routeFamilyId, personId: "rosa", isOrganizer: true});
+  server.listExchanges.mockResolvedValue([{id: "ready-exchange", status: "open"}]);
+  await render(await FaceIdPage({searchParams: Promise.resolve({setup: "1"})}));
+  const notNow = [...container.querySelectorAll("a")].find((element) => element.textContent === en.auth.notNow);
+  expect(notNow?.getAttribute("href")).toBe("/family");
 });
 
 it.each(["missing", "unavailable", "already-yours", "forwarded"] as const)("offers help on the %s key branch", async (branch) => {
