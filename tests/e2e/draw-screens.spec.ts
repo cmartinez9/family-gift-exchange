@@ -280,7 +280,7 @@ test("during the season: the hub, who's in, a PIN reset, a dropout and a late jo
   await shot(page, "es-f8-8_2-running-christmas");
 });
 
-test("your person: the reveal, their page, asking, answering and something wrong", async ({browser, baseURL}) => {
+test("your person: the reveal, their page, asking, answering, and no way to get a new person", async ({browser, baseURL}) => {
   const member = `/en/exchanges/${state.exchangeId}`;
   const pages: Record<string, Page> = {};
   const recipients: Record<string, string> = {};
@@ -348,15 +348,15 @@ test("your person: the reveal, their page, asking, answering and something wrong
   await expect(page.getByText(`${person} respondió`)).toBeVisible();
   await shot(page, "es-f6-6_5-answered");
 
+  // "Something wrong? → Get a new person" is off for now (NEW_PERSON_REQUESTS in src/server/draw/features.ts):
+  // the person page has no link, and a stale result link opens the same person instead of "Fixing it quietly".
+  // Its screens (f6-6_7-cant-give, f6-6_8-fixing-it-quietly) come back with the switch.
   await page.goto(member);
-  await page.getByRole("button", {name: "Something wrong?"}).click();
-  await expect(page.getByRole("heading", {name: `Can’t give to ${person}?`})).toBeVisible();
-  await shot(page, "f6-6_7-cant-give");
-  await page.getByRole("button", {name: "Get a new person"}).click();
-  await expect(page.getByRole("heading", {name: "Fixing it quietly"})).toBeVisible();
-  await shot(page, "f6-6_8-fixing-it-quietly");
-  await page.getByRole("link", {name: "Open my new person"}).click();
-  await expect(page.getByRole("heading", {name: "Your person is ready"})).toBeVisible();
+  await expect(page.getByRole("heading", {level: 1, name: `You’re giving to ${person}`})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Something wrong?"})).toHaveCount(0);
+  await page.goto(`${member}?fixed=1`);
+  await expect(page.getByRole("heading", {level: 1, name: `You’re giving to ${person}`})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "Fixing it quietly"})).toHaveCount(0);
 });
 
 test("reduced motion and the largest text", async ({browser, baseURL}) => {

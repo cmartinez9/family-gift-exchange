@@ -4,6 +4,7 @@ import {sessions} from "../auth/schema";
 import type {FamilyTransaction} from "../db/database";
 import {exchanges, participants, people} from "../db/schema";
 import {authorizeSubject, DrawError, withDrawFamily, type DrawViewer} from "./access";
+import {NEW_PERSON_REQUESTS} from "./features";
 import {recordId} from "./inputs";
 import {drawOpenings, drawReports} from "./schema";
 import {
@@ -42,7 +43,7 @@ export async function memberDrawStatus(viewer: DrawViewer, id: string) {
     return {
       status: "ready" as const, exchange, subjectName: subject.displayName,
       seen: self.seenVersion === exchange.version,
-      canReport: !report && self.seenVersion === exchange.version,
+      canReport: NEW_PERSON_REQUESTS && !report && self.seenVersion === exchange.version,
     };
   });
 }

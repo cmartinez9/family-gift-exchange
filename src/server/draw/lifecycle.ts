@@ -5,6 +5,7 @@ import {
 } from "./access";
 import {publishDraw, type DrawEvents} from "./events";
 import {selectRoster} from "./exchange";
+import {NEW_PERSON_REQUESTS} from "./features";
 import {participantIds, recordId} from "./inputs";
 import {addToDraw, insertIntoDraw, removeFromDraw, repairReportedPair} from "./repair";
 import {drawReports} from "./schema";
@@ -195,6 +196,8 @@ export async function changeParticipation(
 export async function reportPair(
   viewer: DrawViewer, id: string, expectedVersion: number, events?: DrawEvents,
 ) {
+  // turned off for now: refused before anything is read or written, see NEW_PERSON_REQUESTS
+  if (!NEW_PERSON_REQUESTS) throw new DrawError("newPersonOff");
   const familyId = viewer.familyId;
   return auditedDraw(viewer, async (tx, decrypt) => {
     await authorizeSubject(tx, viewer);

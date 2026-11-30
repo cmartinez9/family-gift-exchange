@@ -1,7 +1,7 @@
 import {getLocale, getTranslations} from "next-intl/server";
 import {SectionHeading} from "@/components/ui/page-header";
 import {requireViewer} from "@/server/auth";
-import {DrawError, listOwnQuestions, memberDrawStatus} from "@/server/draw";
+import {DrawError, listOwnQuestions, memberDrawStatus, NEW_PERSON_REQUESTS} from "@/server/draw";
 import {AnswerScreen} from "../answer";
 import {DrawRecovery, drawPage, ExchangeFacts, FixedScreen, PersonStatusScreen} from "../components";
 import {MemberPerson} from "../person";
@@ -31,7 +31,7 @@ export default async function MemberExchangePage({params, searchParams}: {
     return <AnswerScreen key={`${context.subject}/${context.version}`} context={context} back={self} backLabel={t("yourPerson")}
       questions={current ? questions.incoming : []} />;
   }
-  if (fixed && !state.seen) return <FixedScreen href={self} />;
+  if (NEW_PERSON_REQUESTS && fixed && !state.seen) return <FixedScreen href={self} />;
   const opened = state.seen ? await loadOpenedPerson(viewer, exchangeId, context.version) : null;
   return (
     <MemberPerson key={`${context.subject}/${context.version}`} context={context} seen={state.seen} opened={opened} canReport={state.canReport}

@@ -40,13 +40,16 @@ import {drawPage} from "../../src/app/[locale]/exchanges/components";
 import {HelpingBanner} from "../../src/app/[locale]/helping/banner";
 import AccountPage from "../../src/app/[locale]/account/page";
 import {reportEvent, reportSession, signOut, switchProfile} from "../../src/app/[locale]/account/actions";
-import {reveal as revealAction} from "../../src/app/[locale]/exchanges/actions";
+import {memberAction, reveal as revealAction} from "../../src/app/[locale]/exchanges/actions";
 import {itemCommand, saveBudget, saveItem} from "../../src/app/[locale]/lists/actions";
 import {withDrawFamily} from "../../src/server/draw/access";
-import {assignments, practiceFamilies, questions} from "../../src/server/draw/schema";
+import {assignments, drawReports, practiceFamilies, questions} from "../../src/server/draw/schema";
 
 const signedIn = vi.hoisted(() => ({viewer: null as DrawViewer | null, clearSession: vi.fn(), locale: "en" as "en" | "es"}));
 vi.mock("server-only", () => ({}));
+// stands in for NEW_PERSON_REQUESTS in src/server/draw/features.ts: off, as shipped, unless a test turns it on
+const feature = vi.hoisted(() => ({newPersonRequests: false}));
+vi.mock("../../src/server/draw/features", () => ({get NEW_PERSON_REQUESTS() { return feature.newPersonRequests; }}));
 vi.mock("next-intl/server", async () => {
   const {createTranslator} = await import("next-intl");
   const {default: en} = await import("../../messages/en.json");
@@ -159,6 +162,7 @@ afterAll(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  feature.newPersonRequests = false;
   signedIn.viewer = null;
   signedIn.clearSession.mockClear();
   signedIn.locale = "en";
@@ -440,7 +444,8 @@ it("rejects a late join requiring a non-private rematch of multiple givers", asy
   expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
 });
 
-it("only repairs a reported pairing after the owner opens it, and limits the change to two givers", async () => {
+it("with new person requests on, only repairs a reported pairing after the owner opens it, and limits the change to two givers", async () => {
+  feature.newPersonRequests = true;
   const {organizer, exchangeId, viewers} = await fixture();
   await runDraw(organizer, exchangeId, {expectedVersion: 0});
   await expect(reportPair(viewers[1], exchangeId, 1)).rejects.toMatchObject({code: "revealFirst"});
@@ -451,6 +456,39 @@ it("only repairs a reported pairing after the owner opens it, and limits the cha
   expect((await revealMyPerson(viewers[1], exchangeId, 2)).person.id).not.toBe(previous.person.id);
   await expect(reportPair(viewers[1], exchangeId, 2)).rejects.toMatchObject({code: "alreadyReported"});
   expect(await checkSealedDraw(organizer, exchangeId)).toMatchObject({valid: true});
+});
+
+it("refuses a new person request while NEW_PERSON_REQUESTS is off, on every path, and changes nothing", async () => {
+  const f = await fixture();
+  await runDraw(f.organizer, f.exchangeId, {expectedVersion: 0});
+  const opened = await revealMyPerson(f.viewers[1], f.exchangeId, 1);
+  expect(await memberDrawStatus(f.viewers[1], f.exchangeId)).toMatchObject({status: "ready", seen: true, canReport: false});
+  const publish = vi.fn<DrawEvents["publish"]>(async () => {});
+  await expect(reportPair(f.viewers[1], f.exchangeId, 1, {publish})).rejects.toMatchObject({code: "newPersonOff"});
+  // the member's server action says why instead of moving on to "Fixing it quietly"
+  signedIn.viewer = f.viewers[1];
+  const context = {id: f.exchangeId, subject: f.viewers[1].actingAs, version: 1};
+  expect(await memberAction(context, {kind: "report"}, {}, new FormData())).toEqual({error: enMessages.draw.errors.newPersonOff});
+  signedIn.locale = "es";
+  expect(await memberAction(context, {kind: "report"}, {}, new FormData())).toEqual({error: esMessages.draw.errors.newPersonOff});
+  expect(publish).not.toHaveBeenCalled();
+  expect(await admin.db.select().from(drawReports).where(eq(drawReports.familyId, f.familyId))).toEqual([]);
+  expect((await revealMyPerson(f.viewers[1], f.exchangeId, 1)).person.id).toBe(opened.person.id);
+  expect(await organizerExchange(f.organizer, f.exchangeId)).toMatchObject({exchange: {version: 1}});
+  expect(await checkSealedDraw(f.organizer, f.exchangeId)).toMatchObject({valid: true});
+
+  // a practice member is refused the same way
+  await startPractice(f.organizer, "en");
+  const [mapping] = await admin.db.select({id: practiceFamilies.practiceFamilyId}).from(practiceFamilies)
+    .where(eq(practiceFamilies.familyId, f.familyId));
+  testFamilies.add(mapping.id);
+  await practiceCommand(f.organizer, {kind: "draw", expectedVersion: 0});
+  const player = (await practiceSeason(f.organizer))!.people.find(({participating}) => participating)!;
+  await practiceCommand(f.organizer, {kind: "reveal", as: player.id, expectedVersion: 1});
+  expect((await practiceMemberView(f.organizer, player.id)).status).toMatchObject({seen: true, canReport: false});
+  await expect(practiceCommand(f.organizer, {kind: "report", as: player.id, expectedVersion: 1}))
+    .rejects.toMatchObject({code: "newPersonOff"});
+  await practiceCommand(f.organizer, {kind: "close"});
 });
 
 it("counts preserved unanswered questions after an unrelated dropout", async () => {
