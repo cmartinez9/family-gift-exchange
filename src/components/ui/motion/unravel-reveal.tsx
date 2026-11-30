@@ -540,11 +540,14 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   )), [nameStitches]);
   const flakes = useMemo(() => <><Snowflake cell={5} /><Snowflake cell={5} /></>, []);
   const band = useMemo(() => <FairIsleBand kind="flake" cell={7} />, []);
+  const bandTop = fit
+    ? `clamp(${BAND_ROOM_TOP}px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 200px), ${BAND_TOP}px)`
+    : `${BAND_TOP}px`;
 
   return (
     <div ref={stage} className={`fge-reveal relative grid ${fit ? "min-h-[620px]" : "min-h-[720px]"} flex-1 overflow-hidden text-snow-white`}
       style={{gridTemplateColumns: "minmax(0, 1fr)",
-        gridTemplateRows: `minmax(${BAND_ROOM_TOP}px, ${BAND_TOP}px) auto minmax(16px, 1fr) auto 34px`}}
+        gridTemplateRows: `${bandTop} auto minmax(16px, 1fr) auto 34px`}}
       data-reveal={phase}>
       <div data-pine="" className="absolute inset-0 bg-pine" style={{opacity: 0}} />
 

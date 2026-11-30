@@ -164,6 +164,7 @@ for (const language of ["en", "es"] as const) {
             expect((await screenState(page)).ground, "pine to the edges once open").toBe(PINE);
             if (fits) {
               expect((await screenState(page)).scrolls, "the opened reveal fits one screen").toBe(false);
+              expect(await page.evaluate(() => window.scrollY), "opening keeps the viewport at the top").toBe(0);
               expect(await reachable(page, (await see.textContent())!.trim())).toBe(true);
             }
             // Home's pass opens the same pine page, straight onto the person, with a way to ask

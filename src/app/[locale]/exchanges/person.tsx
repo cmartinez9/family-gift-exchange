@@ -62,7 +62,9 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
   const t = useTranslations("draw");
   const ui = useTranslations("ui");
   const [view, setView] = useState<"reveal" | "person">(seen || opened ? "person" : "reveal");
-  const [person, setPerson] = useState<Person | null>(opened ? {id: opened.id, name: opened.name, list: opened.list} : null);
+  const [revealedPerson, setPerson] = useState<Person | null>(null);
+  const person = view === "person" && opened && (!revealedPerson || opened.id === revealedPerson.id)
+    ? {...revealedPerson, ...opened} : revealedPerson;
   // once the gift is open and the dye has spread, the whole screen is pine to its edges
   const [pine, setPine] = useState(false);
   const [error, setError] = useState<string | null>(null);

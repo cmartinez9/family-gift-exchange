@@ -91,6 +91,24 @@ it("waits for the name while the gift unravels, then shows your person's page", 
   expect(container.querySelector('a[href^="/lists/"]')?.getAttribute("href")).toBe(`/lists/${secondAlexId}`);
 });
 
+it("keeps an active reveal when a refresh supplies the opened person", async () => {
+  let resolve: (value: unknown) => void = () => {};
+  reveal.mockReturnValue(new Promise((done) => { resolve = done; }));
+  await act(async () => root.render(page("en", false)));
+  await act(async () => button(en.draw.person.revealTap).click());
+  await act(async () => root.render(page("en", true)));
+  expect(container.querySelector("[data-reveal]")).not.toBeNull();
+  expect(container.querySelector("[data-person-header]")).toBeNull();
+  expect(button("See Alex’s page")).toBeUndefined();
+  expect(reveal).toHaveBeenCalledOnce();
+  await act(async () => resolve({personName: "Alex", personId: secondAlexId, list: {items: [scarf], sizes: null, about: []}}));
+  expect(container.querySelector("[data-person-header]")).toBeNull();
+  await act(async () => button("See Alex’s page").click());
+  expect(container.querySelector("h1")?.textContent).toContain("Alex");
+  expect(container.textContent).toContain("Tops L");
+  expect(readPersonList).not.toHaveBeenCalled();
+});
+
 it("keeps synthetic practice reveals inside practice", async () => {
   reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId});
   await act(async () => root.render(page("en", true, true)));

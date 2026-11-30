@@ -191,3 +191,27 @@ it("keeps the person hidden when the authorized opened person cannot be loaded",
   expect(button(en.draw.reveal)).toBeDefined();
   expect(container.textContent).not.toContain("Alex");
 });
+
+it.each(["en", "es"] as const)("opens newly available recipient props after a failed list read in %s", async (locale) => {
+  settings.locale = locale;
+  const messages = locale === "en" ? en : es;
+  memberDrawStatus.mockResolvedValue({status: "ready", seen: true, canReport: false, subjectName: "Sam",
+    exchange: {id: "exchange", name: "Christmas", version: 1, budgetAmount: null}});
+  await renderPage();
+  expect(button(messages.draw.reveal)).toBeDefined();
+  expect(container.textContent).not.toContain("Alex");
+  loadOpenedPerson.mockResolvedValue({id: "alex", name: "Alex", list: {items: [], sizes: "Tops M", about: []}});
+  await renderPage();
+  expect(container.querySelector("h1")?.textContent).toContain("Alex");
+  expect(container.textContent).toContain("Tops M");
+  expect(button(messages.draw.person.askForIdeas.replace("{name}", "Alex"))).toBeDefined();
+  expect(button(messages.draw.reveal)).toBeUndefined();
+  expect(reveal).not.toHaveBeenCalled();
+  expect(readPersonList).not.toHaveBeenCalled();
+  loadOpenedPerson.mockResolvedValue({id: "alex", name: "Alex Rivera", list: {items: [], sizes: "Tops L", about: []}});
+  await renderPage();
+  expect(container.querySelector("h1")?.textContent).toContain("Alex Rivera");
+  expect(container.textContent).toContain("Tops L");
+  expect(container.textContent).not.toContain("Tops M");
+  expect(button(messages.draw.person.askForIdeas.replace("{name}", "Alex Rivera"))).toBeDefined();
+});
