@@ -47,9 +47,10 @@ function GroupHead({title, id, right}: {title: string; id: string; right?: React
  * Your sizes (2.5, 2.6): tops and bottoms as chips, shoes on a stepper, or "No clothes, please".
  * Each choice saves as it is made; skipping is always fine.
  */
-export function SizesStep({ownerId, initial, profileHref, personOpened = false, replace = false, borrowedSessionId}: {
+export function SizesStep({ownerId, initial, profileHref, personOpened = false, personStepAvailable, replace = false, borrowedSessionId}: {
   ownerId: string; initial: {noClothes: boolean; sizes: Record<string, string>}; profileHref: string;
   personOpened?: boolean;
+  personStepAvailable: boolean;
   /** On a borrowed phone each step replaces the last, so the history keeps nothing of the relative's. */
   replace?: boolean;
   borrowedSessionId?: string;
@@ -69,7 +70,7 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
   const failed = t("failed");
   const nextHref = borrowedSessionId ? `/welcome/list?borrowed=${borrowedSessionId}` : "/welcome/list";
   // on a borrowed phone there is no way back: each step replaces the last (see `replace`)
-  const backHref = replace ? undefined : "/welcome";
+  const backHref = !replace && personStepAvailable ? "/welcome" : undefined;
 
   function show(field: string, value: string, group: "size" | "noClothes") {
     if (group === "noClothes") setNoClothes(value === "true");

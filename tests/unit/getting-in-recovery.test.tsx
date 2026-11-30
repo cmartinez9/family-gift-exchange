@@ -398,7 +398,7 @@ it.each([
   ["us-women", "7.5", "8", "8.5"],
   ["us-men", "7.5", "8", "8.5"],
 ])("steps through %s shoe sizes", async (system, initial, first, second) => {
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: system, shoes: initial}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: system, shoes: initial}}} profileHref="/profile" />);
   await click(en.getIn.sizes.bigger);
   expect(lists.saveProfileField).toHaveBeenLastCalledWith("person", "shoes", first, "size");
   await click(en.getIn.sizes.bigger);
@@ -408,7 +408,7 @@ it.each([
 });
 
 it.each(["us-women", "us-men"])("clamps %s at the adult maximum instead of stepping into youth sizes", async (system) => {
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: system, shoes: "13.5"}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: system, shoes: "13.5"}}} profileHref="/profile" />);
   await click(en.getIn.sizes.bigger);
   await click(en.getIn.sizes.bigger);
   expect(lists.saveProfileField.mock.calls.map((call) => call[2])).toEqual(["13.5", "13.5"]);
@@ -423,7 +423,7 @@ async function chooseSize(field: string, value: string) {
 it.each(["returned", "transport"])("restores the saved size after a %s failure so the same choice can be retried", async (failure) => {
   if (failure === "transport") lists.saveProfileField.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   else lists.saveProfileField.mockResolvedValueOnce({error: "could-not-save"});
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {tops: "S"}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {tops: "S"}}} profileHref="/profile" />);
   await chooseSize("tops", "M");
   expect(container.querySelector<HTMLInputElement>('input[name="tops"]:checked')?.value).toBe("S");
   await chooseSize("tops", "M");
@@ -436,7 +436,7 @@ it.each(["returned", "transport"])("restores the saved size after a %s failure s
 it.each(["returned", "transport"])("restores the clothing preference after a %s failure", async (failure) => {
   if (failure === "transport") lists.saveProfileField.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   else lists.saveProfileField.mockResolvedValueOnce({error: "could-not-save"});
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {}}} profileHref="/profile" />);
   await click(en.getIn.sizes.noClothes);
   expect(button(en.getIn.sizes.noClothes).getAttribute("aria-checked")).toBe("false");
   await click(en.getIn.sizes.noClothes);
@@ -448,7 +448,7 @@ it.each([false, true])("keeps newer choices visible and rolls failed writes back
   const first = Promise.withResolvers<object>();
   const second = Promise.withResolvers<object>();
   lists.saveProfileField.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {tops: "S"}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {tops: "S"}}} profileHref="/profile" />);
   await chooseSize("tops", "M");
   await chooseSize("tops", "L");
   expect(lists.saveProfileField).toHaveBeenCalledTimes(1);
@@ -466,7 +466,7 @@ it.each([false, true])("keeps newer choices visible and rolls failed writes back
 it("does not overwrite a custom shoe size edited while an older save fails", async () => {
   const first = Promise.withResolvers<object>();
   lists.saveProfileField.mockReturnValueOnce(first.promise);
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: "other", shoes: "Small"}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: "other", shoes: "Small"}}} profileHref="/profile" />);
   const field = container.querySelector<HTMLInputElement>('[aria-labelledby="shoes"] input')!;
   await editField('[aria-labelledby="shoes"] input', "Medium");
   await act(async () => { field.dispatchEvent(new FocusEvent("focusout", {bubbles: true})); });
@@ -485,7 +485,7 @@ it("clears the stored shoe size before changing systems and waits for a new sele
     persisted[field] = value;
     return {status: "saved"};
   });
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {...persisted}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {...persisted}}} profileHref="/profile" />);
   const sheet = prepareSheet();
   await click(en.getIn.sizes.system["us-women"]);
   await act(async () => container.querySelector<HTMLInputElement>('input[name="shoeSystem"][value="eu"]')!.click());
@@ -503,7 +503,7 @@ it("clears the stored shoe size before changing systems and waits for a new sele
 
 it("keeps the old system if clearing its saved size fails", async () => {
   lists.saveProfileField.mockResolvedValue({error: "could-not-save"});
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: "us-women", shoes: "7.5"}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: "us-women", shoes: "7.5"}}} profileHref="/profile" />);
   const sheet = prepareSheet();
   await click(en.getIn.sizes.system["us-women"]);
   await act(async () => container.querySelector<HTMLInputElement>('input[name="shoeSystem"][value="eu"]')!.click());
@@ -516,7 +516,7 @@ it("keeps the old system if clearing its saved size fails", async () => {
 it("waits for earlier size writes before clearing shoes for a new system", async () => {
   const first = Promise.withResolvers<object>();
   lists.saveProfileField.mockReturnValueOnce(first.promise);
-  await render(<SizesStep ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: "us-women", shoes: "7.5"}}} profileHref="/profile" />);
+  await render(<SizesStep personStepAvailable ownerId="person" initial={{noClothes: false, sizes: {shoeSystem: "us-women", shoes: "7.5"}}} profileHref="/profile" />);
   await click(en.getIn.sizes.bigger);
   const {finish} = prepareSheet();
   await click(en.getIn.sizes.system["us-women"]);

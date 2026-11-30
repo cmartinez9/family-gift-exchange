@@ -14,6 +14,7 @@ const viewer = {familyId: "family", personId: "member", actingAs: "member", sess
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(`redirect:${url}`); }, usePathname: () => "/en/welcome",
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next-intl/server", async () => {
   const {createTranslator} = await import("next-intl");
@@ -32,6 +33,8 @@ vi.mock("@/server/draw", async () => {
 });
 vi.mock("../../src/app/[locale]/exchanges/person", () => ({MemberPerson: () => <div data-welcome-reveal="" />}));
 vi.mock("../../src/app/[locale]/sign-in/actions", () => ({}));
+vi.mock("../../src/app/[locale]/lists/actions", () => ({saveProfileField: vi.fn()}));
+vi.mock("../../src/app/[locale]/welcome/actions", () => ({addFirstThing: vi.fn()}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
   useRouter: () => ({push: vi.fn()}),
@@ -39,10 +42,26 @@ vi.mock("@/i18n/navigation", () => ({
 
 const {default: WelcomePage} = await import("../../src/app/[locale]/welcome/page");
 const {default: WelcomeDonePage} = await import("../../src/app/[locale]/welcome/done/page");
+const {default: WelcomeSizesPage} = await import("../../src/app/[locale]/welcome/sizes/page");
 
 async function render(page: ReactNode) {
   const tree = await renderServerTree(page);
   return renderToStaticMarkup(<NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">{tree}</NextIntlClientProvider>);
+}
+
+async function expectSizesBack(available: boolean) {
+  const page = new JSDOM(await render(await WelcomeSizesPage())).window.document;
+  expect(page.querySelector("h1")?.textContent).toBe(en.getIn.sizes.title);
+  expect(page.querySelector('a[href="/welcome/list"]')?.textContent).toBe(en.getIn.sizes.skip);
+  const back = page.querySelector('a[href="/welcome"]');
+  if (available) {
+    expect(back?.textContent).toBe(`${en.ui.back} ${en.getIn.steps.person}`);
+    expect(page.querySelector("[data-edge-swipe]")).not.toBeNull();
+  } else {
+    expect(back).toBeNull();
+    expect(page.querySelector("[data-back-row]")).toBeNull();
+    expect(page.querySelector("[data-edge-swipe]")).toBeNull();
+  }
 }
 
 beforeEach(() => {
@@ -60,6 +79,7 @@ it("promises a person later only to a participant waiting for names to be drawn"
     .toBe(en.getIn.later.leadOrganizer.replace("{organizer}", "Paloma"));
   expect(markup).toContain('href="/welcome/sizes"');
   expect(await render(await WelcomeDonePage())).toContain(en.getIn.later.title);
+  await expectSizesBack(true);
   expect(server.memberDrawStatus).toHaveBeenCalledWith(viewer, "exchange");
   expect(server.myPerson).not.toHaveBeenCalled();
 });
@@ -80,6 +100,7 @@ it.each([
   expect(markup).not.toContain(en.getIn.later.title);
   expect(markup).toContain(en.getIn.done.sizesLater);
   expect(markup).toContain(en.getIn.done.listLater);
+  await expectSizesBack(false);
 });
 
 it("keeps an unopened assignment in the reveal flow", async () => {
@@ -89,6 +110,7 @@ it("keeps an unopened assignment in the reveal flow", async () => {
   expect(markup).toContain("data-welcome-reveal");
   expect(markup).not.toContain(en.getIn.later.title);
   expect(await render(await WelcomeDonePage())).not.toContain(en.getIn.later.title);
+  await expectSizesBack(true);
   expect(server.myPerson).toHaveBeenCalledWith(viewer, "exchange");
 });
 
@@ -103,6 +125,7 @@ it("keeps an opened person on the person step and All set", async () => {
   const done = await render(await WelcomeDonePage());
   expect(done).toContain(en.lists.givingTo.replace("{name}", "Tomas"));
   expect(done).not.toContain(en.getIn.later.title);
+  await expectSizesBack(true);
 });
 
 it.each([new DrawError("forbidden"), new Error("offline")])("propagates %s instead of treating it as a waiting draw", async (error) => {
