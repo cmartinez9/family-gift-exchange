@@ -261,7 +261,6 @@ it("turns the whole reveal screen pine once opened, with nothing under the gift"
   reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId, list: {items: [], sizes: null, about: []}});
   await act(async () => root.render(page("en", false)));
   expect(container.querySelector("main")?.getAttribute("data-ground")).toBe("red");
-  expect(container.querySelector(".fge-reveal")?.className).toContain("min-h-[620px]");
   await act(async () => button("Or tap here to open it").click());
   // reduced motion: the pine is there at once
   await act(async () => new Promise((done) => setTimeout(done, 0)));

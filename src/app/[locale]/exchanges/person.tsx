@@ -143,12 +143,8 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
       // the reveal owns the screen and is one screen: the exchange's details wait on your person's page, and
       // a step's way on waits under the gift, below the first screen, so the gift and its tap come first
       <Screen ground={pine ? "pine" : "red"} back={back} name={screenName}>
-        {continuation ? (
-          <>
-            <div className="flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] flex-col">{stage}</div>
-            <div className="flex flex-col gap-2 px-edge pt-4 pb-[34px]">{continuation}</div>
-          </>
-        ) : stage}
+        {stage}
+        {continuation && <div className="absolute inset-x-0 top-full flex flex-col gap-2 px-edge pt-4 pb-[34px]">{continuation}</div>}
       </Screen>
     );
   }

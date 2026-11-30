@@ -43,14 +43,10 @@ export type RevealLabels = {
 // the gift: 17 by 16 cells of 13px
 const GC = 13, GCH = stitchHeight(GC), GW = 17 * GC, GH = MOTIFS.gift.length * GCH;
 const ROWS = MOTIFS.gift.length, COLS = MOTIFS.gift[0].length;
-// positions in the stage, from the prototype (status bar removed)
-const HEAD_TOP = 24, NAME_TOP = 150, GIFT_TOP = 253, BAND_TOP = 513, YARN_ENTRY_Y = 205;
-/** Where the room for the band and the button starts, under the revealed name; on a short screen the band rises toward it. */
-const BAND_ROOM_TOP = 410;
+const GIFT_TOP = 253, YARN_ENTRY_Y = 205;
 /** The share of a row's pull the yarn end spends crossing it; in the rest it turns down to the next row. */
 const ACROSS = 0.86;
-/** The loose end's resting curl, from the top row up to the gold ring (gift-relative x, stage y). */
-const TAIL = {c1: [46.5, GIFT_TOP - 4], c2: [54.5, GIFT_TOP - 30], end: [38.5, GIFT_TOP - 41]} as const;
+const TAIL = {c1: [46.5, -4], c2: [54.5, -30], end: [38.5, -41]} as const;
 /** The yarn's crinkle: unravelled yarn keeps the kinks of the stitches it was. */
 const CRIMP = {amplitude: 1.1, wavelength: 11, flow: 0.22};
 const TAU = Math.PI * 2;
@@ -167,7 +163,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   const state = useRef({
     p: 0, rows: 0, held: false, opened: false, done: false, waiting: null as "knit" | "open" | null,
     /** stage width, kept by a resize observer so frames never read layout */
-    width: 0,
+    width: 0, giftTop: GIFT_TOP,
     /** the pull: when it started, the tap's run, the strand's tension and the gift's tug */
     pullStart: 0, tap: null as {from: number; start: number} | null, tension: 0, tug: 0, tugVelocity: 0, crimpPhase: 0,
     /** the name: where its stitches sit on the stage, and how far the needle has gone */
@@ -278,7 +274,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       }
     } else {
       const [x, y] = endAt(s.p * ROWS);
-      end = [left + x, GIFT_TOP + y];
+      end = [left + x, s.giftTop + y];
     }
     if (s.cut) {
       // the knitted name is cast off: the strand draws back off the edge
@@ -296,7 +292,8 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       c1: [lerp(end[0], exit[0], 0.34), lerp(end[1], exit[1], 0.34) + sag - 6 * s.tension] as Point,
       c2: [lerp(end[0], exit[0], 0.7) + sway, lerp(end[1], exit[1], 0.7) + sag * 0.7] as Point,
     };
-    const tail = {c1: [right + TAIL.c1[0], TAIL.c1[1]] as Point, c2: [right + TAIL.c2[0], TAIL.c2[1]] as Point, end: [right + TAIL.end[0], TAIL.end[1]] as Point};
+    const tail = {c1: [right + TAIL.c1[0], s.giftTop + TAIL.c1[1]] as Point, c2: [right + TAIL.c2[0], s.giftTop + TAIL.c2[1]] as Point,
+      end: [right + TAIL.end[0], s.giftTop + TAIL.end[1]] as Point};
     const mix = (a: Point, b: Point): Point => [lerp(a[0], b[0], blend), lerp(a[1], b[1], blend)];
     const p3 = mix(tail.end, exit);
     // the yarn moves: out of the gift toward the edge while pulling, back in toward the needle while knitting
@@ -499,14 +496,22 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   useEffect(() => {
     const s = state.current, all = frames.current, pending = timers.current, host = stage.current;
     // the resting tail, drawn once; frames run only once the yarn moves
-    s.width = host?.offsetWidth || 390;
-    drawYarn(performance.now(), 16);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(([entry]) => {
-      s.width = entry.contentRect.width || s.width;
+    const measure = () => {
+      const origin = host?.getBoundingClientRect(), box = gift.current?.getBoundingClientRect();
+      s.width = origin?.width || s.width || 390;
+      if (origin && box?.height) s.giftTop = box.top - origin.top;
       if (s.knit) s.knit.at = measureNeedle();
+    };
+    measure();
+    drawYarn(performance.now(), 16);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      measure();
       if (!s.running && !s.done) drawYarn(performance.now(), 16);
     });
-    if (host) observer?.observe(host);
+    if (host) {
+      observer?.observe(host);
+      for (const element of host.querySelectorAll("[data-reveal-head], [data-reveal-name]")) observer?.observe(element);
+    }
     window.addEventListener("blur", release);
     return () => {
       observer?.disconnect();
@@ -540,56 +545,57 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   )), [nameStitches]);
   const flakes = useMemo(() => <><Snowflake cell={5} /><Snowflake cell={5} /></>, []);
   const band = useMemo(() => <FairIsleBand kind="flake" cell={7} />, []);
-  const bandTop = fit
-    ? `clamp(${BAND_ROOM_TOP}px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 200px), ${BAND_TOP}px)`
-    : `${BAND_TOP}px`;
 
   return (
-    <div ref={stage} className={`fge-reveal relative grid ${fit ? "min-h-[620px]" : "min-h-[720px]"} flex-1 overflow-hidden text-snow-white`}
+    <div ref={stage} className={`fge-reveal relative isolate grid ${fit ? "min-h-min" : "min-h-[720px]"} flex-1 overflow-hidden text-snow-white`}
       style={{gridTemplateColumns: "minmax(0, 1fr)",
-        gridTemplateRows: `${bandTop} auto minmax(16px, 1fr) auto 34px`}}
-      data-reveal={phase}>
-      <div data-pine="" className="absolute inset-0 bg-pine" style={{opacity: 0}} />
+        gridTemplateRows: "minmax(min-content, 1fr)"}}
+      data-reveal={phase} data-reveal-fit={fit ? "" : undefined}>
+      <div data-pine="" className="pointer-events-none absolute inset-0 -z-10 bg-pine" style={{opacity: 0}} />
 
-      <div data-reveal-head="" className="absolute inset-x-edge flex flex-col gap-2" style={{top: HEAD_TOP}}
-        aria-hidden={revealed}>
-        <Title className="text-title">{title}</Title>
-        <p className="text-lead" aria-live="polite">{hint}</p>
-        {/* right under the words, so it is on the first screen at every size, above any step's own buttons */}
-        {(phase === "ready" || phase === "holding" || phase === "short" || phase === "paused") && (
-          <TextButton className="-ml-3 self-start text-left" onClick={tapOpen}>{labels.tapToOpen}</TextButton>
-        )}
-      </div>
+      <div className="col-start-1 row-start-1 flex min-w-0 flex-col pt-6 pb-[34px]">
+        <div data-reveal-head="" className="flex flex-col gap-2 px-edge"
+          aria-hidden={revealed}>
+          <Title className="text-title">{title}</Title>
+          <p className="text-lead" aria-live="polite">{hint}</p>
+          {/* right under the words, so it is on the first screen at every size, above any step's own buttons */}
+          {(phase === "ready" || phase === "holding" || phase === "short" || phase === "paused") && (
+            <TextButton className="-ml-3 self-start text-left" onClick={tapOpen}>{labels.tapToOpen}</TextButton>
+          )}
+        </div>
 
-      <button ref={gift} type="button" aria-label={labels.gift} className="fge-gift absolute left-1/2 -translate-x-1/2 p-0"
-        style={{top: GIFT_TOP, width: GW, height: GH}}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          try {
-            event.currentTarget.setPointerCapture(event.pointerId);
-          } catch {
-            // the pointer may already be gone
-          }
-          begin();
-        }}
-        onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onBlur={release}
-        onContextMenu={(event) => event.preventDefault()}
-        onKeyDown={(event) => {
-          if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+        <div aria-hidden="true" className="min-h-4 flex-1" />
+        <button ref={gift} type="button" aria-label={labels.gift} className="fge-gift relative mx-auto shrink-0 p-0"
+          style={{width: GW, height: GH}}
+          onPointerDown={(event) => {
             event.preventDefault();
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              // the pointer may already be gone
+            }
             begin();
-          }
-        }}
-        onKeyUp={(event) => {
-          if (event.key === " " || event.key === "Enter") {
-            event.preventDefault();
-            release();
-          }
-        }}>
-        <svg ref={giftSvg} width={GW} height={round2(GH)} viewBox={`0 0 ${GW} ${round2(GH)}`} aria-hidden="true" className="block overflow-visible">
-          {giftKnit}
-        </svg>
-      </button>
+          }}
+          onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onBlur={release}
+          onContextMenu={(event) => event.preventDefault()}
+          onKeyDown={(event) => {
+            if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+              event.preventDefault();
+              begin();
+            }
+          }}
+          onKeyUp={(event) => {
+            if (event.key === " " || event.key === "Enter") {
+              event.preventDefault();
+              release();
+            }
+          }}>
+          <svg ref={giftSvg} width={GW} height={round2(GH)} viewBox={`0 0 ${GW} ${round2(GH)}`} aria-hidden="true" className="block overflow-visible">
+            {giftKnit}
+          </svg>
+        </button>
+        <div aria-hidden="true" className="min-h-6 flex-[2]" />
+      </div>
 
       {/* the yarn sits over the gift: the strand runs across the rows it is pulling */}
       <svg data-yarn="" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
@@ -600,29 +606,34 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       <span ref={progress} role="progressbar" aria-label={labels.progress} aria-valuemin={0} aria-valuemax={100}
         aria-valuenow={0} className="sr-only" />
 
-      <div className="pointer-events-none absolute inset-x-edge flex flex-col items-center gap-5" style={{top: NAME_TOP}}>
-        <div data-reveal-flakes="" className="flex gap-[70px]" style={{opacity: 0}}>
-          {flakes}
+      <div className="pointer-events-none col-start-1 row-start-1 flex min-w-0 flex-col pb-[34px]">
+        <div aria-hidden="true" className="min-h-2 max-h-[150px] flex-[2]" />
+        <div data-reveal-name="" className="flex flex-col items-center gap-5 px-edge">
+          <div data-reveal-flakes="" className="flex gap-[70px]" style={{opacity: 0}}>
+            {flakes}
+          </div>
+          <p data-reveal-lead="" className="text-section font-bold" style={{opacity: 0}}>{labels.lead}</p>
+          {stitched ? (
+            <svg ref={nameSvg} aria-hidden="true" width={nameWidth} height={nameHeight} viewBox={`0 0 ${nameWidth} ${nameHeight}`} className="block h-auto w-auto max-h-24 max-w-full shrink-0 overflow-visible">
+              {nameKnit}
+            </svg>
+          ) : (
+            <p aria-hidden="true" className="max-w-full text-center text-title wrap-anywhere font-extrabold uppercase transition-opacity duration-500 reduce-motion:transition-none"
+              style={{opacity: revealed ? 1 : 0}}>{name}</p>
+          )}
+          <div data-reveal-only="" className="max-w-full" style={{opacity: 0}}><OnlyYou>{labels.onlyYou}</OnlyYou></div>
         </div>
-        <p data-reveal-lead="" className="text-section font-bold" style={{opacity: 0}}>{labels.lead}</p>
-        {stitched ? (
-          <svg ref={nameSvg} aria-hidden="true" width={nameWidth} height={nameHeight} viewBox={`0 0 ${nameWidth} ${nameHeight}`} className="block h-auto max-w-full overflow-visible">
-            {nameKnit}
-          </svg>
-        ) : (
-          <p aria-hidden="true" className="max-w-full text-center text-title wrap-anywhere font-extrabold uppercase transition-opacity duration-500 reduce-motion:transition-none"
-            style={{opacity: revealed ? 1 : 0}}>{name}</p>
-        )}
-        <div data-reveal-only="" style={{opacity: 0}}><OnlyYou>{labels.onlyYou}</OnlyYou></div>
-      </div>
-      <div className="sr-only" aria-live="assertive">{revealed && <Title>{announce}</Title>}</div>
+        <div className="sr-only" aria-live="assertive">{revealed && <Title>{announce}</Title>}</div>
 
-      <div data-reveal-band="" className="pointer-events-none row-start-2" style={{opacity: 0}}>
-        {band}
-      </div>
-      <div data-reveal-next="" inert className="row-start-4 flex flex-col gap-1.5 px-edge"
-        style={{opacity: 0, pointerEvents: "none"}}>
-        {next}
+        <div aria-hidden="true" className="min-h-3 flex-1" />
+        <div data-reveal-band="" className="shrink-0" style={{opacity: 0}}>
+          {band}
+        </div>
+        <div aria-hidden="true" className="min-h-3 flex-1" />
+        <div data-reveal-next="" inert className="flex shrink-0 flex-col gap-1.5 px-edge"
+          style={{opacity: 0, pointerEvents: "none"}}>
+          {next}
+        </div>
       </div>
     </div>
   );

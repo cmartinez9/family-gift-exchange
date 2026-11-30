@@ -231,6 +231,10 @@
     overflow-wrap: anywhere;
   }
 
+  body:has([data-reveal-fit]) {
+    height: 100dvh;
+  }
+
   /*
    * A pine screen is pine to its edges: behind the phone column, past either end, and under the scroll bar,
    * so only-you never shows the red ground around it.
