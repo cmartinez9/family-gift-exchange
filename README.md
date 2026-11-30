@@ -97,7 +97,7 @@ pnpm dev --experimental-https
 
 Set `AUTH_ORIGIN=https://localhost:3000` for this local HTTPS server. Open [the local app](https://localhost:3000) or [captured messages](https://localhost:3000/dev/messages). Seeding adds five fictional practice rosters. Create a new family with the organizer invitation code to practice the full sign-in flow.
 
-Preview the Sweater Weather components, states, and motion in the [design gallery](https://localhost:3000/dev/design). Its controls demonstrate the components without changing family data, including a **Reduce motion** switch. The gallery is development-only and returns 404 on production builds. See the [design rulebook](design/DESIGN.md) for the product direction and [implementation coverage](docs/architecture.md#design-system) for the current screen and component coverage.
+Preview the shared components, states, and motion in the [design gallery](https://localhost:3000/dev/design). Its controls demonstrate the components without changing family data, including a **Reduce motion** switch. The gallery is development-only and returns 404 on production builds. See the [design rulebook](design/DESIGN.md) for the product direction and [implementation coverage](docs/architecture.md#design-system) for the current screen and component coverage.
 
 To check sharing on a real phone, use a practice family and send keys only to test recipients.
 

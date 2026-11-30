@@ -206,6 +206,7 @@ for (const language of ["en", "es"] as const) {
             await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Christian"), exact: true})).toBeVisible();
             await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Christian"), exact: true})).toHaveCount(0);
             await expect.poll(async () => (await screenState(page)).ground).toBe(PINE);
+            await settled(page);
             await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-from-home.png`)});
             await page.reload();
             await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");

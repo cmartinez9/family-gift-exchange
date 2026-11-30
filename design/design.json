@@ -436,7 +436,7 @@
       {
         "name": "Product pictures",
         "status": "open",
-        "body": "Drawn stand-ins in the design; the build uses the fetched store photo on an 18px-cornered tile."
+        "body": "See DESIGN.md#open-decisions for the product-picture decision and DESIGN.md#gift-item for the current tile treatment."
       },
       {
         "name": "Stitched alphabet",
