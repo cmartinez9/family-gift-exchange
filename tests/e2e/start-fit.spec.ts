@@ -5,16 +5,15 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {enterInvite} from "../helpers/start-family";
 
-// Starting a family on a phone: each step is one screen. The form is never a card cut off under a bar of
-// buttons, and nothing scrolls where it fits. Safari's floating toolbar is the viewport shortened by 84px.
-// The keyboard is modelled as iOS has it: it shrinks only the visual viewport, so the layout viewport, and
-// 100dvh with it, keep the phone's height, and `keyboard` is how much of the page stays visible above the keys.
-// While a field is typed into, the page ends under the main button, with no empty ground below it, and where the
-// step fits, the whole page, the field and the button sit above the keyboard, so there is nothing to pan to and
-// the title cannot be dragged under the clock. The browser here has no iPhone keyboard, safe areas or
-// visual-viewport panning, so a real iPhone must still confirm, in Safari and from the home screen, that with a
-// field focused a drag up shows no red under the button and does not move the title under the clock.
-// Screens are saved to E2E_EVIDENCE_DIR (default test-results/start-fit/).
+// Starting a family on a phone: steps fit without buttons covering the card. The keyboard model leaves
+// the layout viewport and 100dvh unchanged, overrides visualViewport.height, and dispatches its resize and
+// scroll events. It checks root scroll extent, attempted root scrolling, field/button visibility and cleanup.
+// CSSOM floors root scrollHeight at the layout viewport height, so that assertion accounts for the floor;
+// the visual-height root bounds, overflow lock and attempted scrolling are checked separately.
+// This browser has no iPhone keyboard, safe areas or native visual-viewport panning. A real iPhone must still
+// confirm, in Safari and from the home screen, that dragging while typing keeps the title clear of the clock,
+// shows no empty red below the button, and keeps the focused field and Continue visible through keyboard
+// opening, closing and switching fields. Screens are saved to E2E_EVIDENCE_DIR (default test-results/start-fit/).
 const phones = [
   {name: "iPhone 17 Pro in Safari", viewport: {width: 402, height: 790}, keyboard: 443, fits: true},
   {name: "iPhone 17 Pro from the home screen", viewport: {width: 402, height: 874}, keyboard: 493, fits: true},
@@ -31,20 +30,25 @@ async function save(page: Page, name: string, visible?: {width: number; height: 
   await page.screenshot({path: join(folder, `${name}.png`), clip: visible && {x: 0, y: 0, ...visible}});
 }
 
-/** Where the form card, the main button and the page's end sit. */
+async function visualHeight(page: Page, height: number, event = "resize") {
+  await page.evaluate(({height, event}) => {
+    Object.defineProperty(window.visualViewport!, "height", {configurable: true, value: height});
+    window.visualViewport!.dispatchEvent(new Event(event));
+  }, {height, event});
+}
+
 async function layout(page: Page) {
   return page.evaluate(() => {
     const card = document.querySelector("main form .fge-card")!.getBoundingClientRect();
     const button = [...document.querySelectorAll<HTMLButtonElement>("[data-actions] button")].find((b) => b.type === "submit")!;
-    const actions = document.querySelector("main [data-actions]")!.getBoundingClientRect();
     const field = document.activeElement instanceof HTMLInputElement ? document.activeElement.getBoundingClientRect() : null;
-    const page = document.documentElement.scrollHeight;
-    const end = document.body.getBoundingClientRect().bottom + scrollY;
+    const root = document.documentElement;
     return {
       cardBottom: card.bottom, buttonTop: button.getBoundingClientRect().top, buttonBottom: button.getBoundingClientRect().bottom,
       fieldTop: field?.top ?? null, fieldBottom: field?.bottom ?? null,
-      end, below: end - (actions.bottom + scrollY),
-      overflow: page - innerHeight, height: innerHeight,
+      scrollHeight: root.scrollHeight, rootHeight: root.getBoundingClientRect().height,
+      overflow: root.scrollHeight - innerHeight, height: innerHeight, scrollY,
+      locked: getComputedStyle(root).overflowY === "hidden",
       scrollers: [...document.querySelectorAll("main *")].filter((element) => {
         const style = getComputedStyle(element);
         return /auto|scroll/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
@@ -53,48 +57,82 @@ async function layout(page: Page) {
   });
 }
 
+async function restored(page: Page) {
+  await expect(page.locator("html")).not.toHaveAttribute("data-fit-viewport");
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--fit-viewport-height"))).toBe("");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe("hidden");
+}
+
 for (const locale of ["en", "es"] as const) {
   const t = locale === "en" ? en : es;
   for (const phone of phones) {
-    test(`${locale}: each step of starting a family fits the ${phone.name}`, async ({page, browserName}) => {
+    test(`${locale}: each step of starting a family fits the ${phone.name}`, async ({page}) => {
       await page.setViewportSize(phone.viewport);
       await page.goto(`/${locale}/start`);
       const slug = `${locale}-${phone.viewport.width}x${phone.viewport.height}`;
-      const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
 
       const check = async (step: string, field: ReturnType<Page["getByLabel"]>) => {
         await expect(field).toBeVisible();
         const resting = await layout(page);
-        expect(resting.scrollers, "nothing scrolls inside a box").toBe(0);
+        expect(resting.scrollers, "nothing scrolls inside a box at rest").toBe(0);
         expect(resting.cardBottom, "the buttons never cover the form").toBeLessThanOrEqual(resting.buttonTop);
         if (phone.fits) expect(resting.overflow, "a screen that fits does not scroll").toBeLessThanOrEqual(1);
         await save(page, `${slug}-${step}`);
 
-        // the keyboard, as on iOS: the layout viewport keeps its height and only the top `keyboard` pixels show
         await field.focus();
-        const typing = await layout(page);
-        if (coarse) {
-          expect(typing.below, "the page ends under the main button: no empty ground below it to pan to").toBeLessThanOrEqual(1);
-          expect(typing.fieldBottom!, "the field being typed into stays above the keyboard").toBeLessThanOrEqual(phone.keyboard);
-          if (phone.fits) {
-            expect(typing.buttonBottom, `${browserName}: the main button stays above the keyboard`).toBeLessThanOrEqual(phone.keyboard);
-            expect(typing.end, "the whole page sits above the keyboard, so the title cannot be dragged under the clock")
-              .toBeLessThanOrEqual(phone.keyboard);
-          }
+        await expect(page.locator("html")).toHaveAttribute("data-fit-viewport", "");
+        await visualHeight(page, phone.keyboard);
+        const checkTyping = async (height: number) => {
+          const typing = await layout(page);
+          expect(typing.height, "the layout viewport stays unchanged while the keyboard opens").toBe(phone.viewport.height);
+          expect(typing.locked, "the root cannot scroll while typing").toBe(true);
+          expect(typing.rootHeight, "the page follows the visual viewport").toBeCloseTo(height, 0);
+          expect(typing.scrollHeight, "the root has no extent beyond the visible height or CSSOM's layout-viewport floor")
+            .toBeLessThanOrEqual(Math.max(height, typing.height) + 1);
+          expect(typing.scrollY, "the page stays at the top").toBe(0);
+          expect(typing.fieldTop!, "the focused field stays inside the content area").toBeGreaterThanOrEqual(0);
+          expect(typing.fieldBottom!, "the focused field stays clear of Continue").toBeLessThanOrEqual(typing.buttonTop);
+          expect(typing.buttonBottom, "Continue stays above the keyboard").toBeLessThanOrEqual(height);
+          if (phone.fits) expect(typing.scrollers, "content that fits needs no inner scrolling").toBe(0);
+        };
+        await checkTyping(phone.keyboard);
+        if (step === "names") {
+          await page.getByLabel(t.auth.familyName, {exact: true}).focus();
+          await checkTyping(phone.keyboard);
+          await field.focus();
+          await checkTyping(phone.keyboard);
         }
-        expect(typing.scrollers, "nothing scrolls inside a box").toBe(0);
+        await page.evaluate(() => window.scrollTo(0, 200));
+        await checkTyping(phone.keyboard);
+        await visualHeight(page, phone.keyboard + 12, "scroll");
+        await checkTyping(phone.keyboard + 12);
         await save(page, `${slug}-${step}-keyboard`, {width: phone.viewport.width, height: phone.keyboard});
+
+        await visualHeight(page, phone.viewport.height);
+        await expect(field).toBeFocused();
+        await restored(page);
         await field.blur();
+        await field.focus();
+        await visualHeight(page, phone.keyboard);
+        await field.blur();
+        await restored(page);
+        await visualHeight(page, phone.viewport.height);
       };
 
       await check("code", page.getByLabel(t.auth.organizerInvite, {exact: true}));
       await enterInvite(page, undefined, locale);
       await expect(page.getByRole("heading", {name: t.auth.familyStepTitle, exact: true})).toBeVisible();
       await page.getByLabel(t.auth.familyName, {exact: true}).fill("The Juniper family");
+      await page.getByLabel(t.auth.familyName, {exact: true}).blur();
       await check("names", page.getByLabel(t.auth.yourName, {exact: true}));
-      // Go back keeps what was typed
       await page.getByRole("button", {name: t.auth.back, exact: true}).click();
       await expect(page.getByLabel(t.auth.organizerInvite, {exact: true})).not.toHaveValue("");
+      await page.getByRole("button", {name: t.auth.continue, exact: true}).click();
+      await page.getByLabel(t.auth.yourName, {exact: true}).fill("Juniper");
+      await visualHeight(page, phone.keyboard);
+      await page.getByRole("button", {name: t.auth.continue, exact: true}).click();
+      await expect(page.getByRole("heading", {name: t.getIn.pin.makeTitle, exact: true})).toBeVisible();
+      await restored(page);
     });
   }
 }

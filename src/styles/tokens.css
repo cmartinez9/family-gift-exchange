@@ -236,13 +236,37 @@
   }
 
   /*
-   * Typing on a fit screen on a phone (screen.tsx): the page ends under its button. The iOS keyboard shrinks
-   * only the visual viewport, so a page kept as tall as the screen would leave empty ground under the form to pan to.
+   * FitViewport follows visualViewport while typing on a touch phone and releases this lock on blur or keyboard
+   * closure. Actions stay above the keyboard; only content that cannot fit scrolls. Real iPhone panning and safe
+   * areas still need checking in Safari and from the home screen.
    */
-  @media (pointer: coarse) {
-    body:has(main[data-fit] input:focus) {
-      min-height: 0;
-    }
+  html[data-fit-viewport] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: var(--fit-viewport-height);
+    overflow: hidden;
+  }
+
+  html[data-fit-viewport] body {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html[data-fit-viewport] main[data-fit] {
+    min-height: 0;
+  }
+
+  html[data-fit-viewport] main[data-fit] > [data-screen-body] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: none;
+  }
+
+  html[data-fit-viewport] main[data-fit] > [data-actions] {
+    flex-shrink: 0;
   }
 
   /*

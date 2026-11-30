@@ -1,6 +1,7 @@
 import {Suspense, ViewTransition, type ReactNode} from "react";
 import {TrailMark} from "./back-trail";
 import {cn} from "./cn";
+import {FitViewport} from "./fit-viewport";
 import {EdgeSwipeBack} from "./motion/edge-swipe";
 import {PineTheme} from "./pine-theme";
 import {TabRoot, type TabKey} from "./tab-bar";
@@ -33,9 +34,10 @@ export const hideWhileTyping = "pointer-coarse:[main:has(input:focus)_&]:hidden"
  *   takes whatever height the words, fields and actions leave, and the actions are never a bar over the form.
  *   They sit at the bottom when everything fits and follow the form when it cannot (a small phone, Spanish, the
  *   largest text size), so no card is ever cut off under them. While a field is typed into on a touch phone,
- *   the art and anything with `hideWhileTyping` step aside, the actions follow the fields and the page ends under
- *   them (tokens.css), so the keyboard covers neither the field nor its button, and there is no empty ground
- *   below to pan to or to drag the title up under the clock.
+ *   the art and anything with `hideWhileTyping` step aside. FitViewport sizes and locks the page to the visual
+ *   viewport, keeps root scrolling at the top, and releases it on blur, keyboard closure or unmount. The actions
+ *   stay visible; content scrolls within the remaining room only when needed. Safari keyboard panning and safe
+ *   areas still need a final check on a real iPhone, in Safari and from the home screen.
  *
  * Navigations tagged push, back or tab (see AppLink) animate this container as a view transition.
  */
@@ -59,8 +61,8 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, 
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
       <Suspense fallback={null}><TrailMark kind={tab ? "tab" : back ? "push" : "root"} name={name} /></Suspense>
       {ground === "pine" && <PineTheme />}
-      {/* typing on a fit screen: the actions follow the fields, above the keyboard, instead of the bottom under it */}
-      <div data-screen-body="" className={cn("flex flex-1 flex-col", fit && "pointer-coarse:[main:has(input:focus)>&]:flex-none")}>{children}</div>
+      {fit && <FitViewport />}
+      <div data-screen-body="" className="flex flex-1 flex-col">{children}</div>
       {actions && (
         <div data-actions="" className={cn("z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px]",
           fit ? "pointer-coarse:[main:has(input:focus)>&]:pt-3 pointer-coarse:[main:has(input:focus)>&]:pb-4" : "sticky bottom-0 max-[299px]:static",
