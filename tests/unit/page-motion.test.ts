@@ -170,6 +170,66 @@ it("does not close into a pass for another exchange", () => {
   expect(html.dataset.move).toBe("back");
 });
 
+it("does not use a person-page opening for an Answer screen reached by push", () => {
+  at("/en");
+  openFrom(screen(330), "/exchanges/x");
+  at("/en/exchanges/x?answer=1");
+  beginMove("push");
+  screen(0);
+  goBack("/");
+  at("/en");
+  screen(330);
+  holdArrivals(document.querySelector("main"));
+  expect(pendingMove()).toBe("back");
+});
+
+it("matches meaningful query values while ignoring transient notices", () => {
+  at("/en?done=1");
+  openFrom(screen(330), "/exchanges/x?answer=1&fixed=1");
+  at("/en/exchanges/x?answer=1&check=1");
+  screen(0);
+  goBack("/?reported=1");
+  at("/en");
+  screen(330).setAttribute("href", "/en/exchanges/x?answer=1&done=1");
+  holdArrivals(document.querySelector("main"));
+  expect(pendingMove()).toBe("close");
+});
+
+it("requires the destination pass to match the opened query screen", () => {
+  at("/en");
+  openFrom(screen(330), "/exchanges/x?answer=1");
+  at("/en/exchanges/x?answer=1");
+  screen(0);
+  goBack("/");
+  at("/en");
+  screen(330);
+  holdArrivals(document.querySelector("main"));
+  expect(pendingMove()).toBe("back");
+});
+
+it("consumes a closing record so a later pushed visit slides back", () => {
+  at("/en");
+  openFrom(screen(330), "/exchanges/x");
+  at("/en/exchanges/x");
+  screen(0);
+  goBack("/");
+  at("/en");
+  screen(330);
+  holdArrivals(document.querySelector("main"));
+  expect(pendingMove()).toBe("close");
+  settleMove();
+  vi.advanceTimersByTime(600);
+
+  at("/en/exchanges/x");
+  beginMove("push");
+  screen(0);
+  goBack("/");
+  at("/en");
+  screen(330);
+  holdArrivals(document.querySelector("main"));
+  expect(pendingMove()).toBe("back");
+});
+
 it("carries a back swipe on from where the finger let go", () => {
   swipeBack(201, 402);
   expect(html.dataset.move).toBe("swipe");

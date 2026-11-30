@@ -90,10 +90,15 @@ export function holdArrivals(screen: Element | null) {
   const closing = current?.closing;
   if (closing) {
     const card = [...screen.querySelectorAll<HTMLAnchorElement>("[data-pass][href]")]
-      .find((element) => pathOf(element.href) === closing.to);
+      .find((element) => screenUrl(element.href) === closing.to);
     const rect = card?.getBoundingClientRect();
     if (rect && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
-      beginMove("close", cardVars(rect, closing.page, rect.top - closing.page.top));
+      try {
+        sessionStorage.removeItem(OPENED + closing.to);
+        beginMove("close", cardVars(rect, closing.page, rect.top - closing.page.top));
+      } catch {
+        beginMove("back");
+      }
     }
   }
 }
@@ -102,9 +107,9 @@ export function holdArrivals(screen: Element | null) {
 
 type Opened = {from: string; to: string};
 
-/** A screen's path without its language, as links name it: "/" for Home, "/exchanges/…" for your person. */
-function pathOf(url: string) {
-  return trailUrl(new URL(url, window.location.href).pathname.replace(/(.)\/$/, "$1"), "").url;
+function screenUrl(url: string) {
+  const {pathname, search} = new URL(url, window.location.href);
+  return trailUrl(pathname.replace(/(.)\/$/, "$1"), search).url;
 }
 
 /** The page column on screen now: what an arriving page lines up with. */
@@ -137,7 +142,7 @@ export function openFrom(card: Element, href: string) {
   // the new page starts at the top of the column, where this one's top would be when scrolled to the top
   const top = page.top + window.scrollY;
   if (rect.height <= 0 || rect.bottom < 0 || rect.top > window.innerHeight) return beginMove("push");
-  const record: Opened = {from: pathOf(window.location.href), to: pathOf(href)};
+  const record: Opened = {from: screenUrl(window.location.href), to: screenUrl(href)};
   try {
     sessionStorage.setItem(OPENED + record.to, JSON.stringify(record));
   } catch {
@@ -153,12 +158,12 @@ export function openFrom(card: Element, href: string) {
 export function goBack(href: string) {
   let record: Opened | null = null;
   try {
-    record = JSON.parse(sessionStorage.getItem(OPENED + pathOf(window.location.href)) ?? "null") as Opened | null;
+    record = JSON.parse(sessionStorage.getItem(OPENED + screenUrl(window.location.href)) ?? "null") as Opened | null;
   } catch {
     record = null;
   }
   beginMove("back");
-  if (record?.from === pathOf(href) && current) current.closing = {to: record.to, page: column()};
+  if (record?.from === screenUrl(href) && current) current.closing = {to: record.to, page: column()};
 }
 
 /** An edge swipe let go `x` pixels across: back carries on from there, in the time the rest of the way takes. */
