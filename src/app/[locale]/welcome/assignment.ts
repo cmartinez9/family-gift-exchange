@@ -1,7 +1,6 @@
 import "server-only";
 import type {Viewer} from "@/server/auth";
-import {DrawError, memberDrawStatus, myPerson} from "@/server/draw";
-import {InvalidSeal} from "@/server/draw/store";
+import {DrawError, InvalidSeal, memberDrawStatus, myPerson} from "@/server/draw";
 import {getListExchangeCard} from "@/server/lists";
 
 export async function welcomeAssignment(viewer: Viewer) {

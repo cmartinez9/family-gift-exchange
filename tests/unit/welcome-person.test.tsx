@@ -29,7 +29,8 @@ vi.mock("@/server/auth/account", () => ({organizerName: async () => "Paloma", my
 vi.mock("@/server/lists", () => ({getListExchangeCard: server.getListExchangeCard, listFamilyWishlists: server.listFamilyWishlists}));
 vi.mock("@/server/draw", async () => {
   const {DrawError} = await import("../../src/server/draw/access");
-  return {DrawError, memberDrawStatus: server.memberDrawStatus, myPerson: server.myPerson};
+  const {InvalidSeal} = await import("../../src/server/draw/store");
+  return {DrawError, InvalidSeal, memberDrawStatus: server.memberDrawStatus, myPerson: server.myPerson};
 });
 vi.mock("../../src/app/[locale]/exchanges/person", () => ({MemberPerson: () => <div data-welcome-reveal="" />}));
 vi.mock("../../src/app/[locale]/sign-in/actions", () => ({}));

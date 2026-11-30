@@ -16,3 +16,4 @@ export {
   practiceCommand, practiceMemberView, practiceSeason, startPractice, type PracticeCommand,
 } from "./practice";
 export {answerQuestion, askYourPerson, listOwnQuestions, unansweredQuestionCount} from "./questions";
+export {InvalidSeal} from "./store";
