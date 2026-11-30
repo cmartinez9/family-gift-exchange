@@ -119,14 +119,23 @@ test(`does not redisplay a removed item when immediately reloading during Undo${
 
 test("flushes all pending removals when closing the page before Undo expires", async ({page}) => {
   const fixture = await setup(page);
+  const now = Date.now();
+  await page.clock.install({time: now});
   const opened = page.waitForEvent("popup");
   await page.evaluate((path) => { window.open(path); }, fixture.path);
   const closing = await opened;
   try {
+    await closing.waitForLoadState("load");
+    // Keep both Undo windows open regardless of click and screenshot time on CI.
+    await closing.clock.pauseAt(now + 60_000);
     await remove(closing, "Tea tin");
     await remove(closing, "Winter book");
     await expect(closing.getByRole("button", {name: ui.undo, exact: true})).toBeVisible();
     await closing.screenshot({path: test.info().outputPath("before-close-removals-hidden.png"), fullPage: true});
+    const beforeClose = await database(fixture.familyId, (tx) => tx.select({archivedAt: items.archivedAt})
+      .from(items).where(eq(items.ownerId, fixture.path.split("/").at(-1)!)));
+    expect(beforeClose).toHaveLength(2);
+    expect(beforeClose.every(({archivedAt}) => archivedAt === null)).toBe(true);
     const closed = closing.waitForEvent("close");
     await closing.evaluate(() => window.close());
     await closed;
