@@ -26,6 +26,9 @@ const drawKey = process.env.E2E_ASSIGNMENT_ENCRYPTION_KEY;
 export default defineConfig({
   testDir: "./tests/e2e",
   forbidOnly: Boolean(process.env.CI),
+  // On CI, retry a failed test once; the github reporter lists tests that passed only on retry as flaky.
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["dot"], ["github"]] : "list",
   use: {baseURL: origin, locale: "en-US", ignoreHTTPSErrors: true, trace: "retain-on-failure"},
   projects: [
     {name: "mobile-chromium", testIgnore: design, use: {
