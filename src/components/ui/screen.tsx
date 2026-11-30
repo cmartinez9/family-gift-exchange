@@ -1,4 +1,5 @@
-import {ViewTransition, type ReactNode} from "react";
+import {Suspense, ViewTransition, type ReactNode} from "react";
+import {TrailMark} from "./back-trail";
 import {cn} from "./cn";
 import {EdgeSwipeBack} from "./motion/edge-swipe";
 import {TabRoot, type TabKey} from "./tab-bar";
@@ -13,17 +14,22 @@ const EXIT = {"fge-push": "fge-push-out", "fge-back": "fge-back-out", "fge-tab":
  *
  * - `tab` marks a tab root (Home, My list, Family): the shared tab bar shows, and the content stays clear of it.
  *   Flex sizing lets the body shell (tokens.css) reserve banner space without a second viewport minimum.
- * - `back` marks a pushed page: swiping from the left edge goes back to it.
+ * - `back` marks a pushed page and supplies the fallback destination for its edge swipe; back-trail
+ *   resolves the destination shared with BackRow.
+ * - `name` is what a back row on the next screen calls this one: "Home", "Ana’s list". A screen without one
+ *   is never named as a back destination; pages pushed from it keep their own parent. See the entry-screen
+ *   and one-shot form policy in design/DESIGN.md#navigation before adding a name to a form.
  * - `actions` sit 34px above the bottom, over the home indicator; toasts float above them. At the largest
  *   text size they follow the content instead, so they never cover half the screen.
  *
  * Navigations tagged push, back or tab (see AppLink) animate this container as a view transition.
  */
-export function Screen({ground = "red", tab, tabHrefs, back, actions, children, className, label}: {
+export function Screen({ground = "red", tab, tabHrefs, back, name, actions, children, className, label}: {
   ground?: "red" | "pine";
   tab?: TabKey;
   tabHrefs?: Partial<Record<TabKey, string>>;
   back?: string;
+  name?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -35,6 +41,7 @@ export function Screen({ground = "red", tab, tabHrefs, back, actions, children, 
       className={cn("fge-screen relative flex flex-1 flex-col text-snow-white",
         ground === "pine" ? "bg-pine" : "bg-sweater-red", className)}>
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
+      <Suspense fallback={null}><TrailMark kind={tab ? "tab" : back ? "push" : "root"} name={name} /></Suspense>
       <div className="flex flex-1 flex-col">{children}</div>
       {actions && (
         <div data-actions="" className={cn("sticky bottom-0 z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px] max-[299px]:static",

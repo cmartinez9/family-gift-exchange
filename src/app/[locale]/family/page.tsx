@@ -145,7 +145,7 @@ export default async function FamilyPage() {
   };
 
   return (
-    <Screen back={setup ? (board.exchangeId ? `${hub}/people` : "/exchanges") : hub}
+    <Screen back={setup ? (board.exchangeId ? `${hub}/people` : "/exchanges") : hub} name={draw(setup ? "setup.housesTitle" : "season.peopleAndHouses")}
       actions={setup && board.exchangeId ? (unnamed
         ? <ButtonLink href={hub} transition="push" icon="arrow">{draw("setup.startExchange")}</ButtonLink>
         : <ButtonLink href={`${hub}/draw`} transition="push" icon="arrow">{draw("setup.nextDraw")}</ButtonLink>) : undefined}>

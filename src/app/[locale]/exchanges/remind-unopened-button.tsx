@@ -15,6 +15,10 @@ export function RemindUnopenedButton({exchangeId}: {exchangeId: string}) {
     if (pending) return;
     start(async () => {
       const result = await remindUnopenedPeople(exchangeId).catch(() => "unavailable" as const);
+      if (result === "already") {
+        toast({message: t("unopenedNudgeAlready"), icon: "bell"});
+        return;
+      }
       const sent = result === "sent";
       haptic(sent ? "success" : "error");
       toast({message: t(sent ? "unopenedNudgeSent" : "nudgeFailed"), icon: sent ? "bell" : "alert"});

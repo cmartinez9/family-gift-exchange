@@ -29,7 +29,7 @@ vi.mock("@/server/messages/inbox", () => ({
   listNotifications: server.listNotifications, getUnreadCount: server.getUnreadCount, markNotificationRead: server.markNotificationRead,
 }));
 vi.mock("next/cache", () => ({revalidatePath: server.revalidatePath}));
-vi.mock("next/navigation", () => ({redirect: server.redirect}));
+vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<typeof import("next/navigation")>(), redirect: server.redirect}));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => "en",
   getTranslations: async (namespace: keyof typeof en | `getIn.${keyof typeof en.getIn}`) => createTranslator({locale: "en", messages: en, namespace}),

@@ -51,7 +51,7 @@ export function DrawForm({action, label, children, variant = "card", icon, feedb
  * A screen that is one form: the fields scroll, and the main action sits at the bottom on the ground
  * (linked to the form), the way every setup step ends in "Next".
  */
-export function FormScreen({action, label, icon = "arrow", top, children, back, after, below, feedback = "toast"}: {
+export function FormScreen({action, label, icon = "arrow", top, children, back, name, after, below, feedback = "toast"}: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   label: string;
   icon?: IconName;
@@ -59,6 +59,7 @@ export function FormScreen({action, label, icon = "arrow", top, children, back, 
   top: ReactNode;
   children: ReactNode;
   back?: string;
+  name?: string;
   /** Under the main action: a line, or a quieter way out. */
   after?: ReactNode;
   /** Under the form, outside it: rarer tools with forms of their own. */
@@ -76,7 +77,7 @@ export function FormScreen({action, label, icon = "arrow", top, children, back, 
     if (state.error) haptic("error");
   }, [state]);
   return (
-    <Screen back={back} actions={<>
+    <Screen back={back} name={name} actions={<>
       <Button type="submit" form={id} icon={icon} disabled={pending}>{label}</Button>
       {after}
     </>}>

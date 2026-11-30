@@ -1,6 +1,7 @@
 import "@/styles/tokens.css";
 import type {Viewport} from "next";
 import {AppChrome} from "@/components/ui/app-chrome";
+import {BackTrailScope} from "@/components/ui/back-trail";
 import {rubik} from "@/styles/fonts";
 import {hasLocale, NextIntlClientProvider} from "next-intl";
 import {getTranslations, setRequestLocale} from "next-intl/server";
@@ -8,7 +9,7 @@ import {notFound} from "next/navigation";
 import type {ReactNode} from "react";
 import {RegisterNotificationWorker} from "@/components/notifications/register-worker";
 import {routing} from "@/i18n/routing";
-import {HelpingBanner} from "./helping/banner";
+import {HelpingBanner, trailScope} from "./helping/banner";
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
@@ -50,7 +51,7 @@ export default async function LocaleLayout({
           }} />
         </NextIntlClientProvider>
         <HelpingBanner />
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider><BackTrailScope scope={trailScope()}>{children}</BackTrailScope></NextIntlClientProvider>
         <RegisterNotificationWorker />
       </body>
     </html>

@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import fc from "fast-check";
 import {describe, expect, it} from "vitest";
-import {codeAlphabet, keyCodePattern, makeCode, parseLinkKey} from "../../src/server/auth/access";
+import {codeAlphabet, keyCode, keyCodePattern, keyToken, keyTokenPattern, parseLinkKey} from "../../src/server/auth/access";
 import {permitCreation} from "../../src/server/auth/families";
 import {clearedAttempts, failedAttempt, fifteenMinutes, hashPin, pinProblem, verifyPin} from "../../src/server/auth/pin";
 import {parseSession, secret} from "../../src/server/auth/session";
@@ -45,12 +45,27 @@ describe("sign-in secrets", () => {
     const familyId = randomUUID();
     const id = randomUUID();
     for (const token of tokens) {
-      expect(makeCode()).toMatch(keyCodePattern);
+      expect(keyCode(secret(), familyId, randomUUID(), 0)).toMatch(keyCodePattern);
       expect(parseLinkKey(`${familyId}~${token}`)).toEqual({familyId, token});
       expect(parseSession(`${familyId}.${id}.${token}`)).toEqual({familyId, id, token});
     }
-    expect(parseLinkKey(`${familyId}~${makeCode()}`)).toBeNull();
+    expect(parseLinkKey(`${familyId}~${keyCode(secret(), familyId, id, 0)}`)).toBeNull();
     expect(parseSession(`${familyId}.${id}.${secret()}.extra`)).toBeNull();
+  });
+
+  it("derives a key's token and code from its id, the same every time and different for each key", () => {
+    const pepper = secret();
+    const familyId = randomUUID();
+    const [first, second] = [randomUUID(), randomUUID()];
+    expect(keyToken(pepper, familyId, first)).toMatch(keyTokenPattern);
+    expect(keyToken(pepper, familyId, first)).toBe(keyToken(pepper, familyId, first));
+    expect(keyToken(pepper, familyId, first)).not.toBe(keyToken(pepper, familyId, second));
+    expect(keyToken(secret(), familyId, first)).not.toBe(keyToken(pepper, familyId, first));
+    expect(keyCode(pepper, familyId, first, 0)).toBe(keyCode(pepper, familyId, first, 0));
+    const codes = new Set(Array.from({length: 5}, (_, attempt) => keyCode(pepper, familyId, first, attempt)));
+    expect(codes.size).toBe(5);
+    const characters = new Set(Array.from({length: 400}, () => keyCode(pepper, familyId, randomUUID(), 0)).join(""));
+    expect(characters).toEqual(new Set(codeAlphabet));
   });
 
   it("permits only the configured organizer invitation code", () => {

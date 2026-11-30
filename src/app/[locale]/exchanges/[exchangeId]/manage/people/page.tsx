@@ -83,7 +83,7 @@ export default async function PeoplePage({params}: {params: Promise<{exchangeId:
   const canNudge = (personId: string) => personId !== viewer.personId && members.has(personId) && needsNudge(needs.get(personId));
   const anyNudge = taking.some(({id: personId}) => canNudge(personId));
   return (
-    <Screen back={hub} actions={<ButtonLink href="/family/group-chat" transition="push" icon="share">{t("season.remindChat")}</ButtonLink>}>
+    <Screen back={hub} name={t("season.whosIn")} actions={<ButtonLink href="/family/group-chat" transition="push" icon="share">{t("season.remindChat")}</ButtonLink>}>
       <BackRow href={hub} parent={name} backLabel={ui("back")} />
       <PageTitle title={t("season.whosIn")} lead={listDeadline
         ? t("season.listsDue", {day: format.dateTime(new Date(`${listDeadline}T00:00:00Z`), {weekday: "long", month: "short", day: "numeric", timeZone: "UTC"})})

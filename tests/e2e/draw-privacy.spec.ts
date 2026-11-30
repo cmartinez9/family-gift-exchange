@@ -125,6 +125,8 @@ test("a stale ready screen cannot draw an invalid roster or falsely show a seal;
     await other.goto(`${family.manage}/people`);
     await other.getByRole("checkbox", {name: names[3], exact: true}).uncheck();
     await other.getByRole("button", {name: en.draw.setup.nextHouses, exact: true}).click();
+    // Wait for the roster save before using its result in the other tab.
+    await expect(other).toHaveURL("/en/family");
     await page.getByRole("button", {name: en.draw.drawNames, exact: true}).click();
     await expect(page.getByRole("main").getByRole("alert")).toContainText(en.draw.errors.drawImpossible);
     await expect(page.getByRole("heading", {name: en.draw.setup.sealedTitle, exact: true})).toHaveCount(0);
@@ -137,6 +139,7 @@ test("a stale ready screen cannot draw an invalid roster or falsely show a seal;
     await other.goto(`${family.manage}/people`);
     await other.getByRole("checkbox", {name: names[3], exact: true}).check();
     await other.getByRole("button", {name: en.draw.setup.nextHouses, exact: true}).click();
+    await expect(other).toHaveURL("/en/family");
     await page.reload();
     await page.getByRole("button", {name: en.draw.drawNames, exact: true}).click();
     await expect(page.getByRole("heading", {name: en.draw.setup.sealedTitle, exact: true})).toBeVisible({timeout: 1500});

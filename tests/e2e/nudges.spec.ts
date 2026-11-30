@@ -288,6 +288,7 @@ test("bulk reminders keep the organizer response private with two, one, or no un
   let action: {id: string; body: string} | undefined;
   let initialBoard: string[] | undefined;
   let initialResponse: string | undefined;
+  let initialRepeat: string | undefined;
   for (const unopened of [["Rosa", "Beto"], ["Rosa"], []]) {
     await reset(unopened);
     await page.goto(whosIn);
@@ -296,18 +297,18 @@ test("bulk reminders keep the organizer response private with two, one, or no un
     expect(board).toEqual(initialBoard);
     const controls = await page.getByRole("button", {name: /^Nudge /}).allTextContents();
     expect(controls).toEqual(["Nudge", "Nudge"]);
-    const send = async () => {
+    const send = async (result: "sent" | "already", confirmation: string) => {
       const responsePromise = page.waitForResponse((response) => response.request().method() === "POST" && Boolean(response.request().headers()["next-action"]));
       await page.getByRole("button", {name: "Remind people to open their person", exact: true}).click();
       const response = await responsePromise;
       expect(response.status()).toBe(200);
       const body = await response.text();
-      expect(body).toMatch(/\n\d+:"sent"\n/);
+      expect(body).toMatch(new RegExp(`\\n\\d+:"${result}"\\n`));
       action = {id: response.request().headers()["next-action"], body: response.request().postData()!};
-      await expect(page.getByText("Reminders sent", {exact: true})).toBeVisible();
+      await expect(page.getByText(confirmation, {exact: true})).toBeVisible();
       return body;
     };
-    const first = await send();
+    const first = await send("sent", "Reminders sent");
     initialResponse ??= first;
     expect(first).toBe(initialResponse);
     const startedListResponse = await page.request.post(whosIn, {
@@ -318,10 +319,12 @@ test("bulk reminders keep the organizer response private with two, one, or no un
     const notices = () => rows((db) => db.select().from(outbox).where(eq(outbox.familyId, state.familyId!)));
     expect((await notices()).map(({personId}) => personId).sort()).toEqual(unopened.map((name) => state.ids[name]).sort());
     expect((await notices()).every(({template, requesterName}) => template === "person-nudge" && requesterName === null)).toBe(true);
-    // A participant becomes unopened after the batch: a repeat must neither reveal it nor send again.
+    // A participant becomes unopened after the batch: a repeat must neither reveal it nor send again,
+    // and it says today's reminders already went out, whoever is still unopened.
     await rows((db) => db.update(participants).set({seenVersion: null}).where(and(scope, eq(participants.personId, state.ids.Ana))));
-    const repeated = await send();
-    expect(repeated).toBe(first);
+    const repeated = await send("already", "Today’s reminders already went out. You can send more tomorrow.");
+    initialRepeat ??= repeated;
+    expect(repeated).toBe(initialRepeat);
     expect(await notices()).toHaveLength(unopened.length);
     await page.reload();
     expect(await page.getByRole("listitem").allTextContents()).toEqual(board);
@@ -355,7 +358,10 @@ test("bulk reminders keep the organizer response private with two, one, or no un
     expect(await response.text()).toMatch(/\n\d+:"unavailable"\n/);
     transcript.push({exchangeStatus: status, drawVersion, staleOrganizerAction: "unavailable"});
   }
-  await rows((db) => db.update(exchanges).set({status: "locked", drawVersion: 1}).where(eq(exchanges.id, state.exchangeId!)));
+  // a new exchange day, so the Spanish confirmation is the first one of the day
+  await rows((db) => db.update(exchanges).set({
+    status: "locked", drawVersion: 1, personNudgedOn: todayInExchangeCalendar(new Date(Date.now() - 86_400_000)),
+  }).where(eq(exchanges.id, state.exchangeId!)));
   await page.goto(whosIn.replace("/en/", "/es/"));
   await page.getByRole("button", {name: "Recordar que descubran a su persona", exact: true}).click();
   await expect(page.getByText("Avisos enviados", {exact: true})).toBeVisible();

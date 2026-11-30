@@ -30,9 +30,10 @@ function Feedback({state}: {state: AuthResult}) {
 }
 
 /** One prepared key: the message on a track, how to send it, and the card details when it is for paper. */
-function KeyPanel({person, prepared, pending, onShare, onWhatsapp, onMarkSent, onPrepare, onPrint, feedback}: {
+function KeyPanel({person, prepared, pending, onShare, onWhatsapp, onMarkSent, onPrepare, onReplace, onPrint, feedback}: {
   person: KeyPerson; prepared: PreparedKey; pending: boolean; feedback: AuthResult;
-  onShare: () => void; onWhatsapp: () => void; onMarkSent: () => void; onPrepare: (kind: KeyKind) => void; onPrint: (opener: HTMLElement) => void;
+  onShare: () => void; onWhatsapp: () => void; onMarkSent: () => void; onPrepare: (kind: KeyKind) => void; onReplace: () => void;
+  onPrint: (opener: HTMLElement) => void;
 }) {
   const t = useTranslations("auth");
   const k = useTranslations("draw.keys");
@@ -52,6 +53,7 @@ function KeyPanel({person, prepared, pending, onShare, onWhatsapp, onMarkSent, o
       )}
       {!prepared.qr && <p className="text-body text-muted-ink">{t("codeOnCard", {code: prepared.code})}</p>}
       <p className="text-body text-muted-ink">{t("expires", {at: format.dateTime(new Date(prepared.expiresAt), activityDateFormat)})}</p>
+      {prepared.reused && <p role="status" className="text-body font-semibold text-muted-ink">{k("sameKey", {name: person.name})}</p>}
       <Button variant="card" icon="share" disabled={pending} onClick={onShare}>{t("send")}</Button>
       <p className="text-center text-body text-muted-ink">{k("shareHint", {name: person.name})}</p>
       <div className="flex flex-wrap justify-center gap-x-2">
@@ -64,6 +66,12 @@ function KeyPanel({person, prepared, pending, onShare, onWhatsapp, onMarkSent, o
         {!person.joined && <TextButton disabled={pending} onClick={() => onPrepare("print")}>{t("printCard")}</TextButton>}
         {prepared.qr && <TextButton disabled={pending} onClick={(event) => onPrint(event.currentTarget)}>{t("print")}</TextButton>}
       </div>
+      {prepared.reused && (
+        <div className="flex flex-col items-center gap-0.5 text-center">
+          <TextButton disabled={pending} onClick={onReplace}>{k("replaceKey")}</TextButton>
+          <p className="text-body text-muted-ink">{k("replaceHint")}</p>
+        </div>
+      )}
       <Feedback state={feedback} />
     </div>
   );
@@ -95,10 +103,10 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
   const printReady = !pending && !!printBatch?.length && printBatch.every(({prepared}) =>
     prepared?.key?.qr && prepared.key.code && prepared.key.familyAddress);
 
-  function prepare(person: KeyPerson, kind: KeyKind, into: "row" | "overlay" = "row") {
+  function prepare(person: KeyPerson, kind: KeyKind, into: "row" | "overlay" = "row", replace = false) {
     if (into === "row") setFeedback((all) => ({...all, [person.id]: {}}));
     transition(async () => {
-      const result = await prepareKey(person.id, kind);
+      const result = await prepareKey(person.id, kind, replace);
       (into === "row" ? setPrepared : setShown)((all) => ({...all, [person.id]: result}));
       if (result.key) haptic("light");
     });
@@ -166,6 +174,7 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
       <KeyPanel person={person} prepared={key} pending={pending} feedback={feedback[person.id] ?? {}}
         onShare={() => share(person)} onWhatsapp={() => transition(() => markSent(person))}
         onMarkSent={() => transition(() => markSent(person))} onPrepare={(kind) => prepare(person, kind)}
+        onReplace={() => prepare(person, key.kind, "row", true)}
         onPrint={(opener) => {
           overlayOpener.current = opener;
           setPrintBatch([{person, prepared: {key}}]);

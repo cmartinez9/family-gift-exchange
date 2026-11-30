@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, type ReactNode} from "react";
 import {useRouter} from "@/i18n/navigation";
+import {backHrefNow} from "../back-trail";
 import {BACK_SWIPE_DISTANCE, DURATION, EASE, EDGE_WIDTH, FLICK_VELOCITY} from "./easing";
 import {haptic} from "./haptic";
 import {prefersReducedMotion} from "./reduced-motion";
@@ -9,7 +10,8 @@ import {prefersReducedMotion} from "./reduced-motion";
 /**
  * Swiping from the left edge goes back, as in iOS: the page follows the finger and finishes past 120px
  * or on a flick; otherwise it settles back. The parent page is not rendered underneath, so the ground
- * shows, dimmed, where the parent would be.
+ * shows, dimmed, where the parent would be. Destination policy is shared with the back row through
+ * back-trail; see design/DESIGN.md#navigation.
  */
 export function EdgeSwipeBack({href, children}: {href: string; children: ReactNode}) {
   const router = useRouter();
@@ -59,7 +61,7 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
         haptic("soft");
         const leave = element.animate([{transform: `translateX(${dx}px)`}, {transform: "translateX(100%)"}],
           {duration: reduce ? 0 : DURATION.backSwipeFinish, easing: "ease-out", fill: "forwards"});
-        leave.onfinish = () => router.push(href);
+        leave.onfinish = () => router.push(backHrefNow(href));
         return;
       }
       element.animate([{transform: `translateX(${dx}px)`}, {transform: "none"}], {duration: reduce ? 0 : DURATION.backSwipeCancel, easing: EASE.interface});

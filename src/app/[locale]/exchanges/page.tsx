@@ -24,7 +24,7 @@ export default async function ExchangesPage() {
   // the organizer with nothing running: the start screen, with a practice family to try first
   if (organizer && !active) {
     return (
-      <Screen back="/account" actions={<>
+      <Screen back="/account" name={t("setup.startTitle")} actions={<>
         <ButtonLink href="/exchanges/new" transition="push" icon="arrow">{t("new")}</ButtonLink>
         <ButtonLink href="/exchanges/practice" transition="push" variant="outline" prefetch={false}>{t("setup.practiceFirst")}</ButtonLink>
       </>}>
@@ -38,7 +38,7 @@ export default async function ExchangesPage() {
   }
 
   return (
-    <Screen back="/account">
+    <Screen back="/account" name={t("title")}>
       <BackRow href="/account" parent={t("account")} backLabel={ui("back")} />
       <PageTitle title={t("title")} />
       <KnitIn className="flex flex-col gap-3 px-edge pt-6">

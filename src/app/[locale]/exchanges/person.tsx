@@ -34,7 +34,7 @@ type Suggestion = (typeof SUGGESTIONS)[number];
  * Your person: the reveal the first time, then their page — pine, because only you may see it.
  * The name comes from the reveal itself; until it is opened on this visit the page keeps it hidden.
  */
-export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing, incoming, back, backLabel, answerHref, exchangeFacts, steps, continuation}: {
+export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing, incoming, back, backLabel, name: screenName, answerHref, exchangeFacts, steps, continuation}: {
   context: MemberContext;
   seen: boolean;
   canReport: boolean;
@@ -46,6 +46,8 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
   incoming: string[];
   back: string;
   backLabel: string;
+  /** What a back row on a page opened from here calls this one; see Screen. */
+  name?: string;
   answerHref: string;
   exchangeFacts?: ReactNode;
   steps?: ReactNode;
@@ -95,7 +97,7 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
   if (view === "reveal") {
     return (
       // the reveal owns the screen: a step's way on waits under the gift, so the gift and its tap come first
-      <Screen ground="red" back={back}>
+      <Screen ground="red" back={back} name={screenName}>
         {steps}
         {incoming.length > 0 && (
           // a question for you can be answered before you open your own person
@@ -142,7 +144,7 @@ export function MemberPerson({context, seen, canReport, canAsk, budget, outgoing
     <Button icon="gift" onClick={() => open()}>{t("reveal")}</Button>
   ) : undefined;
   return (
-    <Screen ground="pine" back={back} actions={continuation ? <>{actions}{continuation}</> : actions}>
+    <Screen ground="pine" back={back} name={screenName} actions={continuation ? <>{actions}{continuation}</> : actions}>
       {steps}
       <BackRow href={back} parent={backLabel} backLabel={ui("back")}
         right={canReport && <TextButton className="text-snow-white" onClick={() => setReport(true)}>{t("report")}</TextButton>} />

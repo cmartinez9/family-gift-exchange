@@ -11,7 +11,9 @@ import {HomeTop} from "@/components/ui/page-header";
 import {Pass} from "@/components/ui/pass";
 import {Screen} from "@/components/ui/screen";
 import type {Viewer} from "@/server/auth";
-import {myPerson} from "@/server/draw";
+import {waitingPinResets} from "@/server/auth/families";
+import {withFamily} from "@/server/db/client";
+import {myPerson, unansweredQuestionCount} from "@/server/draw";
 import {getListExchangeCard, listFamilyWishlists} from "@/server/lists";
 import {getGettingList} from "@/server/lists/claims";
 import {listNotifications} from "@/server/messages/inbox";
@@ -19,6 +21,7 @@ import {daysUntilInExchangeCalendar} from "@/server/messages/calendar";
 import {tabHrefs} from "../lists/tabs";
 import {HomeHeader} from "./home-header";
 import {InstallCard} from "./install-card";
+import {homeNextStep} from "./next-step";
 import {OfflineNotice} from "./offline-notice";
 
 /**
@@ -26,12 +29,14 @@ import {OfflineNotice} from "./offline-notice";
  * gold card for the one thing to do now, then quiet rows for what is yours.
  */
 export async function HomeScreen({viewer}: {viewer: Viewer}) {
-  const [members, exchange, getting, notices, t, lists, tabs, format, draw] = await Promise.all([
+  const [members, exchange, getting, notices, pinResets, t, lists, tabs, format, draw] = await Promise.all([
     listFamilyWishlists(viewer), getListExchangeCard(viewer), getGettingList(viewer), listNotifications(viewer),
+    withFamily(viewer.familyId, (tx) => waitingPinResets(tx, viewer)),
     getTranslations("homeScreen"), getTranslations("lists"), getTranslations("ui.tabs"), getFormatter(),
     getTranslations("draw"),
   ]);
   const assignment = exchange ? await myPerson(viewer, exchange.id) : null;
+  const questions = exchange && assignment ? await unansweredQuestionCount(viewer, exchange.id) : 0;
   const recipientId = assignment?.recipientId;
   const me = members.find(({id}) => id === viewer.personId);
   const listOwner = members.find(({id}) => id === viewer.actingAs);
@@ -49,9 +54,11 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const wrapped = getting.filter((item) => item.wrapped).length;
   const listEmpty = (listOwner?.itemCount ?? 0) === 0;
   const unread = notices.filter(({isRead}) => !isRead);
+  const next = homeNextStep({pinResets: pinResets.length, questions, listEmpty, unread: unread.length});
+  const [firstReset] = pinResets;
 
   return (
-    <Screen tab="home" tabHrefs={tabHrefs(viewer)}>
+    <Screen tab="home" tabHrefs={tabHrefs(viewer)} name={tabs("home")}>
       <h1 className="sr-only">{tabs("home")}</h1>
       <OfflineNotice message={t("offline")} back={t("backOnline")} />
       <HomeTop season={season} you={<YouButton href="/account" name={me?.name ?? "?"} label={t("you")}
@@ -74,7 +81,27 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
             openLabel={lists("openPerson", {name: recipient.name})}
             budget={exchange?.budgetAmount ? money(exchange.budgetAmount) : undefined} />
         )}
-        {listEmpty ? (
+        {next === "pinReset" ? (
+          // someone is locked out: the organizer's next step comes before their own list
+          <Card tone="next">
+            <h2 className="text-card-title break-words">{t("resetTitle", {count: pinResets.length, name: firstReset.name})}</h2>
+            <p className="pt-0.5 text-body text-gold-ink">{t("resetLead")}</p>
+            <ButtonLink variant="card" icon="lock" transition="push" className="mt-3.5"
+              href={pinResets.length === 1 ? `/family/keys#member-${firstReset.personId}` : "/family/keys#requests"}>
+              {t("resetButton", {count: pinResets.length, name: firstReset.name})}
+            </ButtonLink>
+          </Card>
+        ) : next === "question" && exchange ? (
+          // the person who has you asked something; Home never says who
+          <Card tone="next">
+            <h2 className="text-card-title">{t("questionTitle")}</h2>
+            <p className="pt-0.5 text-body text-gold-ink">{t("questionLead", {count: questions})}</p>
+            <ButtonLink variant="card" icon="message" href={`/exchanges/${exchange.id}?answer=1`} prefetch={false} transition="push"
+              className="mt-3.5">
+              {t("questionButton")}
+            </ButtonLink>
+          </Card>
+        ) : next === "list" ? (
           <Card tone="next">
             <h2 className="text-card-title">{t("listTitle")}</h2>
             <p className="pt-0.5 text-body text-gold-ink">{t("listLead")}</p>
@@ -82,7 +109,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
               {t("listButton")}
             </ButtonLink>
           </Card>
-        ) : unread[0] ? (
+        ) : next === "notice" ? (
           // a notice that needs you is the next step; the inbox reads it
           <AppLink href="/notifications" transition="push" className="fge-press block rounded-card">
             <Card tone="next" as="span" className={cn("flex-row items-center gap-3.5 py-5 pr-4 pl-4", stackRow)}>

@@ -33,7 +33,13 @@
     "youHelp": "Ayudas a {name}",
     "offline": "Sin conexión. Igual puedes mirar.",
     "backOnline": "Ya tienes conexión.",
-    "tapToRead": "Toca para leerlo"
+    "tapToRead": "Toca para leerlo",
+    "resetTitle": "{count, plural, one {{name} pidió un PIN nuevo} other {# personas pidieron un PIN nuevo}}",
+    "resetLead": "Confirma que de verdad es esa persona y luego envíale una llave nueva.",
+    "resetButton": "{count, plural, one {Enviarle una llave nueva a {name}} other {Ver quién lo pidió}}",
+    "questionTitle": "Una pregunta para ti",
+    "questionLead": "{count, plural, one {Alguien tiene una pregunta para ti. Solo esa persona verá tu respuesta.} other {Alguien tiene # preguntas para ti. Solo esa persona verá tus respuestas.}}",
+    "questionButton": "Responder"
   },
   "ui": {
     "tabs": {
@@ -458,6 +464,10 @@
       "budget-changed": {
         "title": "Cambió el presupuesto de los regalos",
         "body": "Abre la aplicación para ver el nuevo presupuesto."
+      },
+      "question-asked": {
+        "title": "Alguien tiene una pregunta para ti",
+        "body": "Abre el intercambio para responderla. No sabrás quién la hizo."
       },
       "question-answered": {
         "title": "Respondieron a tu pregunta",
@@ -902,6 +912,7 @@
       "remindUnopened": "Recordar que descubran a su persona",
       "unopenedNudgeHint": "Un aviso privado para quienes aún no descubren a su persona. Una vez al día por intercambio.",
       "unopenedNudgeSent": "Avisos enviados",
+      "unopenedNudgeAlready": "Los avisos de hoy ya salieron. Puedes mandar más mañana.",
       "remindChat": "Recordarle al chat familiar"
     },
     "keys": {
@@ -912,7 +923,10 @@
       "yourMessage": "Tu mensaje",
       "shareHint": "Se abre el menú para compartir de tu teléfono: elige el chat de {name}.",
       "notSentYet": "Sin enviar",
-      "sendAgain": "Enviar una llave nueva",
+      "sendAgain": "Enviar otra vez",
+      "sameKey": "Es la misma llave de antes. Sigue funcionando y no se le vuelve a avisar a {name}.",
+      "replaceKey": "Hacer una llave nueva",
+      "replaceHint": "Solo si esta llegó a un chat equivocado. La llave anterior deja de funcionar.",
       "resetTitle": "¿Restablecer el PIN de {name}?",
       "resetOldPin": "Su PIN anterior deja de funcionar cuando abra la llave nueva.",
       "cancel": "Cancelar",

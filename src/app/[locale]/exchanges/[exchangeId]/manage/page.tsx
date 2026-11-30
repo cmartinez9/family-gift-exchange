@@ -96,7 +96,7 @@ async function Hub({state, viewer, check}: {state: OrganizerState; viewer: Viewe
   ];
 
   return (
-    <Screen back="/">
+    <Screen back="/" name={name}>
       <BackRow href="/" parent={t("person.backHome")} backLabel={ui("back")}
         right={<AppLink href={`/exchanges/${id}`} prefetch={false} className="fge-press ml-auto inline-flex min-h-12 max-w-full items-center px-3 text-right text-body font-semibold text-snow-white underline underline-offset-4">{t("yourPerson")}</AppLink>} />
       <PageTitle title={name} lead={t("season.lead")} />

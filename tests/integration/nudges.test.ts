@@ -9,7 +9,7 @@ import {withFamily} from "../../src/server/db/client";
 import {exchanges, families, items, outbox, participants, people, sizes} from "../../src/server/db/schema";
 import {deliverPendingPushForFamily} from "../../src/server/messages/delivery";
 import {listNotifications} from "../../src/server/messages/inbox";
-import {noteEmptyListViewed, nudgedToday, nudgeKey, nudgeList, nudgeUnopened, organizerNudgeNeeds, queueViewedNudges} from "../../src/server/messages/nudges";
+import {noteEmptyListViewed, nudgedToday, nudgeKey, nudgeList, nudgeUnopened, organizerNudgeNeeds, personNudgeKey, queueViewedNudges} from "../../src/server/messages/nudges";
 import type {PushSender} from "../../src/server/messages/push";
 import {listNudges} from "../../src/server/messages/schema";
 import {subscribePush} from "../../src/server/messages/subscriptions";
@@ -203,9 +203,9 @@ it.each(["en", "es"] as const)("reminds unopened participants privately in %s wi
   expect(await noteEmptyListViewed(viewers.giver, exchangeId, ids.started, now)).toBe(false);
   expect(await nudgeList(viewers.organizer, exchangeId, ids.started, now)).toBe("unavailable");
   expect(await nudgeUnopened(viewers.organizer, exchangeId, now)).toBe("sent");
-  expect(await nudgeUnopened(viewers.organizer, exchangeId, later)).toBe("sent");
+  expect(await nudgeUnopened(viewers.organizer, exchangeId, later)).toBe("already");
   expect(await notices()).toMatchObject([{
-    personId: ids.started, language, template: "person-nudge", requesterName: null, dedupeKey: nudgeKey(exchangeId, "2033-01-10"),
+    personId: ids.started, language, template: "person-nudge", requesterName: null, dedupeKey: personNudgeKey(exchangeId, "2033-01-10"),
   }]);
   const [notice] = await listNotifications(await signIn(ids.started));
   expect(notice.title).toBe(language === "es" ? "Tu persona te espera" : "Your person is waiting");
@@ -236,7 +236,7 @@ it.each([
     await nudgedToday(viewers.organizer, exchangeId, later),
     await nudgeList(viewers.organizer, exchangeId, ids.started, later),
   ];
-  expect(responses).toEqual(["unavailable", [], "sent", "sent", [], "unavailable"]);
+  expect(responses).toEqual(["unavailable", [], "sent", "already", [], "unavailable"]);
   const queued = await notices();
   expect(queued.map(({personId}) => personId).sort()).toEqual([...unopened].sort());
   expect(queued.every(({template}) => template === "person-nudge")).toBe(true);
@@ -269,10 +269,10 @@ it("limits bulk reminders to one exchange day across organizers and concurrent r
   });
   expect(await Promise.all([
     nudgeUnopened(viewers.organizer, exchangeId, now), nudgeUnopened(viewers.helper, exchangeId, now),
-  ])).toEqual(["sent", "sent"]);
+  ]).then((results) => results.sort())).toEqual(["already", "sent"]);
   expect(await notices()).toHaveLength(1);
   await withFamily(familyId, (tx) => tx.update(participants).set({seenVersion: null}).where(eq(participants.personId, ids.giver)));
-  expect(await nudgeUnopened(viewers.helper, exchangeId, later)).toBe("sent");
+  expect(await nudgeUnopened(viewers.helper, exchangeId, later)).toBe("already");
   expect(await notices()).toHaveLength(1);
   expect(await nudgeUnopened(viewers.organizer, exchangeId, nextDay)).toBe("sent");
   expect((await notices()).map(({personId}) => personId).sort()).toEqual([ids.started, ids.started, ids.giver].sort());
@@ -289,7 +289,7 @@ it("keeps the bulk reminder limit scoped to each exchange", async () => {
   expect(await nudgeUnopened(viewers.organizer, exchangeId, now)).toBe("sent");
   expect(await nudgeUnopened(viewers.organizer, secondExchangeId, later)).toBe("sent");
   expect((await notices()).map(({dedupeKey}) => dedupeKey).sort())
-    .toEqual([nudgeKey(exchangeId, "2033-01-10"), nudgeKey(secondExchangeId, "2033-01-10")].sort());
+    .toEqual([personNudgeKey(exchangeId, "2033-01-10"), personNudgeKey(secondExchangeId, "2033-01-10")].sort());
 });
 
 it("excludes people who left or were removed and follows the current draw version", async () => {
@@ -337,15 +337,33 @@ it("keeps a Not started participant's nudge in their inbox until they join", asy
   expect(inbox).toMatchObject([{title: "Your wishlist is waiting"}]);
 });
 
-it("shares one daily notification limit between list nudges and bulk reminders", async () => {
+it("still reminds someone to open their person after a list nudge earlier the same day", async () => {
+  // the QA repro: Nudge someone with no list who hasn't opened their person, then remind the unopened
   await withFamily(familyId, (tx) => tx.update(people).set({noClothes: true}).where(eq(people.id, ids.empty)));
   expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, now)).toBe("sent");
-  await withFamily(familyId, (tx) => tx.insert(items).values({familyId, ownerId: ids.empty, kind: "note", title: "A scarf"}));
-  expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, later)).toBe("unavailable");
   expect(await nudgeUnopened(viewers.organizer, exchangeId, later)).toBe("sent");
-  expect((await notices()).filter(({personId}) => personId === ids.empty)).toMatchObject([{template: "list-nudge"}]);
+  await queueViewedNudges(later);
+  const mine = async () => (await notices()).filter(({personId}) => personId === ids.empty);
+  expect((await mine()).map(({template, dedupeKey}) => [template, dedupeKey]).sort()).toEqual([
+    ["list-nudge", nudgeKey(exchangeId, "2033-01-10")], ["person-nudge", personNudgeKey(exchangeId, "2033-01-10")],
+  ]);
+  expect((await listNotifications(viewers.empty)).map(({title}) => title).sort())
+    .toEqual(["Tu lista de deseos te espera", "Tu persona te espera"].sort());
+  // each kind stays at one a day: a same-day repeat of either sends nothing more
+  expect(await nudgeList(viewers.organizer, exchangeId, ids.empty, later)).toBe("already");
+  expect(await nudgeUnopened(viewers.organizer, exchangeId, later)).toBe("already");
+  expect(await mine()).toHaveLength(2);
   expect(await nudgeUnopened(viewers.organizer, exchangeId, nextDay)).toBe("sent");
-  expect((await notices()).filter(({personId}) => personId === ids.empty).map(({template}) => template).sort()).toEqual(["list-nudge", "person-nudge"]);
+  expect((await mine()).filter(({template}) => template === "person-nudge")).toHaveLength(2);
+});
+
+it("keeps a visit's list nudge and the open-your-person reminder apart on the same day", async () => {
+  await withFamily(familyId, (tx) => tx.update(participants).set({seenVersion: 1}).where(eq(participants.personId, ids.giver)));
+  expect(await nudgeUnopened(viewers.organizer, exchangeId, now)).toBe("sent");
+  expect(await noteEmptyListViewed(viewers.giver, exchangeId, ids.empty, now)).toBe(true);
+  await queueViewedNudges(later);
+  expect((await notices()).filter(({personId}) => personId === ids.empty).map(({template}) => template).sort())
+    .toEqual(["list-sizes-nudge", "person-nudge"]);
 });
 
 it.each(["list-nudge", "person-nudge"] as const)("expires yesterday's retried %s before delivering today's nudge", async (template) => {

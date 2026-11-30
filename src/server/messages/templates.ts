@@ -15,6 +15,7 @@ export const templates = [
   "key-opened-elsewhere",
   "claimed-item-changed",
   "budget-changed",
+  "question-asked",
   "question-answered",
   "list-nudge",
   "sizes-nudge",

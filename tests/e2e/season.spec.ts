@@ -17,7 +17,7 @@ const gift = "Winter lantern";
 const question = "¿Azul o verde?";
 const answer = "Verde esmeralda fosforescente";
 const lastGuest = guests.at(-1)!;
-type TrialNotice = "names-drawn" | "plans-changed" | "budget-changed" | "claimed-item-changed" | "question-answered";
+type TrialNotice = "names-drawn" | "plans-changed" | "budget-changed" | "claimed-item-changed" | "question-asked" | "question-answered";
 
 test.use({actionTimeout: 15_000});
 
@@ -234,7 +234,7 @@ for (const language of ["en", "es"] as const) {
       await giverPage.getByLabel(draw.askLabel).fill(question);
       await giverPage.getByRole("button", {name: draw.askButton}).click();
       await expect(giverPage.getByText(draw.person.sentHint, {exact: true})).toBeVisible();
-      await notices("reveal and anonymous question");
+      await notices("reveal and anonymous question", "question-asked", [recipient]);
       await recipientPage.goto(`${memberUrl}?answer=1`);
       await expect(recipientPage.getByText(question, {exact: true})).toBeVisible();
       await recipientPage.getByLabel(draw.answerLabel).fill(answer);
