@@ -267,7 +267,8 @@
   animation: fge-pop 240ms var(--ease-pop) forwards;
 }
 .fge-slot[data-bad="true"] {
-  box-shadow: inset 0 0 0 3px var(--color-gold);
+  outline: 3px solid var(--color-gold);
+  outline-offset: -3px;
 }
 @keyframes fge-pop {
   from { transform: scale(0.2); opacity: 0; }

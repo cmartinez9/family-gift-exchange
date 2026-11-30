@@ -219,7 +219,7 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
                       {person.requestedAt && <p className="text-body font-semibold text-gold-ink">
                         {t("requestAt", {at: format.dateTime(new Date(person.requestedAt), activityDateFormat)})}</p>}
                       {person.joined && (
-                        <Button variant="small" icon="lock" disabled={pending} className={person.requestedAt ? "mt-1.5" : "mt-1.5 bg-card-track! text-ink!"}
+                        <Button variant={person.requestedAt ? "small" : "smallSoft"} icon="lock" disabled={pending} className="mt-1.5"
                           onClick={() => {
                             setPrepared((all) => ({...all, [person.id]: {}}));
                             setReset(person);
