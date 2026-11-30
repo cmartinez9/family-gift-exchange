@@ -647,7 +647,9 @@ for (const locale of ["en", "es"] as const) {
             await pass.screenshot({path: test.info().outputPath(`${locale}-pass-${path === "/" ? "home" : "family"}-${width}.png`)});
             expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
             await pass.click();
-            await expect(page).toHaveURL((url) => url.pathname === `/${locale}/lists/${drawn.ids.Rosa}`);
+            // the pass opens your person's page straight onto them
+            await expect(page).toHaveURL((url) => url.pathname === `/${locale}/exchanges/${drawn.exchangeId}` && url.search === "?open=1");
+            await expect(page.getByRole("heading", {level: 1})).toContainText("Rosa");
           }
         } finally {
           await page.context().close();

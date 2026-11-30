@@ -216,7 +216,8 @@ test("nonparticipating organizer draws, members retain schedules in both languag
       await expect(mp.locator('a[href*="/manage"]')).toHaveCount(0);
     }
     await mp.goto(`/en/exchanges/${family.exchangeId}`);
-    await facts("en");
+    // the reveal is one screen; the exchange's details wait on your person's page
+    await expect(mp.getByRole("region", {name: en.draw.detailsTitle})).toHaveCount(0);
     await mp.getByRole("button", {name: "Or tap here to open it"}).click();
     const see = mp.getByRole("button", {name: /^See .+’s page$/});
     await expect(see).toBeVisible({timeout: 10_000});

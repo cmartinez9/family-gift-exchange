@@ -23,6 +23,7 @@ let root: Root;
 const firstAlexId = "00000000-0000-4000-8000-000000000001";
 const secondAlexId = "00000000-0000-4000-8000-000000000002";
 const context = {id: "00000000-0000-4000-8000-000000000009", subject: firstAlexId, version: 1};
+const scarf = {id: "scarf", title: "Blue scarf", store: null, price: null, photo: null, note: null};
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -65,7 +66,7 @@ function button(name: string) {
 }
 
 it.each(["en", "es"] as const)("opens the revealed Alex and links to the exact assigned wishlist in %s", async (locale) => {
-  reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId, list: {items: [], sizes: "Tops L", likes: null}});
+  reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId, list: {items: [scarf], sizes: "Tops L", about: []}});
   await act(async () => root.render(page(locale, true)));
   expect(container.querySelector('a[href^="/lists/"]')).toBeNull();
   expect(reveal).not.toHaveBeenCalled();
@@ -86,7 +87,7 @@ it("waits for the name while the gift unravels, then shows your person's page", 
   await act(async () => button("Or tap here to open it").click());
   expect(reveal).toHaveBeenCalledOnce();
   expect(button("See Alex’s page")).toBeUndefined();
-  await act(async () => resolve({personName: "Alex", personId: secondAlexId, list: {items: [], sizes: null, likes: null}}));
+  await act(async () => resolve({personName: "Alex", personId: secondAlexId, list: {items: [scarf], sizes: null, about: []}}));
   await act(async () => button("See Alex’s page").click());
   expect(container.querySelector("h1")?.textContent).toContain("Alex");
   expect(container.querySelector('a[href^="/lists/"]')?.getAttribute("href")).toBe(`/lists/${secondAlexId}`);
@@ -103,7 +104,7 @@ it("keeps synthetic practice reveals inside practice", async () => {
 
 it.each([false, true])("recovers a reveal after a transport rejection (seen: %s)", async (seen) => {
   reveal.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({personName: "Alex", personId: secondAlexId,
-    list: {items: [], sizes: null, likes: null}});
+    list: {items: [scarf], sizes: null, about: []}});
   await act(async () => root.render(page("en", seen)));
   await act(async () => button(seen ? en.draw.reveal : en.draw.person.revealTap).click());
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(en.draw.errors.unavailable);
@@ -241,4 +242,33 @@ it("keeps an early keyboard hold advancing through effect replay", async () => {
   expect(Number(container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow"))).toBeGreaterThan(15);
   await act(async () => root.render(null));
   expect(frames.size).toBe(0);
+});
+
+it("turns the whole reveal screen pine once opened, with nothing under the gift", async () => {
+  reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId, list: {items: [], sizes: null, about: []}});
+  await act(async () => root.render(page("en", false)));
+  expect(container.querySelector("main")?.getAttribute("data-ground")).toBe("red");
+  expect(container.querySelector(".fge-reveal")?.className).toContain("min-h-[620px]");
+  await act(async () => button("Or tap here to open it").click());
+  // reduced motion: the pine is there at once
+  await act(async () => new Promise((done) => setTimeout(done, 0)));
+  expect(container.querySelector("main")?.getAttribute("data-ground")).toBe("pine");
+  await act(async () => button("See Alex’s page").click());
+  expect(container.querySelector("main")?.getAttribute("data-ground")).toBe("pine");
+  // an empty list says so once, and offers no wishlist to open
+  expect(container.textContent).not.toContain("Nothing yet");
+  expect(container.querySelector('a[href^="/lists/"]')).toBeNull();
+  expect(container.textContent).toContain(en.draw.person.emptyTitle.replace("{name}", "Alex"));
+});
+
+it("shows a list's count, its things and the wishlist link together", async () => {
+  reveal.mockResolvedValue({personName: "Alex", personId: secondAlexId, list: {items: [scarf], sizes: "Tops M",
+    about: [{field: "likes", value: "Birds"}, {field: "colors", value: "Green"}]}});
+  await act(async () => root.render(page("en", true)));
+  await act(async () => button("Open your person").click());
+  expect(container.querySelector("#person-list")?.closest("div")?.textContent).toContain("1 thing");
+  expect(container.textContent).toContain("Blue scarf");
+  expect(container.querySelector('a[href^="/lists/"]')?.textContent).toBe("Open Alex's wishlist");
+  const about = container.querySelector("[data-person-about]")!.textContent;
+  for (const text of ["Tops M", en.lists.aboutField.likes, "Birds", en.lists.aboutField.colors, "Green"]) expect(about).toContain(text);
 });

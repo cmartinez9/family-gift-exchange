@@ -19,11 +19,14 @@ import {openKey} from "../helpers/pin-pad";
 // The first reveal on a phone's first screen: "Or tap here to open it" is there without scrolling, for anyone
 // who cannot press and hold, on the smallest and largest iPhones and at the largest text size (the browser
 // at 200%, so the 390px phone lays out at 195 CSS pixels). Onboarding's "Your sizes" waits below the gift
-// until the person is opened. Screens are saved to E2E_EVIDENCE_DIR (default test-results/reveal-fit/).
+// until the person is opened. On the exchange page the reveal is the whole screen, before and after opening:
+// it does not scroll where it fits, and once open it is pine to its edges. Home's pass then opens the same pine
+// person page. Screens are saved to E2E_EVIDENCE_DIR (default test-results/reveal-fit/).
 const sizes = [
   {name: "320x568", viewport: {width: 320, height: 568}},
   {name: "375x667", viewport: {width: 375, height: 667}},
   {name: "430x739", viewport: {width: 430, height: 739}},
+  {name: "430x932", viewport: {width: 430, height: 932}},
   {name: "largest-text", viewport: {width: 195, height: 422}},
 ] as const;
 const names = ["Christian", "Rosa", "Beto"] as const;
@@ -87,6 +90,13 @@ async function family(browser: Browser) {
     }};
 }
 
+/** The page's ground behind and around the screen, and whether the page scrolls at all. */
+async function screenState(page: Page) {
+  return page.evaluate(() => ({scrolls: document.documentElement.scrollHeight > window.innerHeight,
+    ground: getComputedStyle(document.documentElement).backgroundColor}));
+}
+const PINE = "rgb(18, 87, 58)";
+
 /** True when the control is wholly inside the screen and is what a tap on its middle lands on. */
 async function reachable(page: Page, name: string) {
   return page.getByRole("button", {name, exact: true}).evaluate((element) => {
@@ -121,6 +131,9 @@ for (const language of ["en", "es"] as const) {
           await page.screenshot({path: join(folder, `${where}-${size.name}-${language}.png`)});
           expect(await reachable(page, t.draw.person.revealTap), `${where}: the tap fallback is on screen`).toBe(true);
           expect(await page.evaluate(() => window.scrollY)).toBe(0);
+          // one screen, with nothing under the gift, wherever the phone is tall enough for the revealed name and its button
+          const fits = where === "exchange" && size.viewport.height >= 667;
+          if (fits) expect((await screenState(page)).scrolls, "the reveal fits one screen").toBe(false);
           if (where === "welcome" && size.name === "375x667" && language === "en") {
             // Releasing an attempted hold must leave the accessible tap fallback usable too.
             const gift = await page.getByRole("button", {name: t.draw.person.revealGift, exact: true}).boundingBox();
@@ -141,6 +154,28 @@ for (const language of ["en", "es"] as const) {
           const see = page.getByRole("button", {name: new RegExp(`^${t.draw.person.seePage.replace("{name}", ".+")}$`)});
           await expect(see).toBeVisible({timeout: 15_000});
           if (where === "welcome") await expect(page.getByRole("link", {name: t.getIn.sizes.title, exact: true})).toBeVisible();
+          if (where === "exchange") {
+            await expect(page.locator("[data-reveal=revealed]")).toBeAttached({timeout: 15_000});
+            // the button has risen and can be pressed
+            await expect(page.locator("[data-reveal-next]")).not.toHaveAttribute("inert");
+            await expect(page.locator("[data-reveal-next]")).toHaveCSS("opacity", "1");
+            await expect(page.locator("main")).toHaveAttribute("data-ground", "pine");
+            await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-open.png`)});
+            expect((await screenState(page)).ground, "pine to the edges once open").toBe(PINE);
+            if (fits) {
+              expect((await screenState(page)).scrolls, "the opened reveal fits one screen").toBe(false);
+              expect(await reachable(page, (await see.textContent())!.trim())).toBe(true);
+            }
+            // Home's pass opens the same pine page, straight onto the person, with a way to ask
+            await page.goto(`/${language}`);
+            await page.locator("[data-pass]").click();
+            await expect(page).toHaveURL(new RegExp(`/${language}/exchanges/${f.exchangeId}\\?open=1$`));
+            await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");
+            await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Christian"), exact: true})).toBeVisible();
+            await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Christian"), exact: true})).toHaveCount(0);
+            expect((await screenState(page)).ground).toBe(PINE);
+            await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-from-home.png`)});
+          }
         }
       } finally {
         await f.close();

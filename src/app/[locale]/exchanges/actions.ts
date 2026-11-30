@@ -4,22 +4,16 @@ import {getLocale, getTranslations} from "next-intl/server";
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 import {requireViewer, type Viewer} from "@/server/auth";
-import {getWishlist} from "@/server/lists";
 import {noteEmptyListViewed} from "@/server/messages";
-import {sizeKinds, sizePresets} from "@/server/lists/validation";
 import {
   answerQuestion, askYourPerson, changeParticipation, closeExchange, createExchange, DrawError, dryRunDraw,
   editExchange, practiceCommand, reportPair, revealMyPerson, runDraw, setParticipants, startPractice,
   type ExchangeDetails,
 } from "@/server/draw";
+import {loadPersonList, type PersonList} from "./person-list";
 
 /** `revealing`: adding a late joiner needs a change that could reveal a match; ask before making it. */
 export type FormState = {error?: string; feedback?: string; revealing?: boolean};
-export type PersonItem = {
-  id: string; title: string; store: string | null; price: string | null; photo: string | null; note: string | null;
-};
-/** What your person's page shows after the reveal: their list, sizes and likes. */
-export type PersonList = {items: PersonItem[]; sizes: string | null; likes: string | null};
 /** `nudged` carries noteEmptyListViewed's request result; see that function's delivery contract. */
 export type RevealState = {error?: string; personName?: string; personId?: string; list?: PersonList; nudged?: boolean};
 
@@ -193,30 +187,9 @@ function checkSubject(viewer: Viewer, context: MemberContext) {
   if (!context.practice && viewer.actingAs !== context.subject) throw new DrawError("drawChanged");
 }
 
-/** Your person's list, sizes and likes for their page. A practice person has no list. */
+/** Your person's list, sizes and About me; the page already has their name. */
 async function personList(viewer: Viewer, personId: string): Promise<PersonList | undefined> {
-  let list;
-  try {
-    list = await getWishlist(viewer, personId);
-  } catch {
-    return undefined;
-  }
-  const t = await getTranslations("lists");
-  const sizes = new Map(list.sizes.map((size) => [size.kind, size.value]));
-  const system = sizePresets.shoeSystem.find((preset) => preset === sizes.get("shoeSystem"));
-  const shown = list.owner.noClothes ? [t("noClothes")] : sizeKinds.flatMap((kind) => {
-    const value = sizes.get(kind);
-    if (!value || kind === "shoeSystem" || kind === "other") return [];
-    return [`${t(`size.${kind}`)} ${value}${kind === "shoes" && system ? ` (${t(`shoe.${system}`)})` : ""}`];
-  });
-  return {
-    sizes: shown.length ? shown.join(" · ") : null,
-    likes: list.about.likes,
-    items: list.items.map((item) => ({
-      id: item.id, title: item.title, store: item.store, price: item.price, note: item.note,
-      photo: item.hasPhoto ? "photo" : item.hasIcon ? "icon" : null,
-    })),
-  };
+  return (await loadPersonList(viewer, personId))?.list;
 }
 
 export async function readPersonList(personId: string): Promise<PersonList | undefined> {

@@ -45,6 +45,8 @@ const GC = 13, GCH = stitchHeight(GC), GW = 17 * GC, GH = MOTIFS.gift.length * G
 const ROWS = MOTIFS.gift.length, COLS = MOTIFS.gift[0].length;
 // positions in the stage, from the prototype (status bar removed)
 const HEAD_TOP = 24, NAME_TOP = 150, GIFT_TOP = 253, BAND_TOP = 513, YARN_ENTRY_Y = 205;
+/** Where the room for the band and the button starts, under the revealed name; on a short screen the band rises toward it. */
+const BAND_ROOM_TOP = 410;
 /** The share of a row's pull the yarn end spends crossing it; in the rest it turns down to the next row. */
 const ACROSS = 0.86;
 /** The loose end's resting curl, from the top row up to the gold ring (gift-relative x, stage y). */
@@ -130,7 +132,7 @@ function strandPath(p0: Point, p1: Point, p2: Point, p3: Point, crimp: number, p
 /**
  * Reveal choreography and input behavior: design/DESIGN.md#motion.
  */
-export function UnravelReveal({name: given, labels, next, onStart, onRevealed, titleAs: Title = "h1"}: {
+export function UnravelReveal({name: given, labels, next, onStart, onRevealed, titleAs: Title = "h1", fit = false}: {
   /**
    * The name to knit. A name the stitched alphabet cannot draw yet is shown in heavy Rubik.
    * `null` while the name is still on its way (it is fetched when the hold starts): the gift unravels as
@@ -145,6 +147,11 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   onRevealed?: () => void;
   /** The heading's level; the reveal is normally the whole screen. */
   titleAs?: "h1" | "h2" | "h3" | "h4";
+  /**
+   * Fill the screen's remaining height, down to the shortest phone it fits, rather than the prototype's
+   * 720px: on a screen of its own the reveal is one screen, with nothing below it.
+   */
+  fit?: boolean;
 }) {
   const name = given ?? "";
   const [phase, setPhase] = useState<Phase>("ready");
@@ -535,7 +542,8 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
   const band = useMemo(() => <FairIsleBand kind="flake" cell={7} />, []);
 
   return (
-    <div ref={stage} className="fge-reveal relative min-h-[720px] flex-1 overflow-hidden text-snow-white" data-reveal={phase}>
+    <div ref={stage} className={`fge-reveal relative ${fit ? "min-h-[620px]" : "min-h-[720px]"} flex-1 overflow-hidden text-snow-white`}
+      data-reveal={phase}>
       <div data-pine="" className="absolute inset-0 bg-pine" style={{opacity: 0}} />
 
       <div data-reveal-head="" className="absolute inset-x-edge flex flex-col gap-2" style={{top: HEAD_TOP}}
@@ -604,13 +612,17 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       </div>
       <div className="sr-only" aria-live="assertive">{revealed && <Title>{announce}</Title>}</div>
 
-      <div data-reveal-band="" className="pointer-events-none absolute inset-x-0" style={{top: BAND_TOP, opacity: 0}}>
-        {band}
-      </div>
-
-      <div data-reveal-next="" inert className="absolute inset-x-edge bottom-[34px] flex flex-col gap-1.5"
-        style={{opacity: 0, pointerEvents: "none"}}>
-        {next}
+      {/* the band sits under the name and the button 34px above the bottom; on a short screen the band rises, never under the button */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-[34px] flex flex-col" style={{top: BAND_ROOM_TOP}}>
+        <div aria-hidden="true" className="min-h-0" style={{flex: `0 1 ${BAND_TOP - BAND_ROOM_TOP}px`}} />
+        <div data-reveal-band="" className="shrink-0" style={{opacity: 0}}>
+          {band}
+        </div>
+        <div aria-hidden="true" className="min-h-4 flex-1" />
+        <div data-reveal-next="" inert className="flex shrink-0 flex-col gap-1.5 px-edge"
+          style={{opacity: 0, pointerEvents: "none"}}>
+          {next}
+        </div>
       </div>
     </div>
   );

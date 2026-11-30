@@ -7,8 +7,9 @@ import en from "../../messages/en.json";
 import es from "../../messages/es.json";
 import {renderServerTree} from "../helpers/render-server";
 
-const {memberDrawStatus, listOwnQuestions, reveal, readPersonList, settings, viewer} = vi.hoisted(() => ({
-  memberDrawStatus: vi.fn(), listOwnQuestions: vi.fn(), reveal: vi.fn(), readPersonList: vi.fn(), settings: {locale: "en" as "en" | "es"},
+const {memberDrawStatus, listOwnQuestions, reveal, readPersonList, loadOpenedPerson, settings, viewer} = vi.hoisted(() => ({
+  memberDrawStatus: vi.fn(), listOwnQuestions: vi.fn(), reveal: vi.fn(), readPersonList: vi.fn(), loadOpenedPerson: vi.fn(),
+  settings: {locale: "en" as "en" | "es"},
   viewer: {familyId: "family", personId: "member", actingAs: "member", isOrganizer: false, sessionId: "session"},
 }));
 vi.mock("next-intl/server", async () => {
@@ -24,6 +25,7 @@ vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<t
 vi.mock("@/server/auth", () => ({requireViewer: async () => viewer}));
 vi.mock("@/server/draw", () => ({memberDrawStatus, listOwnQuestions, DrawError: class extends Error {}}));
 vi.mock("../../src/app/[locale]/exchanges/actions", () => ({reveal, readPersonList, memberAction: vi.fn()}));
+vi.mock("../../src/app/[locale]/exchanges/person-list", () => ({loadOpenedPerson}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
   useRouter: () => ({push: vi.fn()}),
@@ -40,8 +42,9 @@ beforeEach(() => {
   Element.prototype.getAnimations ??= () => [];
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
   HTMLDialogElement.prototype.close ??= function () { this.open = false; };
-  reveal.mockReset().mockResolvedValue({personName: "Alex", personId: "alex", list: {items: [], sizes: null, likes: null}});
+  reveal.mockReset().mockResolvedValue({personName: "Alex", personId: "alex", list: {items: [], sizes: null, about: []}});
   readPersonList.mockReset().mockResolvedValue(undefined);
+  loadOpenedPerson.mockReset().mockResolvedValue(null);
   settings.locale = "en";
   viewer.actingAs = viewer.personId;
   listOwnQuestions.mockResolvedValue({version: 1, incoming: [], outgoing: []});
@@ -60,8 +63,8 @@ function button(text: string) {
   return [...container.querySelectorAll("button")].find((element) => element.textContent?.trim() === text)!;
 }
 
-async function renderPage() {
-  const tree = await renderServerTree(await MemberExchangePage({params: Promise.resolve({exchangeId: "exchange"}), searchParams: Promise.resolve({})}));
+async function renderPage(searchParams: {open?: string} = {}) {
+  const tree = await renderServerTree(await MemberExchangePage({params: Promise.resolve({exchangeId: "exchange"}), searchParams: Promise.resolve(searchParams)}));
   await act(async () => root.render(<NextIntlClientProvider locale={settings.locale} messages={settings.locale === "en" ? en : es}
     timeZone="America/Chicago">{tree}</NextIntlClientProvider>));
 }
@@ -86,11 +89,15 @@ it.each([
   ["en", false], ["en", true], ["es", false], ["es", true],
 ] as const)("keeps saved schedule facts on a %s member's drawn exchange (seen: %s)", async (locale, seen) => {
   settings.locale = locale;
+  reveal.mockResolvedValue({personName: "Alex", personId: "alex", list: {sizes: null, about: [], items: [
+    {id: "scarf", title: "Blue scarf", store: null, price: null, photo: null, note: null}]}});
   memberDrawStatus.mockResolvedValue({status: "ready", seen, canReport: false, subjectName: "Sam",
     exchange: {id: "exchange", name: "Christmas", version: 1, status: "drawn", giftDay: "2026-12-24",
       giftTime: "19:30:00", listDeadline: "2026-12-05", place: "Community Hall", budgetAmount: "50.00"}});
   await renderPage();
-  expectFacts(locale);
+  // the reveal is one screen: the details wait on your person's page, which shows them even before it is opened
+  if (seen) expectFacts(locale);
+  else expect(container.querySelector(`section[aria-label="${(locale === "en" ? en : es).draw.detailsTitle}"]`)).toBeNull();
   expect(reveal).not.toHaveBeenCalled();
   const messages = locale === "en" ? en : es;
   await act(async () => button(seen ? messages.draw.reveal : messages.draw.person.revealTap).click());
@@ -109,7 +116,7 @@ it("refreshes an open recipient's list on a route refresh while keeping new assi
   const state = {status: "ready", seen: true, canReport: false, subjectName: "Sam",
     exchange: {id: "exchange", name: "Christmas", version: 1, budgetAmount: "50.00"}};
   memberDrawStatus.mockResolvedValue(state);
-  readPersonList.mockResolvedValue({items: [], sizes: null, likes: null});
+  readPersonList.mockResolvedValue({items: [], sizes: null, about: []});
   await renderPage();
   await renderPage();
   expect(reveal).not.toHaveBeenCalled();
@@ -117,7 +124,7 @@ it("refreshes an open recipient's list on a route refresh while keeping new assi
   await act(async () => button(en.draw.reveal).click());
   const empty = en.draw.person.emptyTitle.replace("{name}", "Alex");
   expect(container.textContent).toContain(empty);
-  readPersonList.mockResolvedValue({sizes: "Tops M", likes: "Hiking", items: [
+  readPersonList.mockResolvedValue({sizes: "Tops M", about: [{field: "likes", value: "Hiking"}], items: [
     {id: "scarf", title: "Blue scarf", store: null, price: null, photo: null, note: null},
   ]});
   await renderPage();
@@ -146,4 +153,36 @@ it("leaves helping mode context to the shared layout", async () => {
   await act(async () => button(en.draw.reveal).click());
   expect(container.querySelector("[data-mode-banner]")).toBeNull();
   expect(container.querySelector("h1")?.textContent).toContain("Alex");
+});
+
+it.each(["en", "es"] as const)("opens straight onto an opened person from the pass, with asking and the details, in %s", async (locale) => {
+  settings.locale = locale;
+  const messages = locale === "en" ? en : es;
+  memberDrawStatus.mockResolvedValue({status: "ready", seen: true, canReport: true, subjectName: "Sam",
+    exchange: {id: "exchange", name: "Christmas", version: 1, status: "locked", giftDay: "2026-12-24",
+      giftTime: "19:30:00", listDeadline: "2026-12-05", place: "Community Hall", budgetAmount: "50.00"}});
+  loadOpenedPerson.mockResolvedValue({id: "alex", name: "Alex", list: {items: [], sizes: null, about: []}});
+  await renderPage({open: "1"});
+  expect(loadOpenedPerson).toHaveBeenCalledWith(viewer, "exchange", 1);
+  expect(reveal).not.toHaveBeenCalled();
+  expect(readPersonList).not.toHaveBeenCalled();
+  expect(container.querySelector("main")?.getAttribute("data-ground")).toBe("pine");
+  expect(container.querySelector("h1")?.textContent).toContain("Alex");
+  // an empty list is said once, with a way to ask, and no link to an empty wishlist
+  expect(container.textContent).toContain(messages.draw.person.emptyTitle.replace("{name}", "Alex"));
+  expect(button(messages.draw.person.askForIdeas.replace("{name}", "Alex"))).toBeDefined();
+  expect(container.querySelector('a[href="/lists/alex"]')).toBeNull();
+  // their sizes and About me are on this page too
+  expect(container.querySelector("[data-person-about]")?.textContent).toContain(messages.lists.noSizes);
+  expect(container.querySelector("[data-person-about]")?.textContent).toContain(messages.lists.noAbout);
+  expectFacts(locale);
+});
+
+it("keeps the page hidden until opened when it is visited without the pass", async () => {
+  memberDrawStatus.mockResolvedValue({status: "ready", seen: true, canReport: false, subjectName: "Sam",
+    exchange: {id: "exchange", name: "Christmas", version: 1, budgetAmount: null}});
+  await renderPage();
+  expect(loadOpenedPerson).not.toHaveBeenCalled();
+  expect(button(en.draw.reveal)).toBeDefined();
+  expect(container.textContent).not.toContain("Alex");
 });

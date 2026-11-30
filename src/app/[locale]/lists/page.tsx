@@ -41,9 +41,10 @@ export default async function FamilyListsPage() {
     <Screen tab="family" tabHrefs={tabHrefs(viewer)} name={t("familyLists")}>
       <PageTitle title={t("familyLists")} count={t("peopleCount", {count: family.length})} />
       <KnitIn className="flex flex-col">
-        {recipient && (
+        {exchange && recipient && (
           <div className="px-edge pt-4">
-            <Pass name={recipient.name} lead={t("passLead")} onlyYou={t("onlyYou")} href={`/lists/${recipient.id}`}
+            {/* your person's one page, as from Home */}
+            <Pass name={recipient.name} lead={t("passLead")} onlyYou={t("onlyYou")} href={`/exchanges/${exchange.id}?open=1`}
               openLabel={t("openPerson", {name: recipient.name})}
               budget={exchange?.budgetAmount ? money(exchange.budgetAmount) : undefined} />
           </div>

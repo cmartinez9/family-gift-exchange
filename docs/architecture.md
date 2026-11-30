@@ -48,7 +48,7 @@ For deployments, `DATABASE_URL` should connect as a runtime login allowed to ass
 
 `DRAW_DATABASE_URL` connects as a separate login allowed to assume `fge_draw`. Give that login and the app login only their respective request roles. Keep table ownership and RLS bypass on the migration connection. For disposable local databases, the draw connection can use the local database owner and still explicitly assumes `fge_draw` for requests. Set `ASSIGNMENT_ENCRYPTION_KEY` to a base64-encoded 32-byte secret. Existing assignments require the key they were sealed with.
 
-Home and Family lists use the draw module's [`myPerson`](../src/server/draw/member.ts) projection. The shared [`loadRecipient`](../src/server/draw/store.ts) boundary records recipient disclosures as draw-opening evidence, including reads from those screens. See [Run an exchange](../README.md#run-an-exchange) for when those screens display a match. Both family and exchange keep-apart editors use the draw module’s exchange-scoped operation; rules can include inactive family members without enrolling them.
+Home and Family lists use the draw module's [`myPerson`](../src/server/draw/member.ts) projection, as does the member exchange page when their pass opens it straight onto an already opened person ([`person-list.ts`](../src/app/[locale]/exchanges/person-list.ts)). The shared [`loadRecipient`](../src/server/draw/store.ts) boundary records recipient disclosures as draw-opening evidence, including reads from those screens. See [Run an exchange](../README.md#run-an-exchange) for when those screens display a match. Both family and exchange keep-apart editors use the draw module’s exchange-scoped operation; rules can include inactive family members without enrolling them.
 
 ## Notifications
 

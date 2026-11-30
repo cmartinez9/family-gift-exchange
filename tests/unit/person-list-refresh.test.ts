@@ -25,9 +25,9 @@ beforeEach(() => {
 });
 
 it("reads the known recipient's current wishlist with the authenticated viewer without revealing again", async () => {
-  getWishlist.mockResolvedValue({owner: {noClothes: false}, sizes: [{kind: "tops", value: "M"}], about: {likes: "Hiking"},
+  getWishlist.mockResolvedValue({owner: {name: "Alex", noClothes: false}, sizes: [{kind: "tops", value: "M"}], about: {likes: "Hiking"},
     items: [{id: "scarf", title: "Blue scarf", store: null, price: "20.00", note: null, hasPhoto: true, hasIcon: false}]});
-  expect(await readPersonList("alex")).toEqual({sizes: "Tops M", likes: "Hiking", items: [
+  expect(await readPersonList("alex")).toEqual({sizes: "Tops M", about: [{field: "likes", value: "Hiking"}], items: [
     {id: "scarf", title: "Blue scarf", store: null, price: "20.00", note: null, photo: "photo"},
   ]});
   expect(getWishlist).toHaveBeenCalledWith(viewer, "alex");
