@@ -1,28 +1,38 @@
 import {useId, type CSSProperties} from "react";
 import {
-  BAND_UNIT, band, bitmapSize, knitOrder, leafPair, round2, stitchHeight,
+  BAND_UNIT, band, bitmapSize, isShaded, knitOrder, leafPair, round2, stitchHeight, yarnPaint,
   type BandKind, type Bitmap, type StitchColors,
 } from "./knit";
 import {cn} from "../cn";
 
-/** One combined path per colour: a static chart (a word or a motif) drawn as crisp V stitches. */
+/**
+ * A static chart (a word or a motif) drawn as crisp V stitches. Yarn-white and gold stitches are each their own
+ * path, so each takes its own light; a tone-on-tone colour is one combined path.
+ */
 export function KnitSvg({bitmap, cell, colors, className, style}: {
   bitmap: Bitmap; cell: number; colors: StitchColors; className?: string; style?: CSSProperties;
 }) {
   const {width, height} = bitmapSize(bitmap, cell);
   const h = stitchHeight(cell);
-  const byColor = new Map<string, string[]>();
+  const flat = new Map<string, string[]>();
+  const shaded: {d: string; fill: string}[] = [];
   bitmap.forEach((row, rowIndex) => [...row].forEach((character, column) => {
     const fill = colors[character];
     if (!fill) return;
-    const list = byColor.get(fill) ?? [];
-    list.push(leafPair(column * cell, rowIndex * h, cell, h));
-    byColor.set(fill, list);
+    const d = leafPair(column * cell, rowIndex * h, cell, h);
+    if (isShaded(fill)) {
+      shaded.push({d, fill: yarnPaint(fill)});
+      return;
+    }
+    const list = flat.get(fill) ?? [];
+    list.push(d);
+    flat.set(fill, list);
   }));
   return (
     <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
-      className={cn("block shrink-0", className)} style={style}>
-      {[...byColor].map(([fill, paths]) => <path key={fill} d={paths.join("")} style={{fill}} />)}
+      className={cn("fge-yarn block shrink-0 overflow-visible", className)} style={style}>
+      {[...flat].map(([fill, paths]) => <path key={fill} d={paths.join("")} style={{fill}} />)}
+      {shaded.map((stitch, index) => <path key={index} d={stitch.d} style={{fill: stitch.fill}} />)}
     </svg>
   );
 }
@@ -38,9 +48,9 @@ export function KnittingSvg({bitmap, cell, colors, className, style, stitchClass
   const stitches = knitOrder(bitmap, cell, colors);
   return (
     <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
-      className={cn("block shrink-0 overflow-visible", className)} style={style} data-stitches={stitches.length}>
+      className={cn("fge-yarn block shrink-0 overflow-visible", className)} style={style} data-stitches={stitches.length}>
       {stitches.map((stitch, index) => (
-        <path key={index} className={stitchClassName} d={stitch.d} style={{fill: stitch.fill, "--i": index} as CSSProperties} />
+        <path key={index} className={stitchClassName} d={stitch.d} style={{fill: yarnPaint(stitch.fill), "--i": index} as CSSProperties} />
       ))}
     </svg>
   );
@@ -73,7 +83,10 @@ export function KnitField({base, stitch, cell = 10, className, style}: {
   );
 }
 
-/** A Fair Isle band: full bleed, its repeat unit as one pattern tile, centred on the screen. Never carries text. */
+/**
+ * A Fair Isle band: full bleed, its repeat unit as one pattern tile, centred on the screen, every stitch of the
+ * tile lit on its own. Never carries text.
+ */
 export function FairIsleBand({kind, cell, color = "var(--color-yarn-white)", className}: {
   kind: BandKind; cell: number; color?: string; className?: string;
 }) {
@@ -82,18 +95,42 @@ export function FairIsleBand({kind, cell, color = "var(--color-yarn-white)", cla
   const unit = band(kind, unitColumns * 3).map((row) => row.slice(0, unitColumns));
   const h = stitchHeight(cell);
   const tileWidth = round2(unitColumns * cell), tileHeight = round2(unit.length * h);
-  let tile = "";
+  const tile: string[] = [];
   unit.forEach((row, rowIndex) => [...row].forEach((character, column) => {
-    if (character === "#") tile += leafPair(column * cell, rowIndex * h, cell, h);
+    if (character === "#") tile.push(leafPair(column * cell, rowIndex * h, cell, h));
   }));
+  const fill = yarnPaint(color);
   return (
-    <svg aria-hidden="true" focusable="false" width="100%" height={tileHeight} className={cn("block w-full", className)} data-band={kind}>
+    <svg aria-hidden="true" focusable="false" width="100%" height={tileHeight} className={cn("fge-yarn block w-full overflow-visible", className)} data-band={kind}>
       <defs>
         <pattern id={id} x="50%" width={tileWidth} height={tileHeight} patternUnits="userSpaceOnUse">
-          <path d={tile} style={{fill: color}} />
+          {isShaded(color) ? tile.map((d, index) => <path key={index} d={d} style={{fill}} />) : <path d={tile.join("")} style={{fill}} />}
         </pattern>
       </defs>
       <rect width="100%" height={tileHeight} fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+/**
+ * The yarns' shading, mounted once by the layout: each stitch (one path, so one bounding box) runs from light
+ * at its top left to shade at its bottom right, as wool lit from above does.
+ */
+export function YarnPaints() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="0" height="0" className="pointer-events-none absolute size-0 overflow-hidden">
+      <defs>
+        <linearGradient id="fge-yarn-white" x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0" style={{stopColor: "var(--yarn-white-light)"}} />
+          <stop offset="0.4" style={{stopColor: "var(--color-yarn-white)"}} />
+          <stop offset="1" style={{stopColor: "var(--yarn-white-shade)"}} />
+        </linearGradient>
+        <linearGradient id="fge-yarn-gold" x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0" style={{stopColor: "var(--yarn-gold-light)"}} />
+          <stop offset="0.45" style={{stopColor: "var(--color-gold)"}} />
+          <stop offset="1" style={{stopColor: "var(--yarn-gold-shade)"}} />
+        </linearGradient>
+      </defs>
     </svg>
   );
 }

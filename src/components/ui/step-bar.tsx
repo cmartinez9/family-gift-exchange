@@ -19,7 +19,7 @@ function Strip({state, columns, cell, knitting}: {state: StripState; columns: nu
   const width = round2(columns * cell), height = round2(2 * h);
   return (
     <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
-      className="fge-strip block h-auto min-w-0 overflow-visible" data-state={state} data-knitting={knitting}>
+      className="fge-strip fge-yarn block h-auto min-w-0 overflow-visible" data-state={state} data-knitting={knitting}>
       {stitches.map((stitch, index) => (
         <path key={index} className="fge-ss" d={stitch.d} data-lit={stitch.lit || undefined} data-wait={stitch.wait || undefined}
           style={{"--i": index} as CSSProperties} />
@@ -90,7 +90,7 @@ export function StepBar({id, step, total, progress, name, waitingStep, done = fa
       </div>
       <p className="flex flex-wrap items-baseline gap-x-1.5 text-body text-snow-white" aria-live="polite">
         {/* a flex item: it moves to its own line whole, and only wraps inside when longer than a line ("with Ana Maria Del Rio's help") */}
-        <span className="min-w-0 font-extrabold">{progress}</span>
+        <span className="min-w-0 font-bold">{progress}</span>
         {name && !done && <><span aria-hidden="true">·</span><span>{name}</span></>}
       </p>
     </div>

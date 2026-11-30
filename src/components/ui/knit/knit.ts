@@ -12,6 +12,26 @@ export function stitchHeight(cell: number): number {
   return Math.round(cell * 0.92 * 10) / 10;
 }
 
+/**
+ * The yarns are wool, lit from the top left: each stitch of yarn white or gold is filled with its yarn's
+ * shading (YarnPaints in knit-svg.tsx), light at the top left and in shade at the bottom right. Where the
+ * shading is not on the page the stitch keeps its flat colour. Other colours are tone-on-tone and stay flat.
+ */
+const YARN_PAINT: Readonly<Record<string, string>> = {
+  "var(--color-yarn-white)": "url(#fge-yarn-white) var(--color-yarn-white)",
+  "var(--color-gold)": "url(#fge-yarn-gold) var(--color-gold)",
+};
+
+/** The paint for a stitch of this colour: its yarn's shading, or the colour itself. */
+export function yarnPaint(fill: string): string {
+  return YARN_PAINT[fill] ?? fill;
+}
+
+/** True when stitches of this colour are shaded one by one, so each needs its own path. */
+export function isShaded(fill: string): boolean {
+  return fill in YARN_PAINT;
+}
+
 /** The SVG path of one V stitch in the cell at (x, y). */
 export function leafPair(x: number, y: number, w: number, h: number): string {
   const leaf = (tx: number, ty: number, bx: number, by: number, bulge: number) => {

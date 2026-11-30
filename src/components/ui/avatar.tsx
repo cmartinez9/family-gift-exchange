@@ -8,8 +8,8 @@ export function initialOf(name: string): string {
 }
 
 /**
- * A soft disc with the person's initial in ink (Rubik 800 at 44% of the size). Neutral on purpose, so
- * colour keeps its meaning: the card's track tone on a card, yarn white on the ground. 44 to 64px.
+ * A soft disc with the person's initial in ink (Familjen Grotesk 700 at 44% of the size). Neutral on purpose, so
+ * colour keeps its meaning: the card's track tone on a card, raised cream on the ground. 44 to 64px.
  * Decorative: the name always sits next to it.
  */
 export function Avatar({name, size = 48, on = "card", className}: {
@@ -17,8 +17,8 @@ export function Avatar({name, size = 48, on = "card", className}: {
 }) {
   return (
     <span aria-hidden="true" data-avatar={on}
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-extrabold text-ink",
-        on === "ground" ? "bg-yarn-white" : "bg-[var(--track,var(--card-track))]", className)}
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-bold text-ink",
+        on === "ground" ? "material-cream" : "bg-[var(--track,var(--card-track))]", className)}
       style={{width: size, height: size, fontSize: Math.round(size * 0.44), lineHeight: `${size}px`}}>
       {initialOf(name)}
     </span>

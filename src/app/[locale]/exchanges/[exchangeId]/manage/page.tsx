@@ -158,7 +158,7 @@ async function Hub({state, viewer, check}: {state: OrganizerState; viewer: Viewe
               <Disclosure summary={t("previewLabel")} icon="eye">
                 <form action={openPreview.bind(null, id)} className="flex flex-col gap-3">
                   <PersonSelect label={t("personLabel")} people={state.people.filter(({available}) => available)} />
-                  <button type="submit" className="fge-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-pill bg-ink px-6 text-body-strong text-snow-white">
+                  <button type="submit" className="fge-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-pill material-ink px-6 text-body-strong text-snow-white">
                     {t("previewButton")}
                   </button>
                 </form>

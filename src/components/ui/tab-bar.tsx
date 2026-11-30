@@ -12,11 +12,12 @@ export type TabItem = {key: TabKey; href: string; label: string; icon: IconName}
 const ICONS: Readonly<Record<TabKey, IconName>> = {home: "home", list: "list", family: "family"};
 
 /**
- * The floating pill tab bar: Home, My list, Family. An ink pill, 72px, 16px from each side and 26px
- * from the bottom; the active tab is a white pill that springs across in 340ms. Tabs crossfade.
+ * The floating pill tab bar: Home, My list, Family. An oxblood material over the wool (ui.css), 72px, 16px
+ * from each side and 26px from the bottom; the active tab sits in a cream lens that springs across in 340ms.
+ * Tabs crossfade.
  * At the largest text size (the phone under 300 CSS pixels wide) each icon stacks over its label, the
  * labels step down to 14px, as iOS keeps its own tab labels from growing, and each tab is as wide as its
- * word, so the white pill always holds the whole word in either language.
+ * word, so the lens always holds the whole word in either language.
  */
 export function TabBar({items, active, label}: {items: readonly TabItem[]; active: TabKey | null; label: string}) {
   const bar = useRef<HTMLElement>(null);
@@ -56,8 +57,8 @@ export function TabBar({items, active, label}: {items: readonly TabItem[]; activ
 
   return (
     <nav ref={bar} aria-label={label} data-ready={ready}
-      className="fge-tabbar fixed inset-x-4 bottom-[calc(26px+var(--safe-bottom))] z-30 mx-auto flex h-[72px] max-w-[448px] items-center gap-1 rounded-[36px] bg-ink p-2 max-[299px]:inset-x-2 max-[299px]:h-[88px] max-[299px]:gap-0 max-[299px]:rounded-[44px] max-[299px]:px-1">
-      <span aria-hidden="true" className="fge-tab-pill absolute top-2 left-0 h-14 rounded-[28px] bg-snow-white max-[299px]:h-[72px] max-[299px]:rounded-[36px]"
+      className="fge-tabbar fixed inset-x-4 bottom-[calc(26px+var(--safe-bottom))] z-30 mx-auto flex h-[72px] max-w-[448px] items-center gap-1 rounded-[36px] p-2 max-[299px]:inset-x-2 max-[299px]:h-[88px] max-[299px]:gap-0 max-[299px]:rounded-[44px] max-[299px]:px-1">
+      <span aria-hidden="true" className="fge-tab-pill absolute top-2 left-0 h-14 rounded-[28px] bg-yarn-white max-[299px]:h-[72px] max-[299px]:rounded-[36px]"
         style={pill ? {width: pill.width, transform: `translateX(${pill.x}px)`} : {opacity: 0}} />
       {items.map((item) => {
         const on = item.key === shown;
@@ -70,7 +71,7 @@ export function TabBar({items, active, label}: {items: readonly TabItem[]; activ
             }}
             className={cn("fge-tab relative flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-[28px] text-tab",
               "max-[299px]:h-[72px] max-[299px]:min-w-fit max-[299px]:flex-auto max-[299px]:flex-col max-[299px]:gap-0.5 max-[299px]:rounded-[36px]",
-              on ? "font-bold text-ink" : "text-snow-white")}>
+              on ? "font-semibold text-oxblood" : "text-yarn-white")}>
             <Icon name={item.icon} size={22} strokeWidth={2.3} />
             <span className="truncate max-[299px]:overflow-visible max-[299px]:text-[14px] max-[299px]:leading-[18px]">{item.label}</span>
           </AppLink>

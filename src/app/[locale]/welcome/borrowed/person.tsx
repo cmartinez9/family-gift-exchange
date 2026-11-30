@@ -103,7 +103,7 @@ export function BorrowedPerson({name, owner, exchange, hidden, borrowedSessionId
 
   return (
     <Screen ground={pineGround ? "pine" : "red"}>
-      <div ref={pine} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-pine" style={{opacity: 0}} />
+      <div ref={pine} aria-hidden="true" data-ground="pine" className="fge-ground pointer-events-none absolute inset-0" style={{opacity: 0}} />
       <div className="relative transition-opacity duration-200" style={{opacity: phase === "opening" ? 0 : 1}}
         aria-hidden={phase === "opening"}>
         <WelcomeSteps step={2} borrowed />

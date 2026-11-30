@@ -166,7 +166,7 @@ export function ProfileForm({ownerId, initialSizes, initialAbout, initialNoCloth
               : <TextButton className="-mt-3 -ml-3 self-start" onClick={() => setWaist(true)}>{t("waistAndLength")}</TextButton>}
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-x-3">
-                <label htmlFor={`${ids}-shoes`} className="text-body font-extrabold">{t("size.shoes")}</label>
+                <label htmlFor={`${ids}-shoes`} className="text-body font-bold">{t("size.shoes")}</label>
                 <label className="relative inline-flex min-h-12 items-center text-body font-semibold underline underline-offset-4 max-[299px]:max-w-full">
                   <span className="sr-only">{t("size.shoeSystem")}</span>
                   <select className="absolute inset-0 cursor-pointer opacity-0" value={shoeSystem} aria-label={t("size.shoeSystem")}
@@ -189,7 +189,7 @@ export function ProfileForm({ownerId, initialSizes, initialAbout, initialNoCloth
                   inputMode={shoeSystem === "us-kids" || shoeSystem === "other" ? "text" : "decimal"} autoComplete="off"
                   className={cn("h-12 min-w-0 flex-1 rounded-pill border-0 px-4 text-center text-body-strong max-[299px]:order-first max-[299px]:basis-full",
                     "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink",
-                    sizes.shoes ? "bg-ink text-snow-white" : "bg-[var(--track)] text-ink")}
+                    sizes.shoes ? "material-ink text-snow-white" : "bg-[var(--track)] text-ink")}
                   onChange={(event) => setSize("shoes", event.currentTarget.value.replace("½", ".5"), false)}
                   onBlur={(event) => update("size", "shoes", event.currentTarget.value.replace("½", ".5"))} />
                 {shoes && <IconButton icon="plus" label={t("shoeBigger")} onClick={() => step(1)} />}

@@ -35,7 +35,7 @@ const groups: Record<string, Record<string, string | number | undefined>> = {
     [`--text-${role}--font-weight`, type.fontWeight],
     ...(type.letterSpacing === "0" ? [] : [[`--text-${role}--letter-spacing`, type.letterSpacing]]),
   ])),
-  font: {"--font-sans": '"Test Rubik", Rubik, system-ui, sans-serif'},
+  font: {"--font-sans": '"Test Familjen", "Familjen Grotesk", system-ui, sans-serif'},
   spacing: Object.fromEntries(Object.entries(design.extensions.spacing).map(([name, value]) => [`--space-${kebab(name)}`, value])),
   motion: Object.fromEntries(design.extensions.motion.map(({name, value}) => [`--motion-${name}`, value.startsWith("cubic-bezier") ? value : undefined])),
   radii: Object.fromEntries(Object.entries(tokenSection("rounded")).map(([name, value]) => [`--radius-${name}`, value])),
@@ -58,14 +58,14 @@ beforeAll(async () => {
   });
   style = document.createElement("style");
   style.textContent = compiler.build([]);
-  document.documentElement.style.setProperty("--font-rubik", '"Test Rubik"');
+  document.documentElement.style.setProperty("--font-familjen", '"Test Familjen"');
   document.head.append(style);
   tokens = getComputedStyle(document.documentElement);
 });
 
 afterAll(() => {
   style?.remove();
-  document.documentElement.style.removeProperty("--font-rubik");
+  document.documentElement.style.removeProperty("--font-familjen");
 });
 
 it.each(Object.entries(groups))("exposes the %s tokens to stylesheet consumers", (_name, expected) => {
@@ -76,8 +76,13 @@ it.each(Object.entries(groups))("exposes the %s tokens to stylesheet consumers",
   }
 });
 
-it("emits no shadow tokens, as the design has none", () => {
-  expect(design.extensions.shadows).toEqual([]);
+it("exposes exactly the design's shadows, each lit along its top or cast by the ground", () => {
   const properties = Array.from({length: tokens.length}, (_, index) => tokens.item(index));
-  expect(properties.filter((property) => property.startsWith("--shadow-"))).toEqual([]);
+  expect(properties.filter((property) => property.startsWith("--shadow-")).sort())
+    .toEqual(design.extensions.shadows.map(({name}) => `--shadow-${name}`).sort());
+  // the ground's shade is resolved where the shadow is declared (red at the root)
+  const shade = tokens.getPropertyValue("--shade").trim();
+  for (const {name, value} of design.extensions.shadows) {
+    expect(normalize(tokens.getPropertyValue(`--shadow-${name}`)), name).toBe(normalize(value.replaceAll("var(--shade)", shade)));
+  }
 });

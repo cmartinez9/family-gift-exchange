@@ -14,7 +14,7 @@ import {TabRoot, type TabKey} from "./tab-bar";
 export const hideWhileTyping = "pointer-coarse:[main:has(input:focus)_&]:hidden";
 
 /**
- * The page container. Every screen is one phone column on its ground:
+ * The page container. Every screen is one phone column on its wool ground (ui.css, .fge-ground):
  * red on almost every screen, pine only for what only you may see. A pine screen is pine to its edges: the
  * page behind and around the column (tokens.css) and the browser's bars follow it.
  *
@@ -25,8 +25,9 @@ export const hideWhileTyping = "pointer-coarse:[main:has(input:focus)_&]:hidden"
  * - `name` is what a back row on the next screen calls this one: "Home", "Ana’s list". A screen without one
  *   is never named as a back destination; pages pushed from it keep their own parent. See the entry-screen
  *   and one-shot form policy in design/DESIGN.md#navigation before adding a name to a form.
- * - `actions` normally sit 34px above the bottom, over the home indicator; toasts float above them. At the largest
- *   text size they follow the content instead, so they never cover half the screen.
+ * - `actions` normally sit 34px above the bottom, over the home indicator, on the wool's low tone, which the content
+ *   fades into above them (ui.css, .fge-actions); toasts float above them. At the largest text size they
+ *   follow the content instead, so they never cover half the screen.
  * - `fit` opts into the short-form layout; use `.fge-fit-art` and `hideWhileTyping` for decoration that gives
  *   room to fields. See design/DESIGN.md#layout for keyboard viewport handling, action placement and the
  *   remaining real-iPhone verification.
@@ -54,8 +55,7 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, 
 }) {
   const page = (
     <main aria-label={label} lang={lang} data-ground={ground} data-screen={tab ? "tab" : back ? "push" : "root"} data-fit={fit ? "" : undefined}
-      className={cn("fge-screen relative flex flex-1 flex-col text-snow-white",
-        ground === "pine" ? "bg-pine" : "bg-sweater-red", className)}>
+      className={cn("fge-screen fge-ground relative flex flex-1 flex-col text-snow-white", className)}>
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
       <Suspense fallback={null}><TrailMark kind={tab ? "tab" : back ? "push" : "root"} name={name} /></Suspense>
       {ground === "pine" && <PineTheme />}
@@ -63,9 +63,8 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, 
       {fit && <FitViewport />}
       <div data-screen-body="" className="flex flex-1 flex-col">{children}</div>
       {actions && (
-        <div data-actions="" className={cn("z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px]",
-          fit ? "pointer-coarse:[main:has(input:focus)>&]:pt-3 pointer-coarse:[main:has(input:focus)>&]:pb-4" : "sticky bottom-0 max-[299px]:static",
-          ground === "pine" ? "bg-pine" : "bg-sweater-red")}>
+        <div data-actions="" className={cn("fge-actions z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px]",
+          fit ? "relative pointer-coarse:[main:has(input:focus)>&]:pt-3 pointer-coarse:[main:has(input:focus)>&]:pb-4" : "sticky bottom-0 max-[299px]:static")}>
           {actions}
         </div>
       )}

@@ -121,7 +121,7 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
     // the page dragged past the right edge must not widen the document: a wider document is a viewport change,
     // which would cut the move back short
     <div className="relative flex flex-1 flex-col overflow-x-clip">
-      <div ref={under} aria-hidden="true" className="fixed inset-0" style={{display: "none", filter: "brightness(.8)"}} />
+      <div ref={under} aria-hidden="true" className="fge-ground fixed inset-0" style={{display: "none", filter: "brightness(.8)"}} />
       <div ref={page} className="relative flex flex-1 flex-col" style={{touchAction: "pan-y"}} data-edge-swipe="">{children}</div>
     </div>
   );

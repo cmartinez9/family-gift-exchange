@@ -128,7 +128,7 @@ export function ChangedItem({actingAs, itemId, title, ownerName, version, change
       {phase === "settling" && <div ref={under} className="[grid-area:1/1] self-start" inert aria-hidden="true">{settled}</div>}
       <div ref={top} className="[grid-area:1/1] self-start" inert={phase === "settling"}>
         <ItemCard tone={gold ? "next" : "info"} titleAs="h2" picture={picture}
-          title={<span className="font-extrabold">{t("title", {name: ownerName})}</span>}
+          title={<span className="font-bold">{t("title", {name: ownerName})}</span>}
           store={<span className="break-words">{t("for", {title, name: ownerName})}</span>}
           after={(
             <>

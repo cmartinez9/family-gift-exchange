@@ -15,7 +15,7 @@ export function Disclosure({summary, icon, children, open, tone = "info", classN
   return (
     <Card as="details" tone={tone} flush open={open} className={cn("group px-5", className)}>
       <summary className={cn("fge-press flex min-h-[72px] cursor-pointer list-none items-center gap-3.5 py-3 [&::-webkit-details-marker]:hidden", icon && stackRow)}>
-        {icon && <IconDisc icon={icon} className={danger ? "bg-danger" : undefined} />}
+        {icon && <IconDisc icon={icon} tone={danger ? "danger" : "ink"} />}
         <span className={cn("min-w-0 flex-1 text-row-title", icon && stackWords)}>{summary}</span>
         <Icon name="chevron" size={22} className="text-[var(--fg-muted)] transition-transform duration-200 group-open:rotate-90" />
       </summary>

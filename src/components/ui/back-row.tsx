@@ -38,7 +38,7 @@ function BackRowView({href, parent, backLabel, right, dark = false, step = false
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-x-2 px-4 pt-2 max-[299px]:px-2", dark ? "text-ink" : "text-snow-white")} data-back-row="">
       <AppLink href={href} transition={step ? "step-back" : "back"} className="fge-press inline-flex min-h-12 items-center gap-2.5 rounded-pill pr-2 max-[299px]:gap-2 max-[299px]:pr-0">
-        <span aria-hidden="true" className={cn("inline-flex size-12 items-center justify-center rounded-full", dark ? "bg-card-track" : "bg-on-ground")}>
+        <span aria-hidden="true" className={cn("inline-flex size-12 items-center justify-center rounded-full", dark ? "bg-card-track" : "material-on-ground")}>
           <Icon name="back" size={24} strokeWidth={2.5} />
         </span>
         <span className="text-body font-semibold">{backLabel && <span className="sr-only">{backLabel} </span>}{parent}</span>

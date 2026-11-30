@@ -108,7 +108,7 @@ describe("stitched lettering", () => {
     expect(markup.match(/class="fge-st"/g)?.length).toBeGreaterThan(40);
   });
 
-  it("falls back to heavy Rubik for letters not drawn yet", () => {
+  it("falls back to bold type for letters not drawn yet", () => {
     const markup = html(<StitchedText text="José" cell={7.5} />);
     expect(markup).toContain('data-stitched="fallback"');
     expect(markup).toContain(">José<");
@@ -191,7 +191,7 @@ describe("yarn blocks and items", () => {
 describe("buttons, navigation and inputs", () => {
   it("has every button the design names", () => {
     expect(buttonClass("ground")).toContain("h-16");
-    expect(buttonClass("outline")).toContain("border-white/60");
+    expect(buttonClass("outline")).toContain("border-yarn-white/45");
     expect(buttonClass("card")).toContain("h-[52px]");
     expect(buttonClass("small")).toContain("h-12");
     expect(buttonClass("smallSoft")).toContain("bg-[var(--track)]");
@@ -228,12 +228,12 @@ describe("buttons, navigation and inputs", () => {
     expect(document.body.dataset.tabs).toBeUndefined();
   });
 
-  it("picks chips in ink, as real radio buttons", async () => {
+  it("picks chips in the lit ink, as real radio buttons", async () => {
     const change = vi.fn();
     await render(<ChoiceChips legend="Tops" name="tops" value="M" onChange={change} options={[{value: "S", label: "S"}, {value: "M", label: "M"}]} />);
     const radios = container.querySelectorAll<HTMLInputElement>("input[type=radio]");
     expect(radios[1].checked).toBe(true);
-    expect(radios[1].closest("label")?.className).toContain("bg-ink");
+    expect(radios[1].closest("label")?.className).toContain("material-ink");
     await act(async () => radios[0].click());
     expect(change).toHaveBeenCalledWith("S");
     expect(html(<Chip pressed>Picked</Chip>)).toContain('aria-pressed="true"');
@@ -257,14 +257,14 @@ describe("buttons, navigation and inputs", () => {
   it("draws avatars as neutral initials", () => {
     expect(initialOf(" rosa")).toBe("R");
     const markup = html(<Avatar name="Ana" on="ground" />);
-    expect(markup).toContain("bg-yarn-white");
+    expect(markup).toContain("material-cream");
     expect(markup).toContain('aria-hidden="true"');
   });
 
-  it("shows one ink banner for every mode", () => {
+  it("shows one lit ink banner for every mode", () => {
     const markup = html(<ModeBanner icon="user" label="Mode" action={<button type="button">Done</button>}>You&apos;re helping Tito</ModeBanner>);
     expect(markup).toContain('role="region" aria-label="Mode"');
-    expect(markup).toContain("bg-ink");
+    expect(markup).toContain("material-ink");
   });
 });
 

@@ -285,8 +285,8 @@ export function KeysList({people, helped}: {people: KeyPerson[]; helped: Array<{
         </Card>
         {waiting.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="small" icon="qr" className="bg-snow-white! text-ink!" onClick={(event) => showQr(waiting[0], event.currentTarget)}>{t("showQr")}</Button>
-            <Button variant="small" icon="print" className="bg-snow-white! text-ink!" disabled={pending} onClick={(event) => printAll(event.currentTarget)}>{k("printCards")}</Button>
+            <Button variant="small" icon="qr" className="material-cream! text-oxblood!" onClick={(event) => showQr(waiting[0], event.currentTarget)}>{t("showQr")}</Button>
+            <Button variant="small" icon="print" className="material-cream! text-oxblood!" disabled={pending} onClick={(event) => printAll(event.currentTarget)}>{k("printCards")}</Button>
           </div>
         )}
       </KnitIn>
@@ -370,17 +370,17 @@ function Overlay({children, action, onClose, backLabel, opener, printable = fals
   }, [opener]);
   return (
     <dialog ref={dialog} aria-label={backLabel} onCancel={(event) => { event.preventDefault(); onClose(); }}
-      className={`fixed inset-0 m-0 mx-auto h-full max-h-none w-full max-w-[480px] scroll-pt-[calc(var(--safe-top)+var(--status-fade))] overflow-y-auto border-0 bg-sweater-red p-0 text-snow-white [&::backdrop]:bg-transparent ${printable ? "print:static print:h-auto print:overflow-visible print:bg-white print:text-black" : "print:hidden"}`}>
+      className={`fixed inset-0 m-0 mx-auto h-full max-h-none w-full max-w-[480px] scroll-pt-[calc(var(--safe-top)+var(--status-fade))] overflow-y-auto border-0 fge-ground p-0 text-snow-white [&::backdrop]:bg-transparent ${printable ? "print:static print:h-auto print:overflow-visible print:bg-white print:text-black" : "print:hidden"}`}>
       <StatusEdge scrollRef={dialog} className="print:hidden [--ground:var(--color-sweater-red)]" />
       <section className="flex min-h-full flex-col fge-arrive-one">
         <div className="flex items-center px-4 pt-[calc(8px+var(--safe-top))] print:hidden">
           <button type="button" onClick={onClose} className="fge-press inline-flex min-h-12 cursor-pointer items-center gap-2.5 rounded-pill pr-2">
-            <span aria-hidden="true" className="inline-flex size-12 items-center justify-center rounded-full bg-on-ground"><Icon name="back" size={24} strokeWidth={2.5} /></span>
+            <span aria-hidden="true" className="inline-flex size-12 items-center justify-center rounded-full material-on-ground"><Icon name="back" size={24} strokeWidth={2.5} /></span>
             <span className="text-body font-semibold">{backLabel}</span>
           </button>
         </div>
         <div className="flex-1">{children}</div>
-        <div className="sticky bottom-0 flex flex-col gap-2 bg-sweater-red px-edge pt-4 pb-[calc(34px+var(--safe-bottom))] print:hidden">{action}</div>
+        <div className="fge-actions sticky bottom-0 flex flex-col gap-2 px-edge pt-4 pb-[calc(34px+var(--safe-bottom))] print:hidden">{action}</div>
       </section>
     </dialog>
   );

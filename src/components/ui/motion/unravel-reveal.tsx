@@ -5,7 +5,7 @@ import {TextButton} from "../button";
 import {OnlyYou} from "../card";
 import {FairIsleBand} from "../knit/knit-svg";
 import {Snowflake} from "../knit/knit-motif";
-import {MOTIFS, leafPair, stitchHeight, textBitmap, canStitch, round2} from "../knit/knit";
+import {MOTIFS, leafPair, stitchHeight, textBitmap, canStitch, round2, yarnPaint} from "../knit/knit";
 import {STITCH_CELL} from "../knit/stitched-text";
 import {DURATION, EASE} from "./easing";
 import {haptic} from "./haptic";
@@ -130,7 +130,7 @@ function strandPath(p0: Point, p1: Point, p2: Point, p3: Point, crimp: number, p
  */
 export function UnravelReveal({name: given, labels, next, onStart, onRevealed, titleAs: Title = "h1", fit = false}: {
   /**
-   * The name to knit. A name the stitched alphabet cannot draw yet is shown in heavy Rubik.
+   * The name to knit. A name the stitched alphabet cannot draw yet is shown in bold type.
    * `null` while the name is still on its way (it is fetched when the hold starts): the gift unravels as
    * usual and the name knits in as soon as it arrives.
    */
@@ -536,12 +536,12 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
     <g key={index} className="fge-kr" data-gone="false">
       {row.map((stitch, column) => (
         <path key={column} className="fge-ks" d={stitch.d} data-gone="false"
-          style={{fill: stitch.gold ? "var(--color-gold)" : "var(--color-yarn-white)", "--pull": stitch.pull} as CSSProperties} />
+          style={{fill: yarnPaint(stitch.gold ? "var(--color-gold)" : "var(--color-yarn-white)"), "--pull": stitch.pull} as CSSProperties} />
       ))}
     </g>
   )), [giftRows]);
   const nameKnit = useMemo(() => nameStitches.map((stitch, index) => (
-    <path key={index} className="fge-nm" d={stitch.d} data-on="false" style={{fill: "var(--color-yarn-white)"}} />
+    <path key={index} className="fge-nm" d={stitch.d} data-on="false" style={{fill: yarnPaint("var(--color-yarn-white)")}} />
   )), [nameStitches]);
   const flakes = useMemo(() => <><Snowflake cell={5} /><Snowflake cell={5} /></>, []);
   const band = useMemo(() => <FairIsleBand kind="flake" cell={7} />, []);
@@ -551,7 +551,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       style={{gridTemplateColumns: "minmax(0, 1fr)",
         gridTemplateRows: "minmax(min-content, 1fr)"}}
       data-reveal={phase} data-reveal-fit={fit ? "" : undefined}>
-      <div data-pine="" className="pointer-events-none absolute inset-0 -z-10 bg-pine" style={{opacity: 0}} />
+      <div data-pine="" data-ground="pine" className="fge-ground pointer-events-none absolute inset-0 -z-10" style={{opacity: 0}} />
 
       <div className="col-start-1 row-start-1 flex min-w-0 flex-col pt-6 pb-[34px]">
         <div data-reveal-head="" className="flex flex-col gap-2 px-edge"
@@ -590,7 +590,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
               release();
             }
           }}>
-          <svg ref={giftSvg} width={GW} height={round2(GH)} viewBox={`0 0 ${GW} ${round2(GH)}`} aria-hidden="true" className="block overflow-visible">
+          <svg ref={giftSvg} width={GW} height={round2(GH)} viewBox={`0 0 ${GW} ${round2(GH)}`} aria-hidden="true" className="fge-yarn block overflow-visible">
             {giftKnit}
           </svg>
         </button>
@@ -598,7 +598,7 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
       </div>
 
       {/* the yarn sits over the gift: the strand runs across the rows it is pulling */}
-      <svg data-yarn="" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
+      <svg data-yarn="" aria-hidden="true" className="fge-yarn pointer-events-none absolute inset-0 size-full">
         <path ref={yarn} d="" fill="none" stroke="var(--color-yarn-white)" strokeWidth={4.5} strokeLinecap="round" />
         <path ref={ply} d="" fill="none" stroke="var(--card-track)" strokeWidth={4.5} strokeDasharray="1.6 3.2" />
         <circle ref={ring} data-ring="" cx={0} cy={GIFT_TOP - 52} r={11} fill="none" stroke="var(--color-gold)" strokeWidth={5} />
@@ -614,11 +614,11 @@ export function UnravelReveal({name: given, labels, next, onStart, onRevealed, t
           </div>
           <p data-reveal-lead="" className="text-section font-bold" style={{opacity: 0}}>{labels.lead}</p>
           {stitched ? (
-            <svg ref={nameSvg} aria-hidden="true" width={nameWidth} height={nameHeight} viewBox={`0 0 ${nameWidth} ${nameHeight}`} className="block h-auto w-auto max-h-24 max-w-full shrink-0 overflow-visible">
+            <svg ref={nameSvg} aria-hidden="true" width={nameWidth} height={nameHeight} viewBox={`0 0 ${nameWidth} ${nameHeight}`} className="fge-yarn block h-auto w-auto max-h-24 max-w-full shrink-0 overflow-visible">
               {nameKnit}
             </svg>
           ) : (
-            <p aria-hidden="true" className="max-w-full text-center text-title wrap-anywhere font-extrabold uppercase transition-opacity duration-500 reduce-motion:transition-none"
+            <p aria-hidden="true" className="max-w-full text-center text-title wrap-anywhere font-bold uppercase transition-opacity duration-500 reduce-motion:transition-none"
               style={{opacity: revealed ? 1 : 0}}>{name}</p>
           )}
           <div data-reveal-only="" className="max-w-full" style={{opacity: 0}}><OnlyYou>{labels.onlyYou}</OnlyYou></div>

@@ -2,7 +2,8 @@
 
 import {useEffect} from "react";
 
-const PINE = "#12573A";
+// the top of the pine wool (tokens.css, --wool-pine-top)
+const PINE = "#135C3E";
 let shown = 0;
 let before: string | null = null;
 

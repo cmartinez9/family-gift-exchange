@@ -43,7 +43,7 @@ export function AddNames() {
           }}
           className="h-full min-w-0 flex-1 bg-transparent text-lead font-semibold placeholder:font-normal placeholder:text-muted-ink focus:outline-none max-[299px]:h-12 max-[299px]:placeholder:text-transparent" />
         <button type="submit" disabled={pending}
-          className="fge-press inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-pill bg-ink px-4 text-body-strong text-snow-white disabled:opacity-60
+          className="fge-press inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-pill material-ink px-4 text-body-strong text-snow-white disabled:opacity-60
             max-[299px]:h-12 max-[299px]:basis-full">
           {t("add")}
         </button>

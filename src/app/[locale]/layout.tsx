@@ -2,7 +2,8 @@ import "@/styles/tokens.css";
 import type {Viewport} from "next";
 import {AppChrome} from "@/components/ui/app-chrome";
 import {BackTrailScope} from "@/components/ui/back-trail";
-import {rubik} from "@/styles/fonts";
+import {YarnPaints} from "@/components/ui/knit/knit-svg";
+import {familjen} from "@/styles/fonts";
 import {hasLocale, NextIntlClientProvider} from "next-intl";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
@@ -22,7 +23,7 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({locale}));
 }
 
-export const viewport: Viewport = {viewportFit: "cover", themeColor: "#C8202F"};
+export const viewport: Viewport = {viewportFit: "cover", themeColor: "#B41C30"};
 
 export default async function LocaleLayout({
   children,
@@ -41,8 +42,9 @@ export default async function LocaleLayout({
   const ui = await getTranslations({locale, namespace: "ui"});
 
   return (
-    <html lang={locale} className={rubik.variable}>
+    <html lang={locale} className={familjen.variable}>
       <body>
+        <YarnPaints />
         <NextIntlClientProvider messages={null}>
           <AppChrome tabsLabel={ui("tabs.label")} undoLabel={ui("undo")} tabs={{
             home: {label: ui("tabs.home"), href: "/"},

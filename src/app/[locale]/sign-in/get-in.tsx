@@ -173,7 +173,7 @@ export function FaceIdOffer({next, steps, help}: {next: string; steps: boolean; 
       </div>
       <div className="px-edge pt-2">
         <Card tone="next" className="px-6 pt-[26px] pb-3">
-          <span aria-hidden="true" className="flex size-20 items-center justify-center rounded-full bg-ink text-snow-white">
+          <span aria-hidden="true" className="flex size-20 items-center justify-center rounded-full material-ink text-snow-white">
             <Icon name="faceid" size={44} strokeWidth={1.8} />
           </span>
           <h1 className="pt-[18px] text-title">{t("title")}</h1>

@@ -99,7 +99,7 @@ export function ShareMessage({messages, initial}: {messages: readonly Message[];
           })}
         </Card>
       </div>
-      <div data-actions="" className="sticky bottom-0 z-10 mt-auto flex flex-col items-center gap-2 bg-sweater-red px-edge pt-4 pb-[34px] max-[299px]:static">
+      <div data-actions="" className="fge-actions sticky bottom-0 z-10 mt-auto flex flex-col items-center gap-2 px-edge pt-4 pb-[34px] max-[299px]:static">
         {canShare ? (
           <>
             <Button icon="share" onClick={share}>{t("shareGroup")}</Button>

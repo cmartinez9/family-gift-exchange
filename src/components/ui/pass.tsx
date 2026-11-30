@@ -31,7 +31,7 @@ export function Pass({name, lead, onlyYou, budget, href, openLabel}: {
           <StitchedText text={name} cell={STITCH_CELL.pass} className="max-w-full [&>svg]:h-auto [&>svg]:max-w-full" />
         </span>
         {href && (
-          <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-snow-white text-pine max-[299px]:ml-auto">
+          <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-full material-cream text-pine max-[299px]:ml-auto">
             <Icon name="chevron" size={24} strokeWidth={2.6} />
           </span>
         )}
