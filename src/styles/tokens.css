@@ -243,6 +243,7 @@
   html[data-fit-viewport] {
     position: fixed;
     inset: 0;
+    top: var(--fit-viewport-top);
     width: 100%;
     height: var(--fit-viewport-height);
     overflow: hidden;

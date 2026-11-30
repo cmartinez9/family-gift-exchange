@@ -6,8 +6,9 @@ import es from "../../messages/es.json" with {type: "json"};
 import {enterInvite} from "../helpers/start-family";
 
 // Starting a family on a phone: steps fit without buttons covering the card. The keyboard model leaves
-// the layout viewport and 100dvh unchanged, overrides visualViewport.height, and dispatches its resize and
-// scroll events. It checks root scroll extent, attempted root scrolling, field/button visibility and cleanup.
+// the layout viewport and 100dvh unchanged, overrides visualViewport.height and offsetTop, and dispatches its
+// resize and scroll events. It checks root scroll extent, attempted root scrolling, field/button visibility,
+// alignment with the visual viewport after panning, and cleanup after blur, keyboard dismissal and rotation.
 // CSSOM floors root scrollHeight at the layout viewport height, so that assertion accounts for the floor;
 // the visual-height root bounds, overflow lock and attempted scrolling are checked separately.
 // This browser has no iPhone keyboard, safe areas or native visual-viewport panning. A real iPhone must still
@@ -30,11 +31,12 @@ async function save(page: Page, name: string, visible?: {width: number; height: 
   await page.screenshot({path: join(folder, `${name}.png`), clip: visible && {x: 0, y: 0, ...visible}});
 }
 
-async function visualHeight(page: Page, height: number, event = "resize") {
-  await page.evaluate(({height, event}) => {
+async function setVisualViewport(page: Page, height: number, event = "resize", offsetTop = 0) {
+  await page.evaluate(({height, event, offsetTop}) => {
     Object.defineProperty(window.visualViewport!, "height", {configurable: true, value: height});
+    Object.defineProperty(window.visualViewport!, "offsetTop", {configurable: true, value: offsetTop});
     window.visualViewport!.dispatchEvent(new Event(event));
-  }, {height, event});
+  }, {height, event, offsetTop});
 }
 
 async function layout(page: Page) {
@@ -43,10 +45,13 @@ async function layout(page: Page) {
     const button = [...document.querySelectorAll<HTMLButtonElement>("[data-actions] button")].find((b) => b.type === "submit")!;
     const field = document.activeElement instanceof HTMLInputElement ? document.activeElement.getBoundingClientRect() : null;
     const root = document.documentElement;
+    const offsetTop = window.visualViewport!.offsetTop;
+    const buttonRect = button.getBoundingClientRect();
     return {
-      cardBottom: card.bottom, buttonTop: button.getBoundingClientRect().top, buttonBottom: button.getBoundingClientRect().bottom,
-      fieldTop: field?.top ?? null, fieldBottom: field?.bottom ?? null,
-      scrollHeight: root.scrollHeight, rootHeight: root.getBoundingClientRect().height,
+      cardBottom: card.bottom - offsetTop, buttonTop: buttonRect.top - offsetTop, buttonBottom: buttonRect.bottom - offsetTop,
+      fieldTop: field ? field.top - offsetTop : null, fieldBottom: field ? field.bottom - offsetTop : null,
+      titleTop: document.querySelector("main h1")!.getBoundingClientRect().top - offsetTop,
+      scrollHeight: root.scrollHeight, rootHeight: root.getBoundingClientRect().height, rootTop: root.getBoundingClientRect().top - offsetTop,
       overflow: root.scrollHeight - innerHeight, height: innerHeight, scrollY,
       locked: getComputedStyle(root).overflowY === "hidden",
       scrollers: [...document.querySelectorAll("main *")].filter((element) => {
@@ -60,6 +65,7 @@ async function layout(page: Page) {
 async function restored(page: Page) {
   await expect(page.locator("html")).not.toHaveAttribute("data-fit-viewport");
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--fit-viewport-height"))).toBe("");
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--fit-viewport-top"))).toBe("");
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe("hidden");
 }
 
@@ -81,19 +87,23 @@ for (const locale of ["en", "es"] as const) {
 
         await field.focus();
         await expect(page.locator("html")).toHaveAttribute("data-fit-viewport", "");
-        await visualHeight(page, phone.keyboard);
+        await setVisualViewport(page, phone.keyboard);
         const checkTyping = async (height: number) => {
           const typing = await layout(page);
           expect(typing.height, "the layout viewport stays unchanged while the keyboard opens").toBe(phone.viewport.height);
           expect(typing.locked, "the root cannot scroll while typing").toBe(true);
           expect(typing.rootHeight, "the page follows the visual viewport").toBeCloseTo(height, 0);
+          expect(typing.rootTop, "the page stays pinned to the visual viewport's origin").toBeCloseTo(0, 0);
           expect(typing.scrollHeight, "the root has no extent beyond the visible height or CSSOM's layout-viewport floor")
             .toBeLessThanOrEqual(Math.max(height, typing.height) + 1);
           expect(typing.scrollY, "the page stays at the top").toBe(0);
           expect(typing.fieldTop!, "the focused field stays inside the content area").toBeGreaterThanOrEqual(0);
           expect(typing.fieldBottom!, "the focused field stays clear of Continue").toBeLessThanOrEqual(typing.buttonTop);
           expect(typing.buttonBottom, "Continue stays above the keyboard").toBeLessThanOrEqual(height);
-          if (phone.fits) expect(typing.scrollers, "content that fits needs no inner scrolling").toBe(0);
+          if (phone.fits) {
+            expect(typing.scrollers, "content that fits needs no inner scrolling").toBe(0);
+            expect(typing.titleTop, "the title stays below the top of the visible viewport").toBeGreaterThanOrEqual(0);
+          }
         };
         await checkTyping(phone.keyboard);
         if (step === "names") {
@@ -104,19 +114,23 @@ for (const locale of ["en", "es"] as const) {
         }
         await page.evaluate(() => window.scrollTo(0, 200));
         await checkTyping(phone.keyboard);
-        await visualHeight(page, phone.keyboard + 12, "scroll");
+        await setVisualViewport(page, phone.keyboard + 12, "scroll");
+        await checkTyping(phone.keyboard + 12);
+        await setVisualViewport(page, phone.keyboard + 12, "scroll", 80);
+        await checkTyping(phone.keyboard + 12);
+        await setVisualViewport(page, phone.keyboard + 12, "scroll");
         await checkTyping(phone.keyboard + 12);
         await save(page, `${slug}-${step}-keyboard`, {width: phone.viewport.width, height: phone.keyboard});
 
-        await visualHeight(page, phone.viewport.height);
+        await setVisualViewport(page, phone.viewport.height);
         await expect(field).toBeFocused();
         await restored(page);
         await field.blur();
         await field.focus();
-        await visualHeight(page, phone.keyboard);
+        await setVisualViewport(page, phone.keyboard, "resize", 80);
         await field.blur();
         await restored(page);
-        await visualHeight(page, phone.viewport.height);
+        await setVisualViewport(page, phone.viewport.height);
       };
 
       await check("code", page.getByLabel(t.auth.organizerInvite, {exact: true}));
@@ -129,10 +143,32 @@ for (const locale of ["en", "es"] as const) {
       await expect(page.getByLabel(t.auth.organizerInvite, {exact: true})).not.toHaveValue("");
       await page.getByRole("button", {name: t.auth.continue, exact: true}).click();
       await page.getByLabel(t.auth.yourName, {exact: true}).fill("Juniper");
-      await visualHeight(page, phone.keyboard);
+      await setVisualViewport(page, phone.keyboard, "resize", 80);
       await page.getByRole("button", {name: t.auth.continue, exact: true}).click();
       await expect(page.getByRole("heading", {name: t.getIn.pin.makeTitle, exact: true})).toBeVisible();
       await restored(page);
     });
   }
 }
+
+test("keyboard dismissal releases the fit viewport lock after rotation", async ({page}) => {
+  await page.setViewportSize({width: 402, height: 790});
+  await page.goto("/en/start");
+  const field = page.getByLabel(en.auth.organizerInvite, {exact: true});
+  await field.focus();
+  await setVisualViewport(page, 443);
+  await expect(page.locator("html")).toHaveAttribute("data-fit-viewport", "");
+  await setVisualViewport(page, 220);
+  await page.setViewportSize({width: 790, height: 402});
+  await expect(field).toBeFocused();
+  const rotated = await layout(page);
+  expect(rotated.height).toBe(402);
+  expect(rotated.rootHeight).toBe(220);
+  expect(rotated.locked).toBe(true);
+  expect(rotated.fieldTop!).toBeGreaterThanOrEqual(0);
+  expect(rotated.fieldBottom!).toBeLessThanOrEqual(rotated.buttonTop);
+  expect(rotated.buttonBottom).toBeLessThanOrEqual(220);
+  await setVisualViewport(page, 402);
+  await expect(field).toBeFocused();
+  await restored(page);
+});

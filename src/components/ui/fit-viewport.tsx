@@ -9,11 +9,13 @@ export function FitViewport() {
     const root = document.documentElement;
     let field: HTMLInputElement | null = null;
     let fullHeight = viewport.height;
+    let layoutWidth = window.innerWidth;
     let shrunk = false;
 
     const restore = () => {
       root.removeAttribute("data-fit-viewport");
       root.style.removeProperty("--fit-viewport-height");
+      root.style.removeProperty("--fit-viewport-top");
     };
     const update = () => {
       const active = document.activeElement;
@@ -23,10 +25,11 @@ export function FitViewport() {
         restore();
         return;
       }
-      if (active !== field) {
+      if (active !== field || window.innerWidth !== layoutWidth) {
+        if (active !== field) shrunk = false;
         field = active;
-        fullHeight = Math.max(window.innerHeight, viewport.height);
-        shrunk = false;
+        layoutWidth = window.innerWidth;
+        fullHeight = window.innerHeight;
       }
       if (viewport.height < fullHeight - 1) shrunk = true;
       if (shrunk && viewport.height >= fullHeight - 1) {
@@ -34,6 +37,7 @@ export function FitViewport() {
         return;
       }
       root.style.setProperty("--fit-viewport-height", `${viewport.height}px`);
+      root.style.setProperty("--fit-viewport-top", `${viewport.offsetTop}px`);
       root.setAttribute("data-fit-viewport", "");
       active.scrollIntoView({block: "nearest", inline: "nearest"});
       window.scrollTo(0, 0);
@@ -45,6 +49,7 @@ export function FitViewport() {
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
     window.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
     update();
     return () => {
       document.removeEventListener("focusin", update);
@@ -52,6 +57,7 @@ export function FitViewport() {
       viewport.removeEventListener("resize", update);
       viewport.removeEventListener("scroll", update);
       window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
       restore();
     };
   }, []);
