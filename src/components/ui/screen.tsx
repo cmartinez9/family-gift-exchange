@@ -28,16 +28,11 @@ export const hideWhileTyping = "pointer-coarse:[main:has(input:focus)_&]:hidden"
  * - `name` is what a back row on the next screen calls this one: "Home", "Ana’s list". A screen without one
  *   is never named as a back destination; pages pushed from it keep their own parent. See the entry-screen
  *   and one-shot form policy in design/DESIGN.md#navigation before adding a name to a form.
- * - `actions` sit 34px above the bottom, over the home indicator; toasts float above them. At the largest
+ * - `actions` normally sit 34px above the bottom, over the home indicator; toasts float above them. At the largest
  *   text size they follow the content instead, so they never cover half the screen.
- * - `fit` marks a short form laid out to fit one phone screen (the organizer's start): a `.fge-fit-art` picture
- *   takes whatever height the words, fields and actions leave, and the actions are never a bar over the form.
- *   They sit at the bottom when everything fits and follow the form when it cannot (a small phone, Spanish, the
- *   largest text size), so no card is ever cut off under them. While a field is typed into on a touch phone,
- *   the art and anything with `hideWhileTyping` step aside. FitViewport sizes and locks the page to the visual
- *   viewport, keeps root scrolling at the top, and releases it on blur, keyboard closure or unmount. The actions
- *   stay visible; content scrolls within the remaining room only when needed. Safari keyboard panning and safe
- *   areas still need a final check on a real iPhone, in Safari and from the home screen.
+ * - `fit` opts into the short-form layout; use `.fge-fit-art` and `hideWhileTyping` for decoration that gives
+ *   room to fields. See design/DESIGN.md#layout for keyboard viewport handling, action placement and the
+ *   remaining real-iPhone verification.
  *
  * Navigations tagged push, back or tab (see AppLink) animate this container as a view transition.
  */

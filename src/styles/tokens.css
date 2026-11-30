@@ -236,9 +236,8 @@
   }
 
   /*
-   * FitViewport follows visualViewport while typing on a touch phone and releases this lock on blur or keyboard
-   * closure. Actions stay above the keyboard; only content that cannot fit scrolls. Real iPhone panning and safe
-   * areas still need checking in Safari and from the home screen.
+   * Safari can pan the visual viewport independently of document scrolling, so the locked root follows its
+   * origin as well as its height. See design/DESIGN.md#layout for the fit-screen contract and device checks.
    */
   html[data-fit-viewport] {
     position: fixed;
