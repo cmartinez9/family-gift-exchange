@@ -91,7 +91,9 @@ export function holdArrivals(screen: Element | null) {
   if (closing) {
     const card = [...screen.querySelectorAll<HTMLAnchorElement>("[data-pass][href]")]
       .find((element) => screenUrl(element.href) === closing.to);
-    const rect = card?.getBoundingClientRect();
+    const box = card?.getBoundingClientRect();
+    // Navigation resets scroll after layout effects in WebKit; use the card's final position at the top.
+    const rect = box && new DOMRect(box.left, box.top + window.scrollY, box.width, box.height);
     if (rect && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
       try {
         sessionStorage.removeItem(OPENED + closing.to);

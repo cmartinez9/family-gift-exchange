@@ -16,7 +16,7 @@ import {drawSeal, sealText} from "../../src/server/draw/sealing";
 // plays the wrong way fails here.
 const names = ["Holly", "Cedar", "Juniper", "Maple"] as const;
 type Name = (typeof names)[number];
-type Move = {move?: string; start: number; end?: number; animations: string[]};
+type Move = {move?: string; start: number; ready?: number; end?: number; animations: string[]};
 
 /** A drawn exchange where Cedar has opened his person, Juniper. */
 async function family() {
@@ -67,6 +67,7 @@ function recordMoves() {
     moves.push(move);
     const transition = start.call(this, argument);
     transition.ready.then(() => {
+      move.ready = performance.now();
       move.move = document.documentElement.dataset.move;
       move.animations = document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect | null)?.pseudoElement)
         .map((animation) => `${(animation.effect as KeyframeEffect).pseudoElement} ${(animation as CSSAnimation).animationName}`);
@@ -107,7 +108,9 @@ for (const reduced of [false, true]) {
       /** The move, its full length, and the motion that draws it; reduced motion crossfades in 160ms. */
       const expectMove = (move: Move, name: string, length: number, motion: string) => {
         expect(move.move).toBe(name);
-        const played = move.end! - move.start;
+        // Preparation includes the server render and snapshot capture; only ready-to-finished is playback.
+        expect(move.ready, `${name} captured its snapshots`).toBeDefined();
+        const played = move.end! - move.ready!;
         expect(played, `${name} played in full`).toBeGreaterThanOrEqual((reduced ? 160 : length) * 0.85);
         expect(played, `${name} took no longer than it should`).toBeLessThan((reduced ? 160 : length) + 400);
         expect(move.animations.join(" ")).toContain(reduced ? "fge-fade-in" : motion);
@@ -146,3 +149,57 @@ for (const reduced of [false, true]) {
     });
   });
 }
+
+test("a scrolled person page closes onto the pass after the destination scroll resets", async ({page, context, baseURL, browserName}, info) => {
+  const fixture = await family();
+  type Alignment = {move?: string; snapshotTop: number; displacement: number; targetTop: number};
+  try {
+    await fixture.signIn(context, baseURL!, "Cedar");
+    await context.addInitScript(() => {
+      const start = Document.prototype.startViewTransition;
+      Document.prototype.startViewTransition = function (this: Document, argument: never) {
+        const transition = start.call(this, argument);
+        transition.ready.then(() => {
+          if (document.documentElement.dataset.move !== "close") return;
+          const closing = document.getAnimations().find((animation) => (animation as CSSAnimation).animationName === "fge-close");
+          const effect = closing?.effect as KeyframeEffect | null;
+          const last = effect?.getKeyframes().at(-1);
+          const card = document.querySelector("[data-pass]");
+          if (!effect?.pseudoElement || !last || !card) return;
+          const group = getComputedStyle(document.documentElement, effect.pseudoElement.replace("old(", "group("));
+          (window as unknown as {__closeAlignment: Alignment}).__closeAlignment = {
+            move: document.documentElement.dataset.move,
+            snapshotTop: (parseFloat(group.top) || 0) + new DOMMatrixReadOnly(group.transform).m42,
+            displacement: new DOMMatrixReadOnly(String(last.transform ?? "none")).m42,
+            targetTop: card.getBoundingClientRect().top,
+          };
+        }, () => {});
+        return transition;
+      } as typeof start;
+    });
+    await page.goto("/en");
+    await page.locator("[data-pass]").click();
+    const back = page.locator("[data-back-row] a").first();
+    await expect(back).toBeVisible();
+    await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition") && !document.documentElement.dataset.move);
+    await page.evaluate(() => window.scrollTo(0, 20));
+    expect(await page.evaluate(() => window.scrollY)).toBe(20);
+    if (browserName === "webkit") {
+      // A coordinate tap preserves the scroll, as a finger does, rather than scrolling the back row into view.
+      const box = (await back.boundingBox())!;
+      await page.touchscreen.tap(box.x + 24, Math.max(4, box.y + box.height - 12));
+    } else {
+      await back.click();
+    }
+    await expect(page).toHaveURL(/\/en$/);
+    await page.waitForFunction(() => Boolean((window as unknown as {__closeAlignment?: Alignment}).__closeAlignment));
+    const alignment = await page.evaluate(() => (window as unknown as {__closeAlignment: Alignment}).__closeAlignment);
+    await info.attach("closing-pass-alignment", {body: JSON.stringify(alignment, null, 2), contentType: "application/json"});
+    await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition"));
+    await page.screenshot({path: info.outputPath("scrolled-pass-return.png")});
+    expect(alignment.move).toBe("close");
+    expect(Math.abs(alignment.snapshotTop + alignment.displacement - alignment.targetTop), JSON.stringify(alignment)).toBeLessThan(1);
+  } finally {
+    await fixture.close();
+  }
+});
