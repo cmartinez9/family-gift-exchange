@@ -645,9 +645,9 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
 }
 
 /* a screen that came by a move brings its cards and stitched words with it (page-motion.ts holdArrivals) */
-.fge-arrive[data-arrived] > *,
+.fge-arrive > [data-arrived],
 .fge-arrive-one[data-arrived],
-.fge-knit[data-arrived] .fge-st {
+.fge-knit .fge-st[data-arrived] {
   animation: none;
 }
 

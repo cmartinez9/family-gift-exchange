@@ -1,8 +1,28 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, expect, it, vi} from "vitest";
+import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
+import {dirname, resolve} from "node:path";
+import {fileURLToPath} from "node:url";
+import {compile} from "tailwindcss";
+import {afterEach, beforeAll, beforeEach, expect, it, vi} from "vitest";
 import {beginMove, goBack, holdArrivals, listenForMoves, openFrom, pendingMove, settleMove, swipeBack} from "@/components/ui/motion/page-motion";
 
 const html = document.documentElement;
+const testDirectory = dirname(fileURLToPath(import.meta.url));
+let styles: string;
+
+beforeAll(async () => {
+  const path = resolve(testDirectory, "../../src/styles/tokens.css");
+  const require = createRequire(import.meta.url);
+  const compiler = await compile(readFileSync(path, "utf8"), {
+    base: dirname(path),
+    loadStylesheet: async (id, base) => {
+      const path = id === "tailwindcss" ? require.resolve("tailwindcss/index.css") : resolve(base, id);
+      return {path, base: dirname(path), content: readFileSync(path, "utf8")};
+    },
+  });
+  styles = compiler.build([]);
+});
 
 function at(path: string) {
   window.history.replaceState(null, "", path);
@@ -10,7 +30,7 @@ function at(path: string) {
 
 /** A screen column the width of a 402px phone, with the pass on it. */
 function screen(passTop: number) {
-  document.body.innerHTML = `<main><div class="fge-arrive"><a data-pass>Juniper</a></div><svg class="fge-knit"></svg></main>`;
+  document.body.innerHTML = `<main><div class="fge-arrive"><a data-pass href="/en/exchanges/x">Juniper</a></div><svg class="fge-knit"><path class="fge-st"></path></svg></main>`;
   const main = document.querySelector("main")!;
   const pass = document.querySelector<HTMLElement>("[data-pass]")!;
   main.getBoundingClientRect = () => new DOMRect(0, 0, 402, 1400);
@@ -24,12 +44,17 @@ beforeEach(() => {
   vi.useFakeTimers();
   sessionStorage.clear();
   Object.defineProperty(window, "innerHeight", {value: 874, configurable: true});
+  const style = document.createElement("style");
+  style.textContent = styles;
+  document.head.append(style);
 });
 
 afterEach(() => {
+  settleMove();
   vi.runAllTimers();
   vi.useRealTimers();
   document.body.innerHTML = "";
+  document.head.innerHTML = "";
 });
 
 it("writes the move on the page until the arriving screen has played it", () => {
@@ -44,10 +69,26 @@ it("writes the move on the page until the arriving screen has played it", () => 
   expect(pendingMove()).toBeNull();
 });
 
-it("forgets a move nobody arrived for", () => {
-  beginMove("step");
-  vi.advanceTimersByTime(10_001);
+it("keeps a slow form's move until its destination arrives and plays", () => {
+  beginMove("back");
+  vi.advanceTimersByTime(30_000);
+  expect(html.dataset.move).toBe("back");
+  expect(pendingMove()).toBe("back");
+  screen(330);
+  holdArrivals(document.querySelector("main"));
+  expect(getComputedStyle(document.querySelector("[data-pass]")!).animation).toBe("none");
+  settleMove();
+  vi.advanceTimersByTime(600);
   expect(html.dataset.move).toBeUndefined();
+});
+
+it("does not let a completed move clear a newer request", () => {
+  beginMove("push");
+  settleMove();
+  beginMove("back");
+  vi.advanceTimersByTime(30_000);
+  expect(pendingMove()).toBe("back");
+  expect(html.dataset.move).toBe("back");
 });
 
 it("opens the pass into your person's page and closes it back into the pass", () => {
@@ -61,10 +102,15 @@ it("opens the pass into your person's page and closes it back into the pass", ()
 
   // on your person's page, back to Home closes into the pass; back anywhere else is the mirror of push
   at("/en/exchanges/x");
-  screen(0);
+  document.body.innerHTML = "<main></main>";
   goBack("/");
+  expect(html.dataset.move).toBe("back");
+  at("/en");
+  screen(350);
+  holdArrivals(document.querySelector("main"));
   expect(html.dataset.move).toBe("close");
-  expect(html.style.getPropertyValue("--move-dy")).toBe("330px");
+  expect(html.style.getPropertyValue("--move-dy")).toBe("350px");
+  expect(html.style.getPropertyValue("--move-height")).toBe("160px");
   goBack("/lists");
   expect(html.dataset.move).toBe("back");
   expect(html.style.getPropertyValue("--move-dy")).toBe("");
@@ -72,9 +118,36 @@ it("opens the pass into your person's page and closes it back into the pass", ()
 
 it("slides instead when the card would not be on screen to close into", () => {
   at("/en/lists");
-  openFrom(screen(800), "/exchanges/x");
+  openFrom(screen(330), "/exchanges/x");
   at("/en/exchanges/x");
   goBack("/lists");
+  at("/en/lists");
+  screen(800);
+  holdArrivals(document.querySelector("main"));
+  expect(html.dataset.move).toBe("back");
+});
+
+it("slides back when a refreshed destination no longer has the pass", () => {
+  at("/en");
+  openFrom(screen(330), "/exchanges/x");
+  at("/en/exchanges/x");
+  document.body.innerHTML = "<main></main>";
+  goBack("/");
+  at("/en");
+  document.body.innerHTML = `<main><div class="fge-arrive"><div>Season changed</div></div></main>`;
+  holdArrivals(document.querySelector("main"));
+  expect(html.dataset.move).toBe("back");
+  expect(html.style.getPropertyValue("--move-height")).toBe("");
+});
+
+it("does not close into a pass for another exchange", () => {
+  at("/en");
+  openFrom(screen(330), "/exchanges/x");
+  at("/en/exchanges/x");
+  goBack("/");
+  at("/en");
+  screen(330).setAttribute("href", "/en/exchanges/y");
+  holdArrivals(document.querySelector("main"));
   expect(html.dataset.move).toBe("back");
 });
 
@@ -88,12 +161,29 @@ it("carries a back swipe on from where the finger let go", () => {
 
 it("keeps the cards and stitched words of a screen that arrives by a move where they are", () => {
   screen(330);
+  const pass = document.querySelector<HTMLElement>("[data-pass]")!;
+  const stitch = document.querySelector<SVGElement>(".fge-st")!;
   holdArrivals(document.querySelector("main"));
-  expect(document.querySelector<HTMLElement>(".fge-arrive")!.dataset.arrived).toBeUndefined();
+  expect(getComputedStyle(pass).animation).toContain("fge-arrive");
+  expect(getComputedStyle(stitch).animation).not.toBe("none");
   beginMove("push");
   holdArrivals(document.querySelector("main"));
-  expect(document.querySelector<HTMLElement>(".fge-arrive")!.dataset.arrived).toBe("");
-  expect(document.querySelector<SVGElement>(".fge-knit")!.dataset.arrived).toBe("");
+  expect(getComputedStyle(pass).animation).toBe("none");
+  expect(getComputedStyle(stitch).animation).toBe("none");
+});
+
+it("lets replacement cards and stitches animate in an already arrived screen", () => {
+  screen(330);
+  beginMove("push");
+  holdArrivals(document.querySelector("main"));
+  const next = document.createElement("div");
+  next.textContent = "Next question";
+  document.querySelector("[data-pass]")!.replaceWith(next);
+  const stitch = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  stitch.classList.add("fge-st");
+  document.querySelector(".fge-knit")!.append(stitch);
+  expect(getComputedStyle(next).animation).toContain("fge-arrive");
+  expect(getComputedStyle(stitch).animation).not.toBe("none");
 });
 
 it("leaves the browser's own back and forward still, and moves a form's answer the way it says", () => {

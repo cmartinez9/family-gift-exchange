@@ -27,14 +27,11 @@ const PLAYS: Readonly<Record<PageMove, number>> = {
   push: DURATION.page, back: DURATION.page, open: DURATION.page, close: DURATION.page, swipe: DURATION.page,
   step: DURATION.step, "step-back": DURATION.step, tab: DURATION.fade, fade: DURATION.fade, none: 0,
 };
-/** A move nobody arrived for (a link to the screen you are on) is forgotten after this long. */
-const STALE = 10_000;
 const VARS = ["--move-dy", "--move-left", "--move-right", "--move-height", "--move-x", "--move-dim", "--move-ms"] as const;
 const OPENED = "fge-opened:";
 
-let current: {id: number; move: PageMove; at: number} | null = null;
+let current: {id: number; move: PageMove; closeTo?: string} | null = null;
 let ids = 0;
-let staleTimer = 0;
 
 function root() {
   return document.documentElement;
@@ -48,10 +45,8 @@ function clear(id: number) {
   for (const name of VARS) html.style.removeProperty(name);
 }
 
-/** The move on its way, if it is still fresh. */
 export function pendingMove(): PageMove | null {
-  if (!current || performance.now() - current.at > STALE) return null;
-  return current.move;
+  return current?.move ?? null;
 }
 
 /**
@@ -61,13 +56,11 @@ export function pendingMove(): PageMove | null {
 export function beginMove(move: PageMove, vars: Partial<Record<(typeof VARS)[number], string>> = {}) {
   if (typeof document === "undefined") return;
   const id = ++ids;
-  current = {id, move, at: performance.now()};
+  current = {id, move};
   const html = root();
   for (const name of VARS) html.style.removeProperty(name);
   for (const [name, value] of Object.entries(vars)) html.style.setProperty(name, value);
   html.dataset.move = move;
-  window.clearTimeout(staleTimer);
-  staleTimer = window.setTimeout(() => clear(id), STALE);
 }
 
 /**
@@ -88,14 +81,23 @@ export function settleMove() {
  */
 export function holdArrivals(screen: Element | null) {
   if (!screen || !pendingMove()) return;
-  for (const element of screen.querySelectorAll(".fge-arrive:not([data-arrived]), .fge-arrive-one:not([data-arrived]), .fge-knit:not([data-arrived])")) {
+  for (const element of screen.querySelectorAll(".fge-arrive > :not([data-arrived]), .fge-arrive-one:not([data-arrived]), .fge-knit .fge-st:not([data-arrived])")) {
     (element as HTMLElement).dataset.arrived = "";
+  }
+  if (current?.closeTo) {
+    const card = [...screen.querySelectorAll<HTMLAnchorElement>("[data-pass][href]")]
+      .find((element) => pathOf(element.href) === current?.closeTo);
+    const rect = card?.getBoundingClientRect();
+    if (rect && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
+      const page = column();
+      beginMove("close", cardVars(rect, page, rect.top - page.top));
+    }
   }
 }
 
 // ---------------- open and close: a card becomes its page, and goes back into it ----------------
 
-type Opened = {from: string; to: string; top: number; left: number; right: number; height: number};
+type Opened = {from: string; to: string};
 
 /** A screen's path without its language, as links name it: "/" for Home, "/exchanges/…" for your person. */
 function pathOf(url: string) {
@@ -132,8 +134,7 @@ export function openFrom(card: Element, href: string) {
   // the new page starts at the top of the column, where this one's top would be when scrolled to the top
   const top = page.top + window.scrollY;
   if (rect.height <= 0 || rect.bottom < 0 || rect.top > window.innerHeight) return beginMove("push");
-  const record: Opened = {from: pathOf(window.location.href), to: pathOf(href), top: rect.top + window.scrollY - top,
-    left: rect.left - page.left, right: page.right - rect.right, height: rect.height};
+  const record: Opened = {from: pathOf(window.location.href), to: pathOf(href)};
   try {
     sessionStorage.setItem(OPENED + record.to, JSON.stringify(record));
   } catch {
@@ -153,12 +154,8 @@ export function goBack(href: string) {
   } catch {
     record = null;
   }
-  const page = column();
-  // the screen back returns to opens at its top, so the card sits where it sat on a screen scrolled to the top
-  const cardTop = record ? record.top + Math.max(0, page.top + window.scrollY) : 0;
-  if (!record || record.from !== pathOf(href) || cardTop + record.height > window.innerHeight) return beginMove("back");
-  const card = new DOMRect(page.left + record.left, cardTop, page.width - record.left - record.right, record.height);
-  beginMove("close", cardVars(card, page, cardTop - page.top));
+  beginMove("back");
+  if (record?.from === pathOf(href) && current) current.closeTo = record.to;
 }
 
 /** An edge swipe let go `x` pixels across: back carries on from there, in the time the rest of the way takes. */

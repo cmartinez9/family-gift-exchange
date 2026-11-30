@@ -67,6 +67,7 @@ function recordMoves() {
     moves.push(move);
     const transition = start.call(this, argument);
     transition.ready.then(() => {
+      move.move = document.documentElement.dataset.move;
       move.animations = document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect | null)?.pseudoElement)
         .map((animation) => `${(animation.effect as KeyframeEffect).pseudoElement} ${(animation as CSSAnimation).animationName}`);
     }, () => {});
