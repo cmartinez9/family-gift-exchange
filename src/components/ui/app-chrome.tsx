@@ -1,7 +1,8 @@
 "use client";
 
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, type RefObject} from "react";
 import {useRouter} from "@/i18n/navigation";
+import {cn} from "./cn";
 import {TabBarHost, type TabKey} from "./tab-bar";
 import {ToastHost} from "./toast";
 
@@ -43,13 +44,16 @@ export function AppChrome({tabsLabel, tabs, undoLabel}: {
  * The ground behind the status bar (ui.css, .fge-status-edge). It marks when the page has scrolled, so its
  * soft fade under the status bar shows only then and every first row is crisp at rest.
  */
-export function StatusEdge() {
+export function StatusEdge({scrollRef, className}: {scrollRef?: RefObject<HTMLElement | null>; className?: string}) {
   const edge = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const mark = () => edge.current?.toggleAttribute("data-scrolled", window.scrollY > 0);
+    const scroller = scrollRef?.current;
+    const target = scroller ?? window;
+    const mark = () => edge.current?.toggleAttribute("data-scrolled", (scroller ? scroller.scrollTop : window.scrollY) > 0);
     mark();
-    window.addEventListener("scroll", mark, {passive: true});
-    return () => window.removeEventListener("scroll", mark);
-  }, []);
-  return <div ref={edge} aria-hidden="true" className="fge-status-edge" />;
+    target.addEventListener("scroll", mark, {passive: true});
+    return () => target.removeEventListener("scroll", mark);
+  }, [scrollRef]);
+  return <div ref={edge} aria-hidden="true" className={cn("fge-status-edge", className)}
+    style={scrollRef ? {viewTransitionName: "none"} : undefined} />;
 }

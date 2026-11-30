@@ -223,6 +223,36 @@ it.each([
   expect(document.activeElement).toBe(opener);
 });
 
+it.each(["qr", "print"] as const)("protects the %s preview's status bar using its own scroll position", async (kind) => {
+  vi.stubGlobal("scrollY", 300);
+  prepareKey.mockResolvedValue(key("alex"));
+  const opener = button(kind === "qr" ? en.auth.showQr : en.draw.keys.printCards);
+  await act(async () => opener.click());
+  const dialog = container.querySelector<HTMLDialogElement>("dialog[open]")!;
+  const edge = dialog.querySelector(".fge-status-edge")!;
+  expect(edge).not.toBeNull();
+  expect(edge.getAttribute("aria-hidden")).toBe("true");
+  expect(edge.hasAttribute("data-scrolled")).toBe(false);
+  await act(async () => {
+    dialog.scrollTop = 120;
+    dialog.dispatchEvent(new Event("scroll"));
+  });
+  expect(edge.hasAttribute("data-scrolled")).toBe(true);
+  await act(async () => {
+    vi.stubGlobal("scrollY", 0);
+    window.dispatchEvent(new Event("scroll"));
+  });
+  expect(edge.hasAttribute("data-scrolled")).toBe(true);
+  await act(async () => {
+    dialog.scrollTop = 0;
+    dialog.dispatchEvent(new Event("scroll"));
+  });
+  expect(edge.hasAttribute("data-scrolled")).toBe(false);
+  await act(async () => button(en.auth.sendKeys, dialog).click());
+  await act(async () => opener.click());
+  expect(container.querySelector("dialog[open] .fge-status-edge")!.hasAttribute("data-scrolled")).toBe(false);
+});
+
 it("keeps the displayed QR with its person when they join, then prepares the next person", async () => {
   prepareKey.mockImplementation(async (id: string) => key(id));
   await act(async () => button(en.auth.showQr).click());
