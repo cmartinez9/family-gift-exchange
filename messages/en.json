@@ -594,6 +594,7 @@
       "checkTimedOut": "The check took too long. Try again or simplify the keep-apart rules.",
       "repairImpossible": "No local repair keeps all the draw rules. Use the confirmed redraw to replace the draw.",
       "alreadyReported": "You’ve already reported a problem with your person in this exchange.",
+      "newPersonOff": "Getting a new person is turned off for now.",
       "revealFirst": "Open your person first.",
       "invalidQuestion": "Write a message between 1 and 500 characters.",
       "alreadyAnswered": "This question has already been answered.",

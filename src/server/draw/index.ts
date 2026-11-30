@@ -2,6 +2,7 @@ import "server-only";
 
 export {DrawError, type DrawErrorCode, type DrawViewer} from "./access";
 export type {DrawEvent, DrawEvents} from "./events";
+export {NEW_PERSON_REQUESTS} from "./features";
 export type {ExchangeDetails} from "./inputs";
 export {
   closeExchange, createExchange, editExchange, listExchanges, organizerExchange, previewAsMember,

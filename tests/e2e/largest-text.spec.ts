@@ -370,10 +370,6 @@ const screens: Screen[] = [
     await page.getByRole("button", {name: t.draw.person.revealTap, exact: true}).click();
     await expect(page.getByRole("button", {name: t.draw.person.revealTap, exact: true})).toHaveCount(0);
   }},
-  {name: "something-wrong", who: "Christian", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
-    await page.getByRole("button", {name: t.draw.report, exact: true}).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-  }},
   {name: "exchanges", who: "Christian", path: () => "/exchanges"},
   {name: "manage", who: "Christian", path: (f) => `/exchanges/${f.exchangeId}/manage`},
   {name: "manage-redraw-roster", who: "Christian", path: (f) => `/exchanges/${f.exchangeId}/manage`, then: async (page, t) => {

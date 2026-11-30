@@ -23,7 +23,7 @@ vi.mock("next-intl/server", async () => {
 });
 vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<typeof import("next/navigation")>(), notFound: () => { throw new Error("not found"); }}));
 vi.mock("@/server/auth", () => ({requireViewer: async () => viewer}));
-vi.mock("@/server/draw", () => ({memberDrawStatus, listOwnQuestions, DrawError: class extends Error {}}));
+vi.mock("@/server/draw", () => ({memberDrawStatus, listOwnQuestions, NEW_PERSON_REQUESTS: false, DrawError: class extends Error {}}));
 vi.mock("../../src/app/[locale]/exchanges/actions", () => ({reveal, readPersonList, memberAction: vi.fn()}));
 vi.mock("../../src/app/[locale]/exchanges/person-list", () => ({loadOpenedPerson}));
 vi.mock("@/i18n/navigation", () => ({

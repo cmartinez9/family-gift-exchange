@@ -7,8 +7,10 @@ import en from "../../messages/en.json";
 import es from "../../messages/es.json";
 import {renderServerTree} from "../helpers/render-server";
 
-const {practiceMemberView, push, settings} = vi.hoisted(() => ({
+const {practiceMemberView, push, settings, feature} = vi.hoisted(() => ({
   practiceMemberView: vi.fn(), push: vi.fn(), settings: {locale: "en" as "en" | "es"},
+  // stands in for NEW_PERSON_REQUESTS in src/server/draw/features.ts, off unless a test turns it on
+  feature: {newPersonRequests: false},
 }));
 vi.mock("next-intl/server", async () => {
   const {createTranslator} = await import("next-intl");
@@ -21,6 +23,7 @@ vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<t
 vi.mock("@/server/auth", () => ({requireViewer: async () => ({personId: "organizer"})}));
 vi.mock("@/server/draw", () => ({
   practiceMemberView, practiceSeason: vi.fn(), redrawConfirmation: {}, DrawError: class extends Error {},
+  get NEW_PERSON_REQUESTS() { return feature.newPersonRequests; },
 }));
 vi.mock("../../src/app/[locale]/exchanges/actions", () => ({
   beginPractice: vi.fn(), managePractice: vi.fn(), memberAction: vi.fn(), reveal: vi.fn(), readPersonList: vi.fn().mockResolvedValue(undefined),
@@ -40,6 +43,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({matches: true, addEventListener() {}, removeEventListener() {}}));
   push.mockReset();
   settings.locale = "en";
+  feature.newPersonRequests = false;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -95,13 +99,16 @@ it("returns a real exchange's waiting screen home", async () => {
 
 it.each([
   ["en", "answer"], ["es", "answer"], ["en", "fixed"], ["es", "fixed"], ["en", "person"], ["es", "person"],
+  ["en", "fixed-off"], ["es", "fixed-off"],
 ] as const)("keeps one practice banner and a Stop action on the %s %s view", async (locale, view) => {
   settings.locale = locale;
-  practiceMemberView.mockResolvedValue({status: {status: "ready", subjectName: "Pinewisp", seen: view === "person", canReport: false,
+  // "fixed" is the result page of a new person request, shown only while NEW_PERSON_REQUESTS is on
+  feature.newPersonRequests = view === "fixed";
+  practiceMemberView.mockResolvedValue({status: {status: "ready", subjectName: "Pinewisp", seen: view !== "answer" && view !== "fixed", canReport: false,
     exchange: {id: "practice", version: 1, budgetAmount: null}},
     questions: {version: 1, incoming: [{id: "question", text: "Any favorite colors?", answered: false}], outgoing: []}});
   await render(await PracticePage({searchParams: Promise.resolve({as: "pinewisp",
-    ...(view === "answer" ? {answer: "1"} : view === "fixed" ? {fixed: "1"} : {})})}));
+    ...(view === "answer" ? {answer: "1"} : view === "person" ? {} : {fixed: "1"})})}));
   const messages = locale === "en" ? en : es;
   const banners = container.querySelectorAll("[data-mode-banner]");
   expect(banners).toHaveLength(1);
@@ -109,6 +116,7 @@ it.each([
   const stop = banners[0].querySelector("a");
   expect(stop?.textContent).toBe(messages.draw.setup.stop);
   expect(stop?.getAttribute("href")).toBe("/exchanges/practice");
+  // with the switch off, a ?fixed=1 link opens the ordinary person page
   const heading = view === "answer" ? messages.draw.person.incomingTitle
     : view === "fixed" ? messages.draw.person.fixedTitle : messages.draw.yourPerson;
   expect(container.querySelector("h1")?.textContent).toBe(heading);

@@ -594,6 +594,7 @@
       "checkTimedOut": "La revisión tomó demasiado tiempo. Inténtalo de nuevo o simplifica las reglas.",
       "repairImpossible": "Ninguna reparación local respeta todas las reglas. Confirma un nuevo sorteo para reemplazarlo.",
       "alreadyReported": "Ya reportaste un problema con tu persona en este intercambio.",
+      "newPersonOff": "Pedir otra persona está desactivado por ahora.",
       "revealFirst": "Primero descubre quién es tu persona.",
       "invalidQuestion": "Escribe un mensaje de entre 1 y 500 caracteres.",
       "alreadyAnswered": "Esta pregunta ya tiene respuesta.",

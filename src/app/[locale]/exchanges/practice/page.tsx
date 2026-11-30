@@ -9,7 +9,7 @@ import {AppLink} from "@/components/ui/navigation";
 import {PageTitle} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
-import {DrawError, practiceMemberView, practiceSeason, redrawConfirmation} from "@/server/draw";
+import {DrawError, NEW_PERSON_REQUESTS, practiceMemberView, practiceSeason, redrawConfirmation} from "@/server/draw";
 import {beginPractice, managePractice, type MemberContext} from "../actions";
 import {AnswerScreen} from "../answer";
 import {DrawRecovery, drawPage, FixedScreen, PersonStatusScreen} from "../components";
@@ -43,7 +43,7 @@ export default async function PracticePage({searchParams}: {searchParams: Promis
         if (answer) {
           content = <AnswerScreen key={`${as}/${context.version}`} context={context} back={self} backLabel={status.subjectName}
             questions={current?.incoming ?? []} />;
-        } else if (fixed && !status.seen) {
+        } else if (NEW_PERSON_REQUESTS && fixed && !status.seen) {
           content = <FixedScreen href={self} />;
         } else {
           content = <MemberPerson key={`${as}/${context.version}`} context={context} seen={status.seen} canReport={status.canReport} canAsk={status.seen}
