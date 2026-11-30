@@ -9,7 +9,7 @@ import {families, items, people} from "../../src/server/db/schema";
 import {
   addListItem, editListItem, fillLinkPreview, getListPhoto, getWishlist, refreshListItem, removeListItem, type ListEvents,
 } from "../../src/server/lists";
-import {claimItem} from "../../src/server/lists/claims";
+import {claimItem, getGettingList, undoClaim} from "../../src/server/lists/claims";
 import {LinkError, linkPreviewFromUrl, type LinkPreview} from "../../src/server/lists/link-preview";
 import type {ListPhotoStorage} from "../../src/server/lists/photo-storage";
 import {PICTURE_WAIT_MS} from "../../src/server/lists/validation";
@@ -124,6 +124,9 @@ describe("saving a pasted link at once", () => {
       title: "Something from UNIQLO", preview: {...olderPreview, untitled: "Something from UNIQLO"},
     }).where(and(eq(items.familyId, familyId), eq(items.id, older.id))));
     expect(await listed(older.id)).toMatchObject({title: "UNIQLO", unnamed: true});
+    await claimItem(buyer, older.id);
+    expect((await getGettingList(buyer)).find(({itemId}) => itemId === older.id)).toMatchObject({title: "UNIQLO", changes: []});
+    await undoClaim(buyer, older.id);
     await editListItem(owner, ownerId, older.id, {title: "Fleece for Leo"});
     expect(await listed(older.id)).toMatchObject({title: "Fleece for Leo", unnamed: false});
 

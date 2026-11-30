@@ -37,7 +37,7 @@ test("a link the store told nothing about is an ordinary card its owner fills in
   const {lists} = en;
   const familyId = await startFamily(page);
   try {
-    const {rosa, ana} = await seed(familyId, async (tx) => {
+    const {rosa, ana, older} = await seed(familyId, async (tx) => {
       const [rosa] = await tx.select({id: people.id}).from(people).where(eq(people.familyId, familyId));
       const [ana] = await tx.insert(people).values({familyId, displayName: "Ana"}).returning({id: people.id});
       const unread = (ownerId: string, title: string) => ({
@@ -45,9 +45,15 @@ test("a link the store told nothing about is an ordinary card its owner fills in
         preview: {icon: "amazon", productId: "B0CHWRXH8B", untitled: title},
       });
       // Rosa's was saved before as "Something from Amazon"; Ana's under the store's name alone.
-      await tx.insert(items).values([unread(rosa.id, "Something from Amazon"), unread(ana.id, "Amazon")]);
-      return {rosa: rosa.id, ana: ana.id};
+      const [older] = await tx.insert(items).values([unread(rosa.id, "Something from Amazon"), unread(ana.id, "Amazon")])
+        .returning({id: items.id});
+      return {rosa: rosa.id, ana: ana.id, older: older.id};
     });
+
+    // the edit page a direct link opens starts its name empty, like the sheet
+    await page.goto(`/en/lists/${rosa}/items/${older}/edit`);
+    await expect(page.getByLabel(lists.title, {exact: true})).toHaveValue("");
+    await expect(page.getByText(lists.nameHint.replace("{store}", "Amazon"))).toBeVisible();
 
     await page.goto(`/en/lists/${rosa}`);
     const card = page.getByRole("article", {name: "Amazon", exact: true});

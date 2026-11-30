@@ -5,7 +5,7 @@ import type {FamilyTransaction} from "../db/database";
 import {items} from "../db/schema";
 import {ListError, requireListActor, requireListEditor, requireListPerson, type ListViewer} from "./access";
 import {clearItemClaim, getClaimDestination} from "./claims";
-import {listItemsScope, requireListItem} from "./item-records";
+import {listItemsScope, requireListItem, unnamedLink} from "./item-records";
 import {listEvents, type ListEvents} from "./list-events";
 import {linkPreviewFromUrl, resolveLinkPreview, type LinkPreview} from "./link-preview";
 import {safeStoredLink} from "./link-preview/url";
@@ -65,19 +65,10 @@ function readPreview(value: Item["preview"]): PreviewFields {
   };
 }
 
-/**
- * A link item still named only by its store, because no product name was found and the owner has not given
- * one. Its title shows as the store's name alone, including for items saved as "Something from Amazon".
- */
-function unnamedLink(item: Item, preview: PreviewFields) {
-  return item.kind === "link" && Boolean(item.store) && !preview.titleEdited &&
-    (item.title === preview.untitled || item.title === item.store);
-}
-
 export function projectItem(item: Item, now = Date.now()) {
   const preview = readPreview(item.preview);
   const pending = preview.pending;
-  const unnamed = unnamedLink(item, preview);
+  const unnamed = unnamedLink(item);
   return {
     id: item.id,
     kind: item.kind,

@@ -6,7 +6,7 @@ import {claims, items, people} from "../../db/schema";
 import {
   hidesClaims, ListError, requireListActor, requireListPerson, type ListViewer,
 } from "../access";
-import {activeItemOwner, listItemsScope, requireListItem} from "../item-records";
+import {activeItemOwner, listItemsScope, requireListItem, unnamedLink} from "../item-records";
 import {diffSeen, seenOf, seenVersion, type SeenItem} from "./changes";
 
 export type ClaimMark = "mine" | "someone";
@@ -131,7 +131,7 @@ export async function getGettingList(viewer: ListViewer) {
     const rows = await tx.select({
       itemId: items.id, title: items.title, ownerId: items.ownerId, ownerName: people.displayName,
       kind: items.kind, price: items.price, store: items.store, hasPhoto: sql<boolean>`${items.imageKey} is not null`,
-      updatedAt: items.updatedAt,
+      updatedAt: items.updatedAt, preview: items.preview,
       bought: sql<boolean>`${claims.boughtAt} is not null`,
       wrapped: sql<boolean>`${claims.wrappedAt} is not null`,
       ...changeColumns,
@@ -143,6 +143,9 @@ export async function getGettingList(viewer: ListViewer) {
         current.personId, current.actingAs, ...(current.borrowed ? [current.borrowed.lenderPersonId] : []),
       ]))),
     )).orderBy(people.displayName, items.title, items.id);
-    return rows.map(withChanges);
+    return rows.map(({preview, ...row}) => {
+      const item = withChanges(row);
+      return unnamedLink({...row, preview}) ? {...item, title: row.store!} : item;
+    });
   });
 }

@@ -33,6 +33,7 @@ export default async function EditItemPage({params}: {params: Promise<{personId:
           <ItemForm ownerId={list.owner.id} kind={item.kind} initial={{
             id: item.id, title: item.title, note: item.note, price: item.price, url: item.url,
             store: item.store, photo: item.hasPhoto ? photoPath(locale, item.id, item.updatedAt) : undefined,
+            unnamed: item.unnamed,
           }} />
         </Card>
         <ListForm action={itemCommand.bind(null, list.owner.id, item.id, "delete")} label={t("deleteItem")} variant="outline" />
