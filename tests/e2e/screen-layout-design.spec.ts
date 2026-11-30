@@ -88,7 +88,7 @@ test("overflowing screen content remains reachable above the tab bar", async ({p
 
 // The home-screen app on an iPhone 17 Pro: a 62px status bar and a 34px home-indicator strip, which the
 // test browser reports as 0, so they are set by hand.
-test("content passes under the ground at both ends, never under the clock or the tab bar", async ({page}) => {
+test("content passes under the ground at the status bar and ends clear of the tab bar", async ({page}) => {
   await page.emulateMedia({reducedMotion: "reduce"});
   await page.setViewportSize({width: 402, height: 874});
   await page.goto("/dev/design");
@@ -98,38 +98,33 @@ test("content passes under the ground at both ends, never under the clock or the
     document.documentElement.style.setProperty("--safe-bottom", "34px");
     document.querySelector("nextjs-portal")?.remove();
   });
-  const edges = () => page.evaluate(() => {
+  const measure = () => page.evaluate(() => {
+    const edge = document.querySelector(".fge-status-edge")!;
+    const style = getComputedStyle(edge);
+    const fade = getComputedStyle(edge, "::after");
     // the gallery also shows a demo bar inside the page; the real one is the shared layout's
-    const real = (selector: string) => selector === ".fge-tabbar" ? "nav.fge-tabbar[aria-label='Tabs']" : selector;
-    const box = (selector: string) => document.querySelector(real(selector))!.getBoundingClientRect();
-    const style = (selector: string) => getComputedStyle(document.querySelector(real(selector))!);
-    const bar = box(".fge-tabbar");
+    const bar = document.querySelector("nav.fge-tabbar[aria-label='Tabs']")!.getBoundingClientRect();
     return {
-      status: {top: box(".fge-status-edge").top, height: box(".fge-status-edge").height, image: style(".fge-status-edge").backgroundImage,
-        z: Number(style(".fge-status-edge").zIndex)},
-      edge: {top: box(".fge-tabbar-edge").top, bottom: box(".fge-tabbar-edge").bottom, z: Number(style(".fge-tabbar-edge").zIndex)},
-      bar: {top: bar.top, bottom: innerHeight - bar.bottom, height: bar.height, left: bar.left, z: Number(style(".fge-tabbar").zIndex)},
-      main: box("main").bottom,
-      height: innerHeight,
+      top: edge.getBoundingClientRect().top, height: edge.getBoundingClientRect().height, z: Number(style.zIndex),
+      ground: style.backgroundColor, fadeHeight: parseFloat(fade.height), fadeOpacity: Number(fade.opacity),
+      bar: {bottom: innerHeight - bar.bottom, height: bar.height, left: bar.left, top: bar.top},
+      main: document.querySelector("main")!.getBoundingClientRect().bottom,
     };
   });
-  let result = await edges();
-  // the ground covers the status bar and fades out 16px under it
-  expect(result.status).toMatchObject({top: 0, height: 78});
-  expect(result.status.image).toContain("linear-gradient");
-  expect(result.status.z).toBeGreaterThan(10);
-  // the tab bar itself is where it was: an ink pill, 72px, 26px above the home indicator's strip, 16px in
+  let result = await measure();
+  // the ground covers the status bar on top of the page; at rest its fade is off, so the first row is crisp
+  expect(result).toMatchObject({top: 0, height: 62, ground: "rgb(200, 32, 47)", fadeHeight: 16, fadeOpacity: 0});
+  expect(result.z).toBeGreaterThan(10);
+  // the tab bar is where it was: an ink pill, 72px, 26px above the home indicator's strip, 16px in
   expect(result.bar).toMatchObject({bottom: 60, height: 72, left: 16});
-  // its soft edge runs from the bottom of the screen to 28px above the bar, under it
-  expect(result.edge.bottom).toBe(result.height);
-  expect(result.edge.top).toBe(result.bar.top - 28);
-  expect(result.edge.z).toBeLessThan(result.bar.z);
-  // at the end of the page, the last of it has scrolled clear of the soft edge
+  // once scrolled, the fade shows; at the end of the page, the last of it ends clear of the tab bar
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  result = await edges();
-  expect(result.main).toBeLessThanOrEqual(result.edge.top + 0.5);
-  // with no status bar to clear, the status edge is nothing
+  await expect.poll(async () => (await measure()).fadeOpacity).toBe(1);
+  result = await measure();
+  expect(result.main).toBeLessThanOrEqual(result.bar.top);
+  // with no status bar to clear, it is nothing
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-top", "0px"));
-  expect((await edges()).status.height).toBe(0);
+  result = await measure();
+  expect(result.height).toBe(0);
+  expect(result.fadeHeight).toBe(0);
 });
-

@@ -254,37 +254,39 @@
   }
 }
 
-/* ---------------- the screen's edges: the ground under the status bar and around the tab bar ---------------- */
+/* ---------------- the ground under the status bar ---------------- */
 /*
- * Content scrolling past either end passes under the ground, never under the clock or the tab bar. The
- * status edge is solid over the status bar and fades out 16px under it; where there is no status bar to
- * clear (a safe area of 0) it is nothing. It stays under Home's countdown header, which is its own ground.
+ * Content scrolling up passes under the ground, never under the clock or the Dynamic Island: the ground is
+ * solid over the status bar on every screen. Once the page has scrolled (data-scrolled, set by StatusEdge in
+ * app-chrome.tsx), it also fades out 16px under the status bar, so content slips softly under it; at rest
+ * the fade is off and every first row keeps a crisp edge. With reduced motion the fade appears at once.
+ * Where there is no status bar to clear (a safe area of 0) it is nothing.
  */
 .fge-status-edge {
   position: fixed;
   inset: 0 0 auto;
   z-index: 15;
-  height: calc(var(--safe-top) + min(var(--safe-top), var(--space-status-fade)));
-  background: linear-gradient(to bottom, var(--ground) var(--safe-top), color-mix(in srgb, var(--ground) 0%, transparent));
+  height: var(--safe-top);
+  background: var(--ground);
   pointer-events: none;
   view-transition-name: fge-status-edge;
 }
-/*
- * The tab bar's soft edge, as the phone's own scroll edge under a tab bar: solid ground from the bottom of
- * the screen up to the bar, then fading out 28px above it. A card scrolling down dissolves before it meets
- * the bar, so a dark button never runs into the ink pill and nothing shows in the gap beneath it.
- */
-.fge-tabbar-edge {
-  --bar-bottom: calc(26px + var(--safe-bottom));
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 29;
-  height: var(--tab-bar-clear);
-  background: linear-gradient(to top, var(--ground) var(--bar-bottom),
-    color-mix(in srgb, var(--ground) 85%, transparent) calc(var(--tab-bar-room) + var(--safe-bottom)),
-    color-mix(in srgb, var(--ground) 0%, transparent));
-  pointer-events: none;
-  view-transition-name: fge-tabbar-edge;
+.fge-status-edge::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: min(var(--safe-top), var(--space-status-fade));
+  background: linear-gradient(to bottom, var(--ground), color-mix(in srgb, var(--ground) 0%, transparent));
+  opacity: 0;
+  transition: opacity var(--motion-reduced-motion) ease-out;
+}
+.fge-status-edge[data-scrolled]::after {
+  opacity: 1;
+}
+.fge-status-edge::after {
+  @variant reduce-motion {
+    transition: none;
+  }
 }
 
 /* ---------------- tab bar: tabs crossfade; the white pill springs across ---------------- */
@@ -431,18 +433,15 @@ html:has(dialog.fge-sheet-dialog[open]) {
 ::view-transition-new(fge-tabbar) {
   animation: none;
 }
-/* the screen's edges hold still over a page change, as the tab bar does */
-::view-transition-group(fge-status-edge),
-::view-transition-group(fge-tabbar-edge) {
+/* the status bar's ground holds still over a page change, as the tab bar does */
+::view-transition-group(fge-status-edge) {
   animation: none;
   z-index: 99;
 }
-::view-transition-old(fge-status-edge),
-::view-transition-old(fge-tabbar-edge) {
+::view-transition-old(fge-status-edge) {
   display: none;
 }
-::view-transition-new(fge-status-edge),
-::view-transition-new(fge-tabbar-edge) {
+::view-transition-new(fge-status-edge) {
   animation: none;
 }
 

@@ -59,17 +59,10 @@ it("lets a tall header scroll away on a short portrait viewport", async () => {
 it("keeps the normal header sticky on a small Safari viewport", async () => {
   vi.stubGlobal("innerHeight", 548);
   document.body.style.paddingTop = "0px";
-  // the tab bar's 98px and its 28px soft edge, which cards still show through as they pass
-  document.body.style.paddingBottom = "126px";
-  document.documentElement.style.setProperty("--space-tab-bar-fade", "28px");
-  headerHeight = 216;
-  try {
-    const header = await render();
-    expect(header.style.position).toBe("");
-    expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("216px");
-  } finally {
-    document.documentElement.style.removeProperty("--space-tab-bar-fade");
-  }
+  document.body.style.paddingBottom = "98px";
+  const header = await render();
+  expect(header.style.position).toBe("");
+  expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("180px");
 });
 
 it("reserves at least 40 percent for cards after tab clearance and both safe areas", async () => {

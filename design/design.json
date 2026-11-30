@@ -221,7 +221,6 @@
       "itemPadding": "16px",
       "bottomAction": "34px",
       "tabBarClearance": "98px",
-      "tabBarFade": "28px",
       "statusFade": "16px"
     },
     "stitchedAlphabet": {

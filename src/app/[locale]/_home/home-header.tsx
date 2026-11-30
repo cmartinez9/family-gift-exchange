@@ -14,9 +14,7 @@ export function HomeHeader({children}: {children: ReactNode}) {
     const root = document.documentElement;
     const measure = () => {
       const shell = getComputedStyle(document.body);
-      // cards still show through the tab bar's soft edge as they pass, so it counts as room for them
-      const fade = parseFloat(getComputedStyle(root).getPropertyValue("--space-tab-bar-fade")) || 0;
-      const clearance = parseFloat(shell.paddingTop) + parseFloat(shell.paddingBottom) - fade;
+      const clearance = parseFloat(shell.paddingTop) + parseFloat(shell.paddingBottom);
       const height = element.offsetHeight;
       const cardRoom = window.innerHeight - height - clearance;
       const scrollAway = cardRoom < window.innerHeight * 0.4;
