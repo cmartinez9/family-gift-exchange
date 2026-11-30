@@ -84,7 +84,7 @@ it.each([
       page.dispatchEvent(new PointerEvent(type, {pointerId: 1, button: 0, clientX, clientY: 100, bubbles: true}));
     }
   });
-  expect(push).toHaveBeenCalledExactlyOnceWith("/exchanges/practice", {transitionTypes: ["fge-back"]});
+  expect(push).toHaveBeenCalledExactlyOnceWith("/exchanges/practice");
 });
 
 it("returns a real exchange's waiting screen home", async () => {

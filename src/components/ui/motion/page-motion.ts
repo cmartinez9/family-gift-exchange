@@ -80,7 +80,10 @@ export function settleMove() {
  * Things that appear later (a new item, the next card) still arrive.
  */
 export function holdArrivals(screen: Element | null) {
-  if (!screen || !pendingMove()) return;
+  if (!screen) return;
+  const arriving = pendingMove() !== null || (typeof CSS !== "undefined" && CSS.supports("selector(:active-view-transition)")
+    && root().matches(":active-view-transition"));
+  if (!arriving) return;
   for (const element of screen.querySelectorAll(".fge-arrive > :not([data-arrived]), .fge-arrive-one:not([data-arrived]), .fge-knit .fge-st:not([data-arrived])")) {
     (element as HTMLElement).dataset.arrived = "";
   }

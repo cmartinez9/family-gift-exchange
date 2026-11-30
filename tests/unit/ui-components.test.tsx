@@ -33,8 +33,8 @@ import {CloseSeasonSheet} from "@/app/[locale]/exchanges/close-season-sheet";
 const {push} = vi.hoisted(() => ({push: vi.fn()}));
 
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({href, children, transitionTypes, ...rest}: {href: string; children: ReactNode; transitionTypes?: string[]}) => (
-    <a href={href} data-transition={transitionTypes?.join(" ")} {...rest}>{children}</a>
+  Link: ({href, children, ...rest}: {href: string; children: ReactNode}) => (
+    <a href={href} {...rest}>{children}</a>
   ),
   useRouter: () => ({push}),
 }));
@@ -182,7 +182,6 @@ describe("yarn blocks and items", () => {
   it("keeps your person on a pine pass that opens into their page", () => {
     const markup = html(<Pass name="BETO" lead="You're giving to" onlyYou="Only you can see this" budget="$50" href="/person" openLabel="Open Beto's page" />);
     expect(markup).toContain('href="/person"');
-    expect(markup).toContain('data-transition="fge-open"');
     expect(markup).toContain('data-tone="mine"');
     expect(markup).toContain('<span class="sr-only">BETO</span>');
     expect(markup).toContain("Open Beto&#x27;s page");
@@ -201,9 +200,8 @@ describe("buttons, navigation and inputs", () => {
     expect(html(<IconButton icon="close" label="Close" />)).toContain('aria-label="Close"');
   });
 
-  it("goes back with a back transition and names the parent", () => {
+  it("names the parent in a back link", () => {
     const markup = html(<BackRow href="/family" parent="Family" backLabel="Back to" />);
-    expect(markup).toContain('data-transition="fge-back"');
     expect(markup).toContain("Back to </span>Family");
     expect(html(<PageTitle title="My list" count="4 things" lead="Everyone can see it." />)).toContain("<h1");
   });
@@ -214,7 +212,6 @@ describe("buttons, navigation and inputs", () => {
     ]} />);
     expect(markup).toContain('aria-label="Tabs"');
     expect(markup).toMatch(/href="\/lists"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/lists"/);
-    expect(markup).toContain('data-transition="fge-tab"');
   });
 
   it("shows the shared tab bar only on tab roots, and keeps it in the page for the move away", async () => {
@@ -354,7 +351,7 @@ describe("motion and feedback", () => {
 
     if (navigates) {
       // back carries on from where the finger let go: the page stays there, the shade goes, and the move is on its way
-      expect(push).toHaveBeenCalledExactlyOnceWith("/family", {transitionTypes: ["fge-back"]});
+      expect(push).toHaveBeenCalledExactlyOnceWith("/family");
       expect(page.style.transform).toBe(`translateX(${distance}px)`);
       expect(shade.style.display).toBe("none");
       expect(document.documentElement.dataset.move).toBe("swipe");

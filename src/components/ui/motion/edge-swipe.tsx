@@ -2,7 +2,6 @@
 
 import {useEffect, useRef, type ReactNode} from "react";
 import {useRouter} from "@/i18n/navigation";
-import {TRANSITION_TYPES} from "../navigation";
 import {backHrefNow} from "../back-trail";
 import {BACK_SWIPE_DISTANCE, DURATION, EASE, EDGE_WIDTH, FLICK_VELOCITY} from "./easing";
 import {haptic} from "./haptic";
@@ -80,7 +79,7 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
         shade.style.display = "none";
         swipeBack(dx, element.offsetWidth);
         const to = backHrefNow(href);
-        router.push(to, {transitionTypes: TRANSITION_TYPES.back});
+        router.push(to);
         return;
       }
       element.style.transform = "";

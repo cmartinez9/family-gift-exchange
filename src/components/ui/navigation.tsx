@@ -16,16 +16,6 @@ import {beginMove, goBack, openFrom} from "./motion/page-motion";
  */
 export type PageTransition = "push" | "back" | "open" | "step" | "step-back" | "tab" | "fade";
 
-export const TRANSITION_TYPES: Readonly<Record<PageTransition, string[]>> = {
-  push: ["fge-push"],
-  back: ["fge-back"],
-  open: ["fge-open"],
-  step: ["fge-step"],
-  "step-back": ["fge-step-back"],
-  tab: ["fge-tab"],
-  fade: ["fge-fade"],
-};
-
 /** Starts the move for a navigation about to happen from `from` (a link, a card) to `href`. */
 export function startMove(transition: PageTransition, href: string, from?: Element | null) {
   const destination = new URL(href, window.location.href);
@@ -48,7 +38,7 @@ function followsHere(event: MouseEvent<HTMLAnchorElement>) {
 /** A link that tells the next page how to arrive. */
 export function AppLink({transition, onClick, ...props}: ComponentProps<typeof Link> & {transition?: PageTransition}) {
   return (
-    <Link {...props} transitionTypes={transition ? TRANSITION_TYPES[transition] : props.transitionTypes}
+    <Link {...props}
       onClick={(event) => {
         onClick?.(event);
         if (transition && followsHere(event)) startMove(transition, event.currentTarget.href, event.currentTarget);
@@ -63,13 +53,13 @@ export function useMoveRouter() {
     push(href: string, transition: PageTransition) {
       startTransition(() => {
         startMove(transition, href);
-        router.push(href, {transitionTypes: TRANSITION_TYPES[transition]});
+        router.push(href);
       });
     },
     replace(href: string, transition: PageTransition) {
       startTransition(() => {
         startMove(transition, href);
-        router.replace(href, {transitionTypes: TRANSITION_TYPES[transition]});
+        router.replace(href);
       });
     },
   }), [router]);

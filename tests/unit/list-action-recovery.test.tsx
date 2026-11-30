@@ -21,8 +21,8 @@ vi.mock("../../src/app/[locale]/lists/actions", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({refresh: vi.fn()}),
-  Link: ({href, children, transitionTypes, ...rest}: {href: string; children: ReactNode; transitionTypes?: string[]}) => (
-    <a href={href} data-transition={transitionTypes?.join(" ")} {...rest}>{children}</a>
+  Link: ({href, children, ...rest}: {href: string; children: ReactNode}) => (
+    <a href={href} {...rest}>{children}</a>
   ),
 }));
 

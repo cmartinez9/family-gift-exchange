@@ -55,6 +55,8 @@ afterEach(() => {
   vi.useRealTimers();
   document.body.innerHTML = "";
   document.head.innerHTML = "";
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("writes the move on the page until the arriving screen has played it", () => {
@@ -170,6 +172,26 @@ it("keeps the cards and stitched words of a screen that arrives by a move where 
   holdArrivals(document.querySelector("main"));
   expect(getComputedStyle(pass).animation).toBe("none");
   expect(getComputedStyle(stitch).animation).toBe("none");
+});
+
+it("holds initial entrances during fallback navigation without creating a pending move", () => {
+  screen(330);
+  const card = document.querySelector<HTMLElement>("[data-pass]")!;
+  const stitch = document.querySelector<SVGElement>(".fge-st")!;
+  let active = false;
+  vi.stubGlobal("CSS", {supports: () => true});
+  const matches = vi.spyOn(html, "matches").mockImplementation(() => active);
+  holdArrivals(document.querySelector("main"));
+  expect(card.dataset.arrived).toBeUndefined();
+  active = true;
+  holdArrivals(document.querySelector("main"));
+  matches.mockRestore();
+  expect(pendingMove()).toBeNull();
+  expect(getComputedStyle(card).animation).toBe("none");
+  expect(getComputedStyle(stitch).animation).toBe("none");
+  const later = document.createElement("div");
+  card.parentElement!.append(later);
+  expect(getComputedStyle(later).animation).toContain("fge-arrive");
 });
 
 it("lets replacement cards and stitches animate in an already arrived screen", () => {

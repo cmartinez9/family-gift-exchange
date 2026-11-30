@@ -8,8 +8,8 @@ import {beginMove, pendingMove, settleMove} from "@/components/ui/motion/page-mo
 const {push, replace} = vi.hoisted(() => ({push: vi.fn(), replace: vi.fn()}));
 
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({transitionTypes, onClick, ...props}: ComponentProps<"a"> & {transitionTypes?: string[]}) => (
-    <a {...props} data-transition={transitionTypes?.join(" ")} onClick={(event) => {
+  Link: ({onClick, ...props}: ComponentProps<"a">) => (
+    <a {...props} onClick={(event) => {
       onClick?.(event);
       event.preventDefault();
     }} />
@@ -87,6 +87,6 @@ it.each(["push", "replace"] as const)("keeps router %s available for refreshing 
   }
   await act(async () => root.render(<Refresh />));
   await act(async () => container.querySelector("button")!.click());
-  expect(method === "push" ? push : replace).toHaveBeenCalledExactlyOnceWith("/", {transitionTypes: ["fge-tab"]});
+  expect(method === "push" ? push : replace).toHaveBeenCalledExactlyOnceWith("/");
   expect(pendingMove()).toBeNull();
 });
