@@ -12,7 +12,7 @@ import {authEvents, personalKeys, pinCredentials, pinResetRequests} from "../../
 import {assignments, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {openPerson} from "../helpers/open-person";
-import {openKey, typePin} from "../helpers/pin-pad";
+import {openKey, signInWithPin, typePin} from "../helpers/pin-pad";
 
 test.setTimeout(120_000);
 const evidence = process.env.E2E_SCREENSHOT_DIR;
@@ -231,6 +231,53 @@ test("F11 boundary: assigning a helper removes an unjoined person's pending rese
     const requests = await f.database.db.select().from(pinResetRequests).where(eq(pinResetRequests.familyId, f.familyId));
     expect(requests).toEqual([expect.objectContaining({personId: f.ids[1], answeredAt: null})]);
     await record(info, "f11-helper-request-state", {pendingRequestRetained: true, person: "Marco", helper: "Elena", actionableHomeCard: false});
+  } finally {await f.close();}
+});
+
+test("F11 boundary: after lockdown a co-organizer's Home omits operator-only recovery but keeps member requests", async ({browser}, info) => {
+  const f = await family(browser);
+  try {
+    const before = new Date(Date.now() - 10 * 60_000);
+    await f.database.db.update(people).set({role: "co_organizer", coOrganizerGrantedAt: before}).where(eq(people.id, f.ids[2]));
+    await f.database.db.update(pinCredentials).set({changedAt: before}).where(eq(pinCredentials.familyId, f.familyId));
+    const organizer = await f.device(0), co = await f.device(2), intruder = await f.device(), guest = await f.device();
+    await signInWithPin(intruder, f.familyId, "Elena", "4268");
+    await expect(intruder).toHaveURL(/\/en$/);
+    async function requestHelp(name: string) {
+      await guest.goto(`/en/sign-in?family=${f.familyId}&all=1`);
+      await guest.getByRole("button", {name: "Ask Elena for help", exact: true}).click();
+      await guest.getByRole("dialog", {name: "Who needs help?"}).getByRole("button", {name, exact: true}).click();
+      await expect(guest.getByRole("status").filter({hasText: "has been asked"})).toBeVisible();
+    }
+    await requestHelp("Elena");
+    await co.goto("/en");
+    await expect(co.getByRole("heading", {name: "Elena asked for a new PIN", exact: true})).toBeVisible();
+    await shot(co, info, "f11-before-lockdown");
+    await organizer.goto("/en/account/notices");
+    await organizer.getByRole("link", {name: /signed in as you/}).first().click();
+    await organizer.getByRole("button", {name: "That wasn't me", exact: true}).click();
+    await organizer.getByRole("dialog").getByRole("button", {name: "Yes, report it", exact: true}).click();
+    await expect(organizer.getByRole("heading", {name: "The exchange is paused for now", exact: true})).toBeVisible();
+    await signInWithPin(co, f.familyId, "Ana", "4268");
+    await expect(co).toHaveURL(/\/en$/);
+    for (const [locale, m] of [["en", en], ["es", es]] as const) {
+      await co.goto(`/${locale}`);
+      await expect(co.getByRole("heading", {name: m.homeScreen.listTitle, exact: true})).toBeVisible();
+      await expect(co.getByRole("link", {name: /new key|llave nueva/})).toHaveCount(0);
+      await shot(co, info, `f11-operator-recovery-hidden-${locale}`);
+    }
+    await requestHelp("Marco");
+    await co.goto("/en");
+    await expect(co.getByRole("heading", {name: "Marco asked for a new PIN", exact: true})).toBeVisible();
+    await co.getByRole("link", {name: "Send Marco a new key", exact: true}).click();
+    await expect(co).toHaveURL(new RegExp(`/family/keys#member-${f.ids[1]}$`));
+    await expect(co.locator(`#member-${f.ids[1]}`).getByRole("button", {name: en.auth.resetPin, exact: true})).toBeVisible();
+    await shot(co, info, "f11-member-recovery-still-actionable");
+    const requests = await f.database.db.select().from(pinResetRequests).where(eq(pinResetRequests.familyId, f.familyId));
+    expect(requests.filter(r => !r.answeredAt).map(r => r.personId).sort()).toEqual([f.ids[0], f.ids[1]].sort());
+    const members = await f.database.db.select().from(people).where(eq(people.familyId, f.familyId));
+    expect(members.find(p => p.id === f.ids[0])).toMatchObject({role: "organizer", needsNewKey: true});
+    await record(info, "f11-lockdown-request-state", {pendingRequests: ["Elena", "Marco"], organizerNeedsOperatorRecovery: true, homeShowsOnly: "Marco"});
   } finally {await f.close();}
 });
 

@@ -60,10 +60,10 @@ export async function signInFamily(tx: FamilyTransaction, familyId: string) {
 }
 
 /**
- * For an organizer's Home: who is waiting for a new PIN, newest first. Empty for anyone else, and for
- * an organizer helping someone. Their own request is for the other organizer to answer.
- * Assigning a helper can leave a request pending after its Send keys row is gone; Home must not link
- * to that missing row. See tests/integration/auth.test.ts for this eligibility boundary.
+ * Home shows only requests the organizer can answer; their own belongs to the other organizer.
+ * Keep eligibility aligned with issueKey: a pending request can outlive a helper assignment or
+ * require operator recovery, so it must not offer an action this viewer cannot complete.
+ * See tests/integration/auth.test.ts and tests/integration/lockdown.test.ts for these boundaries.
  */
 export async function waitingPinResets(tx: FamilyTransaction, viewer: Viewer) {
   if (!await isManager(tx, viewer)) return [];
