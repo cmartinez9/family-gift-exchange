@@ -9,6 +9,7 @@ import {
   fetchPreview, MAX_PAGE_BYTES, MAX_PREVIEW_BYTES, readBody, type PreviewNetwork, type PreviewResponse,
 } from "../../src/server/lists/link-preview/http";
 import {botWall, readProductMetadata} from "../../src/server/lists/link-preview/metadata";
+import {productName} from "../../src/server/lists/link-preview/store";
 import {cleanLink, cleanPageLink, parseLink, safeStoredLink} from "../../src/server/lists/link-preview/url";
 
 vi.mock("server-only", () => ({}));
@@ -180,6 +181,36 @@ describe("preview content and fallback", () => {
 
   it("cleans a schemeless store address", () => {
     expect(parseLink("example.com:443/frosted-mug").url.href).toBe("https://example.com/frosted-mug");
+  });
+});
+
+describe("product name filtering", () => {
+  it.each([
+    ["Amazon.com: Wool Scarf, Charcoal : Clothing, Shoes & Jewelry", "Wool Scarf, Charcoal"],
+    ["Amazon.com.mx:\tBufanda de lana\t:\tRopa", "Bufanda de lana"],
+    ["Amazon.com: Tea: Earl Grey", "Tea: Earl Grey"],
+    ["Amazon.com: Tea : Earl Grey : Grocery", "Tea : Earl Grey"],
+    ["Amazon.com: Wool Scarf", "Wool Scarf"],
+    ["Check out this product on Amazon!!!", undefined],
+    ["Check this out!", undefined],
+    ["Look at what I found at Amazon...", undefined],
+    ["Shared from the app!", undefined],
+    ["Share via Amazon", undefined],
+    ["Amazon.com", undefined],
+    ["Wool Scarf!", "Wool Scarf!"],
+  ])("keeps product names and discards sharing boilerplate: %j", (input, expected) => {
+    expect(productName(input, "Amazon")).toBe(expected);
+  });
+
+  it.each([
+    "shared from" + " on".repeat(1000) + " ".repeat(3000) + "!x",
+    "amazon.com: a" + " ".repeat(40_000) + "b",
+    "Wool Scarf ".repeat(300_000),
+  ])("bounds work on oversized and backtracking-prone titles", (input) => {
+    const start = performance.now();
+    const title = productName(input, "Amazon");
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(title?.length ?? 0).toBeLessThanOrEqual(800);
   });
 });
 

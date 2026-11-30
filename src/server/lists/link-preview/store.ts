@@ -1,3 +1,4 @@
+import {TITLE_LIMIT} from "../validation";
 import {urlHostname} from "./url";
 
 const minorWords = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with"]);
@@ -19,20 +20,30 @@ function words(value = "") {
 const amazonHost = /(?:^|\.)(?:amazon\.(?:com|ca|com\.mx|com\.br|co\.uk|ie|de|fr|it|es|nl|se|pl|com\.be|com\.tr|ae|sa|eg|in|sg|com\.au|co\.jp)|a\.co|amzn\.(?:to|eu|asia))$/;
 
 /** Amazon titles a page, and its app shares a product, as "Amazon.com: <name> : <department>". */
-const amazonTitle = /^amazon(?:\.[a-z]{2,3}){1,2}\s*:\s*(.+?)(?:\s+:\s+[^:]+)?$/i;
+const amazonTitle = /^amazon(?:\.[a-z]{2,3}){1,2}\s*:/i;
 /** What a Share button says around a link when it names no product. */
-const noName = /^(?:check (?:this|it) out|check out this (?:deal|product|item|find|listing)|look (?:at )?what i found|i found this|shared? (?:from|via) [^!.:]+)(?: (?:on|at|from) [\w .&'’-]+)?[\s!.:]*$/i;
+const noName = /^(?:(?:check (?:this|it) out|check out this (?:deal|product|item|find|listing)|look (?:at )?what i found|i found this)(?: (?:on|at|from) [\w .&'’-]+)?|shared? (?:from|via) [^!.:]+)$/i;
 
 /**
  * A product's name from a page title or shared words, or none when the words only name the store (Amazon's
  * own "Amazon.com") or only invite a look. Amazon's "Amazon.com: … : Electronics" keeps just the product.
  */
 export function productName(value: string | null | undefined, store: string) {
-  let text = value?.trim();
+  let text = value?.slice(0, TITLE_LIMIT * 4).trim();
   if (!text) return undefined;
-  text = amazonTitle.exec(text)?.[1].trim() ?? text;
+  const amazon = amazonTitle.exec(text);
+  if (amazon) {
+    text = text.slice(amazon[0].length).trim();
+    const department = text.lastIndexOf(":");
+    if (department > 0 && /\s/.test(text[department - 1]) && /\s/.test(text[department + 1] ?? "")) {
+      text = text.slice(0, department).trim();
+    }
+  }
+  if (!text) return undefined;
+  let end = text.length;
+  while (end > 0 && /[\s!.:]/.test(text[end - 1])) end--;
   const plain = text.toLowerCase().replace(/^www\./, "");
-  if (noName.test(text) || plain === store.toLowerCase() || /^amazon(?:\.[a-z]{2,3}){0,2}$/.test(plain)) return undefined;
+  if (noName.test(text.slice(0, end)) || plain === store.toLowerCase() || /^amazon(?:\.[a-z]{2,3}){0,2}$/.test(plain)) return undefined;
   return text;
 }
 
