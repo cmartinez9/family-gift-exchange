@@ -63,7 +63,7 @@ it.each(["claimed-item-changed", "pin-reset-request", "key-opened-elsewhere"] as
   },
 );
 
-it.each(["exchange-closed", "budget-changed", "names-drawn", "list-nudge"] as const)(
+it.each(["exchange-closed", "budget-changed", "names-drawn", "question-asked", "list-nudge"] as const)(
   "suppresses obsolete %s notices on closed Home", async (template) => {
     server.listNotifications.mockResolvedValue([notice(template)]);
     expect(await home()).not.toContain('href="/notifications"');
@@ -75,10 +75,10 @@ it("keeps read claim-change notices off Home", async () => {
   expect(await home()).not.toContain(en.notify.templates["claimed-item-changed"].title);
 });
 
-it("keeps exchange notices actionable while there is no closed season", async () => {
+it.each(["budget-changed", "question-asked"] as const)("keeps %s actionable while there is no closed season", async (template) => {
   server.getClosedSeason.mockResolvedValue(null);
-  server.listNotifications.mockResolvedValue([notice("budget-changed")]);
-  expect(await home()).toContain(en.notify.templates["budget-changed"].title);
+  server.listNotifications.mockResolvedValue([notice(template)]);
+  expect(await home()).toContain(en.notify.templates[template].title);
 });
 
 it("keeps a waiting PIN reset beside the wrap and ahead of the organizer's empty list and notices", async () => {

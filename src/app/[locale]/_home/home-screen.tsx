@@ -38,6 +38,7 @@ function seasonNews(template: Template) {
     case "exchange-closed":
     case "gift-day-reminder":
     case "budget-changed":
+    case "question-asked":
     case "question-answered":
     case "list-nudge":
     case "sizes-nudge":
