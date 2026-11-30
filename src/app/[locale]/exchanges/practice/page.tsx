@@ -50,7 +50,7 @@ export default async function PracticePage({searchParams}: {searchParams: Promis
             budget={status.exchange.budgetAmount === null ? null : Number(status.exchange.budgetAmount)}
             outgoing={current && status.seen ? current.outgoing : []}
             incoming={current ? current.incoming.filter(({answered}) => !answered).map(({text}) => text) : []}
-            back={PRACTICE} backLabel={t("practiceTitle")} answerHref={`${self}&answer=1`} />;
+            back={PRACTICE} backLabel={t("practiceTitle")} name={t("yourPerson")} answerHref={`${self}&answer=1`} />;
         }
       }
     }
@@ -73,7 +73,7 @@ export default async function PracticePage({searchParams}: {searchParams: Promis
   const drawn = Boolean(practice?.exchange.version);
   const taking = practice?.people.filter(({participating}) => participating) ?? [];
   return (
-    <Screen back="/exchanges">
+    <Screen back="/exchanges" name={t("practiceTitle")}>
       <ModeBanner icon="alert" label={t("setup.mode")}
         action={<AppLink href="/exchanges" transition="back" className={modeActionClass}>{t("setup.leave")}</AppLink>}>
         {t("setup.practiceBanner")}
