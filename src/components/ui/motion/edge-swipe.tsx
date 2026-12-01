@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect, useRef, type ReactNode} from "react";
+import {useEffect, useLayoutEffect, useRef, type ReactNode} from "react";
 import {useRouter} from "@/i18n/navigation";
 import {backHrefNow} from "../back-trail";
 import {BACK_SWIPE_DISTANCE, DURATION, EASE, EDGE_WIDTH, FLICK_VELOCITY} from "./easing";
@@ -20,6 +20,19 @@ export function EdgeSwipeBack({href, children}: {href: string; children: ReactNo
   const router = useRouter();
   const page = useRef<HTMLDivElement>(null);
   const under = useRef<HTMLDivElement>(null);
+  const address = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const next = window.location.href;
+    if (address.current === next) return;
+    address.current = next;
+    if (page.current) page.current.style.transform = "";
+    if (under.current) {
+      under.current.style.display = "none";
+      under.current.style.transform = "";
+      under.current.style.filter = "";
+    }
+  });
 
   useEffect(() => {
     const element = page.current, shade = under.current;
