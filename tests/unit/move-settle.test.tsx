@@ -33,6 +33,7 @@ async function show(path = window.location.pathname + window.location.search) {
   await act(async () => root.render(
     <main>
       <MoveSettle />
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Native anchor fixture exercises pass lookup without a router. */}
       <a data-pass="" href="/en/exchanges/x">Your person</a>
       <form data-move="back" onSubmit={(event) => event.preventDefault()}><button>Save</button></form>
     </main>,
