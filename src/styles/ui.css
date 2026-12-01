@@ -486,7 +486,7 @@ html:has(dialog.fge-sheet-dialog[open]) {
 :root[data-move="close"]::view-transition-new(.fge-in) {
   animation: fge-undim var(--motion-page) var(--ease-page) both;
 }
-/* step: the next step of a flow; the content moves a short way and crossfades while the step bar stays */
+/* step and step-back: content choreography; the step bar has its own group below */
 :root[data-move="step"]::view-transition-old(.fge-out) {
   animation:
     fge-step-out var(--motion-step) var(--ease-page) both,
@@ -508,7 +508,7 @@ html:has(dialog.fge-sheet-dialog[open]) {
     fge-fade-in var(--motion-step) var(--ease-page) both;
 }
 
-/* the step bar stays put from one step to the next, and the strip just finished knits up on it */
+/* Extract the step bar so its layout interpolates independently of the content's slide. */
 :root:is([data-move="step"], [data-move="step-back"]) [data-step-bar] {
   view-transition-name: fge-steps;
 }

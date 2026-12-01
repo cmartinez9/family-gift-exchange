@@ -256,7 +256,7 @@
       },
       {
         "name": "step",
-        "value": "300ms; the content moves 28px and crossfades; the step bar stays put",
+        "value": "300ms; content shift 28px; crossfade",
         "purpose": "The next step of a flow, and the step before."
       },
       {
@@ -321,8 +321,8 @@
       },
       {
         "name": "reduced-motion",
-        "value": "160ms crossfades for every move between screens and for sheets; instant reveal; no knitting; fades only",
-        "purpose": "Follows prefers-reduced-motion."
+        "value": "160ms crossfades; instant reveal; no knitting; fades only",
+        "purpose": "Follows prefers-reduced-motion. Navigation exceptions: DESIGN.md#motion."
       }
     ],
     "haptics": [

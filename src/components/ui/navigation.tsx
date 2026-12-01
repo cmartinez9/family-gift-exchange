@@ -6,13 +6,8 @@ import {trailUrl} from "./back-trail";
 import {beginMove, goBack, openFrom} from "./motion/page-motion";
 
 /**
- * How a navigation moves (design/DESIGN.md#motion; ui.css draws each one):
- * push — going deeper: the page comes in from the right in 360ms, the parent slides 30% left and dims.
- * back — the mirror of push, or, from a page a card opened, the page closing back into that card.
- * open — a card that stands for a page grows into it; going back closes it into the card again.
- * step, step-back — the next step of a flow and the one before: a short move and a crossfade; the step bar stays.
- * tab — a 200ms crossfade; tabs never slide. fade — the same crossfade between unrelated screens.
- * With reduced motion, every one is a 160ms crossfade.
+ * Navigation choices for links and code. Choreography and reduced-motion policy live in
+ * design/DESIGN.md#motion; ui.css draws each move.
  */
 export type PageTransition = "push" | "back" | "open" | "step" | "step-back" | "tab" | "fade";
 

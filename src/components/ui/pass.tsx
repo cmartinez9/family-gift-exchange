@@ -8,7 +8,7 @@ import {AppLink} from "./navigation";
 /**
  * The pass: your person, a pine card kept at the top of Home and Family, the way a boarding pass stays
  * on top in a wallet. The name stays knitted; the card says "Only you can see this" and the budget.
- * With `href` the whole card opens your person's page, growing into it; back closes the page into the card again.
+ * With `href` the whole card opens your person's page; choreography lives in design/DESIGN.md#motion.
  */
 export function Pass({name, lead, onlyYou, budget, href, openLabel}: {
   name: string;

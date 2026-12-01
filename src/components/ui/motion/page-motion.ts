@@ -4,17 +4,7 @@ import {trailUrl} from "../back-trail";
 import {DURATION} from "./easing";
 
 /**
- * How the next screen arrives. One motion system for every move between screens (design/DESIGN.md#motion):
- * push — going deeper: the page comes in from the right; the parent slides 30% left and dims.
- * back — the exact mirror of push.
- * open — a card becomes its page: the page grows out of the card. close is its mirror, back into the card.
- * swipe — an edge swipe let go past the threshold: back, carried on from where the finger left the page.
- * step — the next step of a flow: the content moves a short way left and crossfades; the step bar stays.
- * step-back — the mirror of step.
- * tab — a crossfade; tabs never slide. fade — the same crossfade, between screens that are not above or
- * beside each other (signing in, finishing onboarding).
- * none — no motion: the browser's own back and forward, which Safari animates itself.
- * With reduced motion every move except none is a 160ms crossfade.
+ * Screen moves: choreography and reduced-motion policy live in design/DESIGN.md#motion.
  *
  * The move is written on <html> as data-move when the person asks for it (a tap, a submit, a gesture), so
  * it survives however long the server takes; ui.css draws each move from it. It is cleared once the new

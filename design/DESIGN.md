@@ -378,7 +378,7 @@ The reference frame is 390 by 844. The measurements below describe that regular 
 32px corners (28px for gift items), 20px padding (16px for items), no border, no shadow, no edge band. Colour from the table above. Inner content uses the card's track tone for notes, fields, chips and grouped rows; grouped rows are separated by a 1.5px line (#EADFCD on yarn white).
 
 ### The pass (your person)
-A pine card at the top of Home and Family: "You're giving to", the name stitched at 6.4px cells, a 48px white disc with a chevron, then "Only you can see this" with a lock and the budget with a tag icon. A name too long for the room beside the disc scales its stitches down to fit, so it never runs off the card or pushes the screen sideways. Tapping it opens the exchange at its plain URL, straight onto your person's page once seen for the current draw: the pass grows into the page, and back closes the page into the pass again (see [Motion](#motion)).
+A pine card at the top of Home and Family: "You're giving to", the name stitched at 6.4px cells, a 48px white disc with a chevron, then "Only you can see this" with a lock and the budget with a tag icon. A name too long for the room beside the disc scales its stitches down to fit, so it never runs off the card or pushes the screen sideways. Tapping it opens the exchange at its plain URL, straight onto your person's page once seen for the current draw. See [Motion](#motion) for opening and closing the pass.
 
 ### Your person's page
 The one pine page for your person, wherever you open them: the end of the reveal on the exchange, the pass on Home or Family, or any direct visit or reload of the exchange after the person has been seen for the current draw. Returning from an answer opens the same page. First-time entry uses the reveal; an explicitly hidden person stays behind **Open your person**. Top to bottom: the back row (its "Something wrong?" link, which opened **Get a new person**, is off for now: see `NEW_PERSON_REQUESTS` in `src/server/draw/features.ts`), "You're giving to" and the name stitched at 7.5px cells, "Only you can see this", a yarn-white card with their sizes and About me (each says so when there is nothing yet), any questions, then their list and the exchange's details. A list with things shows its count, the things against the budget, and **Open {name}'s wishlist** for marking what you are getting; asking sits at the bottom. An empty list is said once, by the gold card that asks for ideas, with no count and no link to an empty wishlist. The page and everything around it is pine to the edges: the page behind the column, past either end, under the scroll bar, and the browser's bars.
@@ -434,16 +434,16 @@ Interface motion is quick and explains where you went; the moments are slow and 
 
 ### Moving between screens
 
-Every move from one screen to another is one motion, drawn the same way everywhere, so the app feels like one place: one curve, cubic-bezier(0.32, 0.72, 0, 1) (iOS's own sheet curve), and three lengths. Going deeper and coming back mirror each other exactly. The move is chosen where the person asks for it (a tap, a submit, a swipe), so it plays the same however long the server takes; nothing on the arriving screen animates a second time once it has moved in. The motion uses only movement, fading, clipping and dimming, never a colour of its own, so it carries over to any look.
+Every move from one screen to another is one motion, drawn the same way everywhere, so the app feels like one place: one curve, cubic-bezier(0.32, 0.72, 0, 1) (iOS's own sheet curve), and three lengths. Going deeper and coming back mirror each other exactly. The move is chosen where the person asks for it (a tap, a submit, a swipe), so it plays the same however long the server takes. Cards and stitched words present when the screen arrives do not replay their entrances, including on a fallback crossfade; content inserted later still animates. The motion uses only movement, fading, clipping and dimming, never a colour of its own, so it carries over to any look.
 
 | Move | When | Motion |
 |---|---|---|
 | Push | Going deeper: a person's list, settings, a new item | 360ms. The page comes in from the right; the screen under it slides 30% left and dims to 80%. A tab root's tab bar leaves with it. |
 | Back | The back row, Done, saving a form that returns up | The exact mirror of push, 360ms. |
 | Open | A card that stands for a page: the pass into your person's page | 360ms. The page grows out of the card: it starts in the card's place and shape, fades in over the card in the first 40%, then opens to the whole screen while the screen behind dims. |
-| Close | Back from a page a card opened, to the screen the card is on | The mirror of open: the page shrinks back into the card and fades into it over the last 40%. When the card would not be on screen there (the largest text size, a long Home), back is the mirror of push. |
+| Close | Back from a page a card opened, to the screen the card is on | The mirror of open: the page shrinks back into the card and fades into it over the last 40%. The destination must still contain the matching pass, fully visible; otherwise back is the mirror of push. The opening record distinguishes query screens such as Answer and is consumed after a close, so a later visit cannot reuse it. |
 | Swipe | Letting go of a left-edge swipe past 120px or on a flick | Back, carried on from where the finger left the page: the page slides out the rest of the way while the screen under it comes in, in the time the rest of the way takes. Until the screen under it is ready, the page stays where the finger left it. |
-| Step | The next step of a flow: setup's five steps, a member's onboarding, the reveal to your person's page, drawing names to the seal | 300ms. The content moves 28px left and crossfades; the step bar stays put and the strip just finished knits up on it. Going to the step before is its mirror. |
+| Step | The next step of a flow: setup's five steps, a member's onboarding, the reveal to your person's page, drawing names to the seal | 300ms. The content moves 28px left and crossfades; the step bar moves separately, gliding between its old and new position and size on the same page curve and duration, while the strip just finished knits up on it. Going to the step before is its mirror. |
 | Tab | Switching tabs | A 200ms crossfade, the new tab over the old; the tab bar stays put above both. Tabs never slide. |
 | Fade | Screens that are not above or beside each other: signing in to Home, finishing onboarding, Face ID on to setup | The same 200ms crossfade. |
 | None | The browser's own back and forward | No motion: Safari has already animated its swipe. |
@@ -459,9 +459,9 @@ Every move from one screen to another is one motion, drawn the same way everywhe
 |---|---|---|
 | Sheet | rises 360ms, scrim fades in 300ms; closes 280ms | cubic-bezier(0.32, 0.72, 0, 1), both ways |
 | Press | scale 0.97, 120ms | cubic-bezier(0.2, 0.8, 0.2, 1) |
-| Cards arriving | rise 14 to 16px and fade, 340 to 380ms, 60 to 80ms apart, capped at 5, on a screen's first load and for new items; not on a screen that came by a move | cubic-bezier(0.2, 0.8, 0.2, 1) |
+| Cards arriving | rise 14 to 16px and fade, 340 to 380ms, 60 to 80ms apart, capped at 5; see [Moving between screens](#moving-between-screens) for arrival suppression | cubic-bezier(0.2, 0.8, 0.2, 1) |
 | Toast | rises 16px in 280ms; stays 2.6s, or 5s with Undo | cubic-bezier(0.2, 0.8, 0.2, 1) |
-| Stitched words | knit in one stitch every 5 to 7ms, bottom row first, alternating direction; each stitch pops from 20% in 220ms; not on a screen that came by a move | cubic-bezier(0.3, 1.6, 0.5, 1) |
+| Stitched words | knit in one stitch every 5 to 7ms, bottom row first, alternating direction; each stitch pops from 20% in 220ms; see [Moving between screens](#moving-between-screens) for arrival suppression | cubic-bezier(0.3, 1.6, 0.5, 1) |
 | Step bar | a finished strip knits up, 14ms a stitch; the next strip lights gold | linear |
 | Home-screen guide | each scene holds 1.7 to 2.6s; the fingertip glides 560ms, then presses (scale 0.72, 360ms); menus and sheets rise in 320ms; the icon pops in 520ms and a gold halo rings out | glide: cubic-bezier(0.4, 0, 0.6, 1); rise: cubic-bezier(0.2, 0.8, 0.2, 1); pop: cubic-bezier(0.3, 1.6, 0.5, 1) |
 
@@ -480,7 +480,7 @@ Every move from one screen to another is one motion, drawn the same way everywhe
 
 **Opening a key:** the link preview grows into the app in 460ms, then "HI ROSA!" knits in.
 
-**Reduced motion** (follows the phone's setting; preview it in the [design gallery](../README.md#run-locally)): every move between screens is a 160ms crossfade, the new screen over the old, and nothing slides, grows or dims; the gift opens at once on press or tap; stitched words appear without knitting; the claim tag fades in; toasts and sheets fade; each of the home-screen guide's scenes stays half as long again and changes as a fade, with nothing gliding, pressing or popping. Feedback that confirms an action stays.
+**Reduced motion** (follows the phone's setting; preview it in the [design gallery](../README.md#run-locally)): every move between screens except the browser's own back and forward is a 160ms crossfade, the new screen over the old, and nothing slides, grows or dims; the gift opens at once on press or tap; stitched words appear without knitting; the claim tag fades in; toasts and sheets fade; each of the home-screen guide's scenes stays half as long again and changes as a fade, with nothing gliding, pressing or popping. Feedback that confirms an action stays.
 
 ### Haptics (where the phone allows)
 | Moment | Haptic |
