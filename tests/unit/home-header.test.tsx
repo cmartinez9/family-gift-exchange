@@ -53,6 +53,7 @@ it("lets a tall header scroll away on a short portrait viewport", async () => {
   headerHeight = 320;
   const header = await render();
   expect(header.style.position).toBe("static");
+  expect(header.style.zIndex).toBe("auto");
   expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("");
 });
 
@@ -82,10 +83,12 @@ it("restores sticky styling and scroll clearance after header content shrinks", 
   headerHeight = 400;
   await act(async () => notifyResize());
   expect(header.style.position).toBe("static");
+  expect(header.style.zIndex).toBe("auto");
   expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("");
   headerHeight = 180;
   await act(async () => notifyResize());
   expect(header.style.position).toBe("");
+  expect(header.style.zIndex).toBe("");
   expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("180px");
 });
 
@@ -94,10 +97,12 @@ it("reevaluates viewport changes even when the header height stays the same", as
   vi.stubGlobal("innerHeight", 480);
   await act(async () => window.dispatchEvent(new Event("resize")));
   expect(header.style.position).toBe("static");
+  expect(header.style.zIndex).toBe("auto");
   expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("");
   vi.stubGlobal("innerHeight", 844);
   await act(async () => window.dispatchEvent(new Event("resize")));
   expect(header.style.position).toBe("");
+  expect(header.style.zIndex).toBe("");
   expect(document.documentElement.style.getPropertyValue("--home-header-height")).toBe("180px");
 });
 
