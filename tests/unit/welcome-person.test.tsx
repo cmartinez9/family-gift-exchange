@@ -9,7 +9,7 @@ import {InvalidSeal} from "../../src/server/draw/store";
 import {renderServerTree} from "../helpers/render-server";
 
 const server = vi.hoisted(() => ({memberDrawStatus: vi.fn(), myPerson: vi.fn(), getListExchangeCard: vi.fn(),
-  listFamilyWishlists: vi.fn()}));
+  listFamilyWishlists: vi.fn(), requireWelcomeViewer: vi.fn(), loadWishlist: vi.fn()}));
 const viewer = {familyId: "family", personId: "member", actingAs: "member", sessionId: "session", isOrganizer: false};
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
@@ -22,7 +22,8 @@ vi.mock("next-intl/server", async () => {
     createTranslator({locale: "en", messages: en, namespace})};
 });
 vi.mock("@/server/auth", () => ({requireViewer: async () => viewer}));
-vi.mock("../../src/app/[locale]/welcome/viewer", () => ({requireWelcomeViewer: async () => viewer}));
+vi.mock("../../src/app/[locale]/welcome/viewer", () => ({requireWelcomeViewer: server.requireWelcomeViewer}));
+vi.mock("../../src/app/[locale]/lists/data", () => ({loadWishlist: server.loadWishlist}));
 vi.mock("@/server/db/client", () => ({withFamily: async (_id: string, action: (tx: object) => unknown) => action({})}));
 vi.mock("@/server/auth/account", () => ({organizerName: async () => "Paloma", mySizes: async () => ({noClothes: false, sizes: {}}),
   listCount: async () => 0, faceIdOnDevice: async () => false}));
@@ -44,6 +45,8 @@ vi.mock("@/i18n/navigation", () => ({
 const {default: WelcomePage} = await import("../../src/app/[locale]/welcome/page");
 const {default: WelcomeDonePage} = await import("../../src/app/[locale]/welcome/done/page");
 const {default: WelcomeSizesPage} = await import("../../src/app/[locale]/welcome/sizes/page");
+const {default: WelcomeMoreSizesPage} = await import("../../src/app/[locale]/welcome/sizes/more/page");
+const {default: ProfilePage} = await import("../../src/app/[locale]/lists/[personId]/profile/page");
 
 async function render(page: ReactNode) {
   const tree = await renderServerTree(page);
@@ -67,10 +70,35 @@ async function expectSizesBack(available: boolean) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  server.requireWelcomeViewer.mockResolvedValue(viewer);
+  server.loadWishlist.mockResolvedValue({owner: {id: viewer.actingAs, name: "Marisol", noClothes: false}, sizes: [],
+    about: {likes: null, dislikes: null, allergies: null, colors: null}});
   server.getListExchangeCard.mockResolvedValue({id: "exchange", budgetAmount: "50"});
   server.memberDrawStatus.mockResolvedValue({status: "waiting"});
   server.myPerson.mockResolvedValue(null);
   server.listFamilyWishlists.mockResolvedValue([]);
+});
+
+it.each([false, true])("keeps both expanded-size links and their return within onboarding (borrowed: %s)", async (borrowed) => {
+  const current = borrowed ? {...viewer, borrowed: {lenderSessionId: "owner", lenderPersonId: "owner", hidden: true}} : viewer;
+  server.requireWelcomeViewer.mockResolvedValue(current);
+  const suffix = borrowed ? `?borrowed=${viewer.sessionId}` : "";
+  const props = borrowed ? {searchParams: Promise.resolve({borrowed: viewer.sessionId})} : {};
+  const sizes = new DOMParser().parseFromString(await render(await WelcomeSizesPage(props)), "text/html");
+  const links = [...sizes.querySelectorAll("a")];
+  for (const label of [en.getIn.sizes.more, en.getIn.sizes.waistLength]) {
+    expect(links.find((link) => link.textContent === label)?.getAttribute("href")).toBe(`/welcome/sizes/more${suffix}`);
+  }
+  const more = new DOMParser().parseFromString(await render(await WelcomeMoreSizesPage(props)), "text/html");
+  expect(more.querySelector(`a[href="/welcome/sizes${suffix}"]`)?.textContent)
+    .toBe(`${en.ui.back} ${en.getIn.sizes.title}`);
+  expect(server.loadWishlist).toHaveBeenCalledWith(current, viewer.actingAs, true);
+});
+
+it("returns the regular profile editor to My list outside onboarding", async () => {
+  const page = new DOMParser().parseFromString(await render(await ProfilePage({params: Promise.resolve({personId: viewer.actingAs})})), "text/html");
+  expect(page.querySelector(`a[href="/lists/${viewer.actingAs}"]`)?.textContent).toBe(`${en.ui.back} ${en.lists.myList}`);
+  expect(page.querySelector('a[href="/welcome/sizes"]')).toBeNull();
 });
 
 it("promises a person later only to a participant waiting for names to be drawn", async () => {

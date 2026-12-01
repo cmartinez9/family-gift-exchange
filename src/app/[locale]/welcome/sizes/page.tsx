@@ -15,7 +15,7 @@ export default async function WelcomeSizesPage(props: WelcomeProps = {}) {
     withFamily(viewer.familyId, (tx) => mySizes(tx, viewer.familyId, viewer.actingAs)),
     viewer.borrowed ? null : welcomeAssignment(viewer),
   ]);
-  return <SizesStep ownerId={viewer.actingAs} initial={initial} profileHref={viewer.borrowed ? `/welcome/sizes/more?borrowed=${viewer.sessionId}` : `/lists/${viewer.actingAs}/profile`}
+  return <SizesStep ownerId={viewer.actingAs} initial={initial} profileHref={viewer.borrowed ? `/welcome/sizes/more?borrowed=${viewer.sessionId}` : "/welcome/sizes/more"}
     personOpened={Boolean(person?.assignment?.recipientId)} personStepAvailable={person?.status === "waiting" || person?.status === "ready"}
     replace={Boolean(viewer.borrowed)} borrowedSessionId={viewer.borrowed ? viewer.sessionId : undefined} />;
 }
