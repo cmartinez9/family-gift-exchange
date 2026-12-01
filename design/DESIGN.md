@@ -439,18 +439,18 @@ Every move from one screen to another is one motion, drawn the same way everywhe
 | Move | When | Motion |
 |---|---|---|
 | Push | Going deeper: a person's list, settings, a new item | 360ms. The page comes in from the right; the screen under it slides 30% left and dims to 80%. A tab root's tab bar leaves with it. |
-| Back | The back row, Done, saving a form that returns up | The exact mirror of push, 360ms. |
+| Back | The back row and actions that explicitly return to a parent screen | The exact mirror of push, 360ms. |
 | Open | A card that stands for a page: the pass into your person's page | 360ms. The page grows out of the card: it starts in the card's place and shape, fades in over the card in the first 40%, then opens to the whole screen while the screen behind dims. |
 | Close | Back from a page a card opened, to the screen the card is on | The mirror of open: the page shrinks back into the card and fades into it over the last 40%. The destination must still contain the matching pass, fully visible; otherwise back is the mirror of push. The opening record distinguishes query screens such as Answer and is consumed after a close, so a later visit cannot reuse it. |
 | Swipe | Letting go of a left-edge swipe past 120px or on a flick | Back, carried on from where the finger left the page: the page slides out the rest of the way while the screen under it comes in, in the time the rest of the way takes. Until the screen under it is ready, the page stays where the finger left it. |
 | Step | The next step of a flow: setup's five steps, a member's onboarding, the reveal to your person's page, drawing names to the seal | 300ms. The content moves 28px left and crossfades; the step bar moves separately, gliding between its old and new position and size on the same page curve and duration, while the strip just finished knits up on it. Going to the step before is its mirror. |
 | Tab | Switching tabs | A 200ms crossfade, the new tab over the old; the tab bar stays put above both. Tabs never slide. |
-| Fade | Screens that are not above or beside each other: signing in to Home, finishing onboarding, Face ID on to setup | The same 200ms crossfade. |
+| Fade | Screens that are not above or beside each other: signing in to Home, finishing onboarding or Send keys, Face ID on to setup | The same 200ms crossfade. |
 | None | The browser's own back and forward | No motion: Safari has already animated its swipe. |
 
 - **One screen at a time.** The tab bar and the step bar are the only parts that are not the screen's own; everything else (back row, banners inside the screen, the bottom actions) moves with its screen.
 - **The ground turns with the move.** Going to or from a pine screen, the ground under the status bar and the home indicator turns in the same 360ms instead of switching before the page has moved.
-- **While a move plays** (at most 360ms) the screens are drawn by the move and do not take taps; a left-edge swipe started then still goes back.
+- **While a move plays** the screens are drawn by the move and do not take taps; a left-edge swipe started then still goes back. Move styles stay in place until playback completes or is cancelled, even if it outlasts the nominal duration.
 - See [`src/components/ui/motion/page-motion.ts`](../src/components/ui/motion/page-motion.ts) for the moves, `AppLink`'s `transition` for choosing one, and [`tests/e2e/page-moves.spec.ts`](../tests/e2e/page-moves.spec.ts).
 
 ### Everything else
