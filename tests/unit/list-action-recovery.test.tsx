@@ -13,6 +13,7 @@ import {ChecklistTick, ListForm} from "../../src/app/[locale]/lists/controls";
 import {ItemForm} from "../../src/app/[locale]/lists/item-form";
 import {POST as previewRoute} from "../../src/app/[locale]/lists/[personId]/link-preview/route";
 import type {ListItemView} from "../../src/app/[locale]/lists/item-view";
+import {listenForMoves, pendingMove, settleMove} from "../../src/components/ui/motion/page-motion";
 import {dismissToast, ToastHost} from "../../src/components/ui/toast";
 
 vi.mock("../../src/app/[locale]/lists/actions", () => ({
@@ -81,11 +82,15 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  listenForMoves();
 });
 
 afterEach(async () => {
   await act(async () => { dismissToast(); root.unmount(); });
   container.remove();
+  settleMove();
+  if (vi.isFakeTimers()) vi.clearAllTimers();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -201,6 +206,67 @@ it.each(["page", "sheet"] as const)("keeps the item draft after a rejected %s sa
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(saved).toHaveBeenCalledOnce();
   expect(saveItem).toHaveBeenCalledTimes(2);
+});
+
+it.each(["saved", "error"] as const)("does not request a page move for a sheet save that returns %s", async (result) => {
+  vi.useFakeTimers();
+  const response = Promise.withResolvers<FormState>();
+  const saved = vi.fn();
+  vi.mocked(saveItem).mockReturnValueOnce(response.promise);
+  await render(<ItemForm ownerId={ownerId} kind="note" initial={item} mode="sheet" onSaved={saved} />);
+  const form = container.querySelector("form")!;
+  await act(async () => form.requestSubmit());
+  expect(pendingMove()).toBeNull();
+  await act(async () => vi.advanceTimersByTime(30_000));
+  expect(pendingMove()).toBeNull();
+  await act(async () => response.resolve(result === "saved" ? {status: "saved"} : {error: "could-not-save"}));
+  await act(async () => vi.advanceTimersByTime(1000));
+  expect(container.querySelector("form")).toBe(form);
+  expect(pendingMove()).toBeNull();
+  expect(document.documentElement.dataset.move).toBeUndefined();
+  expect(vi.mocked(saveItem).mock.calls[0][3]).toBe(true);
+  if (result === "saved") expect(saved).toHaveBeenCalledOnce();
+  else expectFeedback();
+});
+
+it.each([
+  ["new", "returned"], ["new", "rejected"], ["edit", "returned"], ["edit", "rejected"],
+] as const)("retains a pending %s-page move and expires it after a %s save failure", async (page, failure) => {
+  vi.useFakeTimers();
+  const response = Promise.withResolvers<FormState>();
+  vi.mocked(saveItem).mockReturnValueOnce(response.promise);
+  await render(<ItemForm ownerId={ownerId} kind="note" initial={page === "edit" ? item : undefined} />);
+  if (page === "new") await typeInto(container.querySelector<HTMLInputElement>('input[name="title"]')!, "Tea tin");
+  await act(async () => container.querySelector("form")!.requestSubmit());
+  expect(pendingMove()).toBe("back");
+  await act(async () => vi.advanceTimersByTime(30_000));
+  expect(pendingMove()).toBe("back");
+  expect(vi.mocked(saveItem).mock.calls[0][3]).toBe(false);
+  await act(async () => {
+    if (failure === "returned") response.resolve({error: "could-not-save"});
+    else response.reject(new Error("Offline"));
+  });
+  expectFeedback();
+  expect(pendingMove()).toBe("back");
+  await act(async () => vi.advanceTimersByTime(1000));
+  expect(pendingMove()).toBeNull();
+  expect(document.documentElement.dataset.move).toBeUndefined();
+});
+
+it("keeps a retry pending when the previous failure's safety expiry fires", async () => {
+  vi.useFakeTimers();
+  const retry = Promise.withResolvers<FormState>();
+  vi.mocked(saveItem).mockResolvedValueOnce({error: "could-not-save"}).mockReturnValueOnce(retry.promise);
+  await render(<ItemForm ownerId={ownerId} kind="note" initial={item} />);
+  await act(async () => container.querySelector("form")!.requestSubmit());
+  expectFeedback();
+  await act(async () => container.querySelector("form")!.requestSubmit());
+  await act(async () => vi.advanceTimersByTime(1000));
+  expect(pendingMove()).toBe("back");
+  expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+  await act(async () => retry.resolve({error: "could-not-save"}));
+  await act(async () => vi.advanceTimersByTime(1000));
+  expect(pendingMove()).toBeNull();
 });
 
 it("rolls back a rejected clothing preference and keeps its autosave queue usable", async () => {

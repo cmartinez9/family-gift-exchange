@@ -300,5 +300,8 @@ it("leaves the browser's own back and forward still, and moves a form's answer t
   step.dispatchEvent(new Event("submit", {bubbles: true, cancelable: true}));
   expect(html.dataset.move).toBe("step");
   plain.dispatchEvent(new Event("submit", {bubbles: true, cancelable: true}));
-  expect(html.dataset.move).toBe("fade");
+  expect(html.dataset.move).toBe("step");
+  settleMove();
+  plain.dispatchEvent(new Event("submit", {bubbles: true, cancelable: true}));
+  expect(pendingMove()).toBeNull();
 });

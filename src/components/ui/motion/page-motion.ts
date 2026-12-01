@@ -1,5 +1,6 @@
 "use client";
 
+import {useEffect, useRef, type FormEvent} from "react";
 import {trailUrl} from "../back-trail";
 import {DURATION} from "./easing";
 
@@ -63,6 +64,21 @@ export function settleMove() {
     else clear(pending.id);
   };
   settle();
+}
+
+export function useFormMove(pending: boolean) {
+  const request = useRef<number | null>(null);
+  useEffect(() => {
+    const id = request.current;
+    if (pending || id === null) return;
+    request.current = null;
+    window.setTimeout(() => {
+      if (current?.id === id) settleMove();
+    }, DURATION.page);
+  });
+  return (event: FormEvent<HTMLFormElement>) => {
+    request.current = event.currentTarget.dataset.move ? current?.id ?? null : null;
+  };
 }
 
 export function commitMove() {
@@ -171,7 +187,7 @@ let listening = false;
 /**
  * Installs the moves that start outside a link: the browser's back and forward (Safari animates its own swipe,
  * so the page does not move a second time) and a form whose answer takes you to another screen. A form names
- * its move with data-move; any other form crossfades.
+ * its move with data-move.
  */
 export function listenForMoves() {
   if (listening || typeof window === "undefined") return;
@@ -192,6 +208,6 @@ export function listenForMoves() {
   // capture: React handles a form's action at the document and prevents the browser's own submit
   document.addEventListener("submit", (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
-    beginMove((form?.dataset.move as PageMove | undefined) ?? "fade");
+    if (form?.dataset.move) beginMove(form.dataset.move as PageMove);
   }, true);
 }

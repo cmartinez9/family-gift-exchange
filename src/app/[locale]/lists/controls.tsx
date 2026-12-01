@@ -6,6 +6,7 @@ import {Button} from "@/components/ui/button";
 import {cn} from "@/components/ui/cn";
 import {Icon} from "@/components/ui/icon";
 import {haptic} from "@/components/ui/motion/haptic";
+import {useFormMove} from "@/components/ui/motion/page-motion";
 import {toast} from "@/components/ui/toast";
 import type {Feedback, FormState} from "./action-types";
 import {runListAction} from "./client-action";
@@ -36,12 +37,13 @@ export function ListForm({
   const [state, dispatch, pending] = useActionState<FormState, FormData>(
     (previous, form) => runListAction(() => action(previous, form)), {},
   );
+  const onSubmit = useFormMove(pending);
   const t = useTranslations("lists");
   useEffect(() => {
     if (state.status === "saved") toast(t("saved"));
   }, [state, t]);
   return (
-    <form action={dispatch} onReset={(event) => event.preventDefault()} data-move={move} className={cn("flex flex-col gap-3", className)}>
+    <form action={dispatch} onSubmit={onSubmit} onReset={(event) => event.preventDefault()} data-move={move} className={cn("flex flex-col gap-3", className)}>
       {children}
       <Button type="submit" variant={variant} disabled={pending}>{pending ? t("saving") : label}</Button>
       <FormFeedback error={state.error} />

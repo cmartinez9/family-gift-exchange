@@ -6,6 +6,7 @@ import {Button, type ButtonVariant} from "@/components/ui/button";
 import {cn} from "@/components/ui/cn";
 import type {IconName} from "@/components/ui/icon";
 import {haptic} from "@/components/ui/motion/haptic";
+import {useFormMove} from "@/components/ui/motion/page-motion";
 import {Screen} from "@/components/ui/screen";
 import {toast} from "@/components/ui/toast";
 import type {FormState} from "./actions";
@@ -70,6 +71,7 @@ export function FormScreen({action, label, icon = "arrow", top, children, back, 
 }) {
   const [state, submit, pending] = useActionState(action, {});
   const id = useId();
+  const onSubmit = useFormMove(pending);
   useEffect(() => {
     if (!state.feedback) return;
     haptic("success");
@@ -84,7 +86,7 @@ export function FormScreen({action, label, icon = "arrow", top, children, back, 
       {after}
     </>}>
       {top}
-      <form id={id} action={submit} data-move={move} className="flex flex-col gap-3 px-edge pt-6 pb-6">
+      <form id={id} action={submit} onSubmit={onSubmit} data-move={move} className="flex flex-col gap-3 px-edge pt-6 pb-6">
         {children}
         {state.error && <ErrorBlock title={state.error} />}
         {feedback === "inline" && state.feedback && <p role="status" className="text-body font-semibold">{state.feedback}</p>}

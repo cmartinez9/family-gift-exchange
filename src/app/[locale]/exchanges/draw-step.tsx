@@ -5,6 +5,7 @@ import {Fragment, useActionState, useEffect, useLayoutEffect, type ReactNode} fr
 import {ErrorBlock} from "@/components/ui/blocks";
 import {Button} from "@/components/ui/button";
 import {haptic} from "@/components/ui/motion/haptic";
+import {useFormMove} from "@/components/ui/motion/page-motion";
 import {Screen} from "@/components/ui/screen";
 import {manage, type FormState} from "./actions";
 
@@ -17,6 +18,7 @@ export function DrawStep({exchangeId, version, drawn, canDraw, check, sealed}: {
   const t = useTranslations("draw");
   const [state, submit, pending] = useActionState(
     (previous: FormState, data: FormData) => manage(exchangeId, {kind: "draw", expectedVersion: version}, previous, data), {});
+  const onSubmit = useFormMove(pending);
   // the sealed screen replaces the check in place: open it at its heading, not where the check was scrolled,
   // before it is drawn, so it steps in from the top
   useLayoutEffect(() => {
@@ -32,7 +34,7 @@ export function DrawStep({exchangeId, version, drawn, canDraw, check, sealed}: {
   return (
     <Screen key="check" back={`/family`} name={t(canDraw ? "ready" : "setup.notReadyTitle")} actions={<>
       {state.error && <ErrorBlock title={state.error} />}
-      <form action={submit} data-move="step" className="flex flex-col">
+      <form action={submit} onSubmit={onSubmit} data-move="step" className="flex flex-col">
         <Button type="submit" icon={canDraw ? "shuffle" : undefined} disabled={!canDraw || pending}
           onClick={() => haptic("firm")}>{t("drawNames")}</Button>
       </form>
