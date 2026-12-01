@@ -27,7 +27,7 @@ export function yarnPaint(fill: string): string {
   return YARN_PAINT[fill] ?? fill;
 }
 
-/** True when stitches of this colour are shaded one by one, so each needs its own path. */
+/** Shaded yarn needs a separate bounding box per stitch, even when instances share one path. */
 export function isShaded(fill: string): boolean {
   return fill in YARN_PAINT;
 }
