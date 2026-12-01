@@ -85,6 +85,9 @@ for (const locale of ["en", "es"] as const) {
         if (phone.fits) expect(resting.overflow, "a screen that fits does not scroll").toBeLessThanOrEqual(1);
         await save(page, `${slug}-${step}`);
 
+        // The old step's viewport effect must finish unmounting before the new field takes focus.
+        await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition") &&
+          !document.documentElement.hasAttribute("data-move"));
         await field.focus();
         await expect(page.locator("html")).toHaveAttribute("data-fit-viewport", "");
         await setVisualViewport(page, phone.keyboard);
@@ -156,6 +159,7 @@ test("keyboard dismissal releases the fit viewport lock after rotation", async (
   await page.setViewportSize({width: 402, height: 790});
   await page.goto("/en/start");
   const field = page.getByLabel(en.auth.organizerInvite, {exact: true});
+  await expect(field).toBeEnabled();
   await field.focus();
   await setVisualViewport(page, 443);
   await expect(page.locator("html")).toHaveAttribute("data-fit-viewport", "");

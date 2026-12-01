@@ -50,7 +50,7 @@ export function TextArea({label, hint, className, id, rows = 3, ...rest}: Textar
   );
 }
 
-/** A 56 by 34 switch, ink when on. Neutral means neutral: never pine or gold. */
+/** A 56 by 34 switch, lit ink when on. Neutral means neutral: never pine or gold. */
 export function Switch({checked, onCheckedChange, label, className, disabled}: {
   checked: boolean; onCheckedChange: (checked: boolean) => void; label: string; className?: string; disabled?: boolean;
 }) {
@@ -58,17 +58,17 @@ export function Switch({checked, onCheckedChange, label, className, disabled}: {
     <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn("fge-switch fge-press flex h-[34px] w-14 shrink-0 cursor-pointer items-center rounded-pill p-[3px] transition-colors duration-200",
-        checked ? "bg-ink" : "bg-switch-off", className)}>
-      <span className="fge-knob size-7 rounded-full bg-snow-white" />
+        checked ? "material-ink" : "well bg-switch-off", className)}>
+      <span className="fge-knob size-7 rounded-full bg-snow-white shadow-[0_1px_3px_rgb(40_10_14/0.35)]" />
     </button>
   );
 }
 
-/** A tick: an ink disc with a white check when done, an empty ring when not. */
+/** A tick: a lit ink disc with a white check when done, an empty ring when not. */
 export function Tick({done, size = 32, label}: {done: boolean; size?: number; label?: string}) {
   return (
     <span role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-full", done ? "bg-ink text-snow-white" : "border-[2.5px] border-ink/30")}
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full", done ? "material-ink text-snow-white" : "border-[2.5px] border-ink/30")}
       style={{width: size, height: size}}>
       {done && <Icon name="check" size={Math.round(size * 0.6)} strokeWidth={3} />}
     </span>

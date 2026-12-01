@@ -311,7 +311,7 @@ function QuestionCard({question, name, onAskAnother}: {question: Outgoing; name?
     return (
       <Card className="flex flex-col gap-3" data-question="waiting">
         <div className={cn("flex items-start gap-3.5", stackRow)}>
-          <IconDisc icon="message" className="bg-pine" />
+          <IconDisc icon="message" tone="pine" />
           <div className={cn("flex min-w-0 flex-col", stackWords)}>
             <p className="text-card-title">{name ? t("person.sentTo", {name}) : t("person.sentToAnonymous")}</p>
             <p className="text-body text-muted-ink">{t("person.sentHint")}</p>

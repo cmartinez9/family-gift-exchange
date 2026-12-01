@@ -97,6 +97,7 @@ test("content passes under the ground at the status bar and ends clear of the ta
   await page.setViewportSize({width: 402, height: 874});
   await page.goto("/dev/design");
   await expect(page.getByRole("navigation", {name: "Tabs", exact: true})).toBeVisible();
+  await expect(page.locator(".fge-status-edge > .fge-status-fade").first()).toBeAttached();
   await page.evaluate(() => {
     document.documentElement.style.setProperty("--safe-top", "62px");
     document.documentElement.style.setProperty("--safe-bottom", "34px");
@@ -105,21 +106,23 @@ test("content passes under the ground at the status bar and ends clear of the ta
   const measure = () => page.evaluate(() => {
     const edge = document.querySelector(".fge-status-edge")!;
     const style = getComputedStyle(edge);
-    const fade = getComputedStyle(edge, "::after");
+    const fade = getComputedStyle(edge.querySelector(".fge-status-fade")!);
     // the gallery also shows a demo bar inside the page; the real one is the shared layout's
     const bar = document.querySelector("nav.fge-tabbar[aria-label='Tabs']")!.getBoundingClientRect();
     return {
       top: edge.getBoundingClientRect().top, height: edge.getBoundingClientRect().height, z: Number(style.zIndex),
-      ground: style.backgroundColor, fadeHeight: parseFloat(fade.height), fadeOpacity: Number(fade.opacity),
+      ground: style.backgroundColor, pageGround: getComputedStyle(document.body).backgroundColor,
+      fadeHeight: parseFloat(fade.height), fadeOpacity: Number(fade.opacity),
       bar: {bottom: innerHeight - bar.bottom, height: bar.height, left: bar.left, top: bar.top},
       main: document.querySelector("main")!.getBoundingClientRect().bottom,
     };
   });
   let result = await measure();
   // the ground covers the status bar on top of the page; at rest its fade is off, so the first row is crisp
-  expect(result).toMatchObject({top: 0, height: 62, ground: "rgb(200, 32, 47)", fadeHeight: 16, fadeOpacity: 0});
+  expect(result).toMatchObject({top: 0, height: 62, fadeHeight: 16, fadeOpacity: 0});
+  expect(result.ground).toBe(result.pageGround);
   expect(result.z).toBeGreaterThan(10);
-  // the tab bar is where it was: an ink pill, 72px, 26px above the home indicator's strip, 16px in
+  // the tab bar keeps its placement: 72px, 26px above the home indicator's strip, 16px in
   expect(result.bar).toMatchObject({bottom: 60, height: 72, left: 16});
   // once scrolled, the fade shows; at the end of the page, the last of it ends clear of the tab bar
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

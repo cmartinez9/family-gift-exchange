@@ -10,8 +10,8 @@ import {haptic} from "./motion/haptic";
 export const PIN_LENGTH = 4;
 
 /**
- * Four 64 by 76px slots. A filled slot is white with a stitched red dot that pops in.
- * A refused PIN rings the slots gold and shakes them once.
+ * PIN slots; visual treatment: design/DESIGN.md#inputs.
+ * `shakeKey` retriggers refusal feedback even when `bad` stays true.
  */
 export function PinSlots({filled, bad = false, shakeKey, label}: {
   filled: number; bad?: boolean; shakeKey?: number; label: string;
@@ -33,7 +33,7 @@ export function PinSlots({filled, bad = false, shakeKey, label}: {
         const on = index < filled;
         return (
           <span key={index} data-filled={on} data-bad={bad && on}
-            className={cn("fge-slot flex h-[76px] w-16 items-center justify-center rounded-pin-slot", on ? "bg-snow-white" : "bg-pin-slot-red")}>
+            className={cn("fge-slot flex h-[76px] w-16 items-center justify-center rounded-pin-slot", on ? "material-cream" : "bg-pin-slot-red shadow-[inset_0_2px_4px_rgb(40_0_8/0.35)]")}>
             <span className="fge-slot-dot"><KnitSvg bitmap={MOTIFS.dot} cell={8} colors={{"#": "var(--color-sweater-red)"}} /></span>
           </span>
         );
@@ -48,7 +48,7 @@ export function Keypad({onDigit, onDelete, deleteLabel, left, disabled = false}:
 }) {
   const key = (digit: string) => (
     <button key={digit} type="button" disabled={disabled} onClick={() => onDigit(digit)}
-      className="fge-press flex h-16 flex-1 cursor-pointer items-center justify-center rounded-key bg-white/14 text-keypad text-snow-white">
+      className="fge-press flex h-16 flex-1 cursor-pointer items-center justify-center rounded-key bg-white/14 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] text-keypad text-snow-white">
       {digit}
     </button>
   );

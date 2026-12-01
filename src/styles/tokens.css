@@ -2,7 +2,7 @@
 @import "./ui.css" layer(components);
 
 /*
- * Sweater Weather: the design tokens.
+ * The good sweater: the design tokens.
  * Token ownership and drift checks: docs/architecture.md#design-system.
  * Custom-property namespaces:
  *   colors      --color-<name>             typography  --text-<role>, --text-<role>--line-height, --text-<role>--font-weight
@@ -20,97 +20,99 @@
 }
 
 @theme {
-  /* The ground and the three yarns */
-  --color-sweater-red: #C8202F;
-  --color-pin-slot-red: #9C1525;
-  --color-pine: #12573A;
+  /* The wool ground and the three yarns */
+  --color-sweater-red: #A9182B;
+  --color-pin-slot-red: #7E0F1F;
+  --color-pine: #0E4A31;
   --color-pine-tone: #1A6646;
   --color-gold: #EDB43E;
-  --color-yarn-white: #FFF8EF;
+  --color-yarn-white: #FFF7EC;
   --color-snow-white: #FFFFFF;
-  --color-oat-rose: #EADBD7;
+  --color-oat-rose: #EBDCD7;
 
   /* Ink and the rest */
-  --color-ink: #1B1416;
-  --color-muted-ink: #5F5456;
-  --color-gold-ink: #4A3512;
+  --color-ink: #23171A;
+  --color-muted-ink: #6A5A57;
+  --color-gold-ink: #4A3410;
   --color-pale-pine: #D3E6DC;
+  --color-oxblood: #3E0B16;
   --color-danger: #A61B29;
-  --color-line: #EADFCD;
-  --color-on-ground: rgba(255, 255, 255, 0.16);
+  --color-line: #E9DAC6;
+  --color-on-ground: rgba(255, 246, 236, 0.15);
   --color-sheet-scrim: rgba(40, 6, 10, 0.55);
   --color-budget-track: #E6DCCB;
-  --color-switch-off: #D9CFC9;
+  --color-switch-off: #DDD1C9;
 
-  /* The yarn blocks */
-  --color-card-info: #FFF8EF;
-  --color-card-next: #EDB43E;
-  --color-card-mine: #12573A;
-  --color-card-taken: #EADBD7;
-  --color-card-track: #F2E7D5;
-  --color-card-track-next: #DBA533;
-  --color-card-track-mine: #2A6A4E;
-  --color-card-track-taken: #E0CFCA;
+  /* The felt panels: each card's lit top face */
+  --color-card-info: #FFFBF5;
+  --color-card-next: #F4C35A;
+  --color-card-mine: #186343;
+  --color-card-taken: #F1E5E1;
+  --color-card-track: #F0E3D1;
+  --color-card-track-next: #D69B2C;
+  --color-card-track-mine: #1C6345;
+  --color-card-track-taken: #DCC8C2;
 
   /* Existing names, mapped onto the ground so unstyled screens read white on red */
-  --color-background: #C8202F;
+  --color-background: #A9182B;
   --color-foreground: #FFFFFF;
 
-  /* Type: Rubik, one scale */
-  --font-sans: var(--font-rubik), Rubik, system-ui, sans-serif;
+  /* Type: Familjen Grotesk, one scale */
+  --font-sans: var(--font-familjen), "Familjen Grotesk", system-ui, sans-serif;
 
-  --text-title: 36px;
+  --text-title: 34px;
   --text-title--line-height: 38px;
-  --text-title--letter-spacing: -0.02em;
-  --text-title--font-weight: 800;
+  --text-title--letter-spacing: -0.03em;
+  --text-title--font-weight: 700;
   --text-sheet-title: 28px;
   --text-sheet-title--line-height: 32px;
-  --text-sheet-title--letter-spacing: -0.01em;
-  --text-sheet-title--font-weight: 800;
+  --text-sheet-title--letter-spacing: -0.02em;
+  --text-sheet-title--font-weight: 700;
   --text-section: 22px;
   --text-section--line-height: 27px;
-  --text-section--font-weight: 800;
+  --text-section--letter-spacing: -0.01em;
+  --text-section--font-weight: 700;
   --text-card-title: 20px;
   --text-card-title--line-height: 26px;
-  --text-card-title--font-weight: 800;
+  --text-card-title--font-weight: 700;
   --text-item-title: 20px;
   --text-item-title--line-height: 26px;
-  --text-item-title--font-weight: 700;
+  --text-item-title--font-weight: 600;
   --text-button: 20px;
   --text-button--line-height: 26px;
-  --text-button--font-weight: 700;
+  --text-button--font-weight: 600;
   --text-lead: 19px;
   --text-lead--line-height: 27px;
   --text-lead--font-weight: 400;
   --text-row-title: 19px;
   --text-row-title--line-height: 27px;
-  --text-row-title--font-weight: 700;
+  --text-row-title--font-weight: 600;
   --text-body: 18px;
   --text-body--line-height: 25px;
-  --text-body--font-weight: 500;
+  --text-body--font-weight: 400;
   --text-body-strong: 18px;
   --text-body-strong--line-height: 25px;
-  --text-body-strong--font-weight: 700;
+  --text-body-strong--font-weight: 600;
   --text-tab: 17px;
   --text-tab--line-height: 22px;
   --text-tab--font-weight: 500;
   --text-label: 13px;
   --text-label--line-height: 16px;
-  --text-label--letter-spacing: 0.06em;
-  --text-label--font-weight: 800;
+  --text-label--letter-spacing: 0.1em;
+  --text-label--font-weight: 700;
   --text-keypad: 30px;
   --text-keypad--line-height: 32px;
-  --text-keypad--font-weight: 500;
+  --text-keypad--font-weight: 400;
 
   /* Radii */
   --radius-pill: 999px;
   --radius-sheet: 34px;
-  --radius-card: 32px;
-  --radius-item: 28px;
+  --radius-card: 26px;
+  --radius-item: 22px;
   --radius-key: 24px;
   --radius-track: 22px;
   --radius-pin-slot: 22px;
-  --radius-picture: 18px;
+  --radius-picture: 14px;
   --radius-app-icon: 13px;
 
   /* Spacing: a 4px base and one 20px edge */
@@ -134,17 +136,50 @@
 }
 
 :root {
-  /* The yarn blocks, bound to the Paper tokens */
-  --card-info: #FFF8EF;
-  --card-next: #EDB43E;
-  --card-mine: #12573A;
-  --card-taken: #EADBD7;
-  --card-track: #F2E7D5;
-  --card-track-next: #DBA533;
-  --card-track-mine: #2A6A4E;
-  --card-track-taken: #E0CFCA;
-  --card-radius: 32px;
-  --card-radius-item: 28px;
+  /*
+   * The felt panels, bound to the Paper tokens: each card is lit from the top, so it runs from its top face
+   * (--card-*) down to its shade (--card-*-low).
+   */
+  --card-info: #FFFBF5;
+  --card-info-low: #F8EDDF;
+  --card-next: #F4C35A;
+  --card-next-low: #E6A936;
+  --card-mine: #186343;
+  --card-mine-low: #0F4A31;
+  --card-taken: #F1E5E1;
+  --card-taken-low: #E6D5CF;
+  --card-track: #F0E3D1;
+  --card-track-next: #D69B2C;
+  --card-track-mine: #1C6345;
+  --card-track-taken: #DCC8C2;
+  --card-radius: 26px;
+  --card-radius-item: 22px;
+
+  /*
+   * The wool ground: a stockinette knit (one faint V of two leaves per 10px stitch) lit from the top. Red on
+   * almost every screen, pine for what only you may see (below). The knit is barely there: 5% white leaves.
+   */
+  --wool-leaf-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='9.2' viewBox='0 0 10 9.2'%3E%3Cpath d='M0.4 -0.2Q-0.2 6.0 4.7 9.9Q5.3 3.7 0.4 -0.2ZM9.6 -0.2Q4.7 3.7 5.3 9.9Q10.2 6.0 9.6 -0.2Z' fill='rgba%28255,255,255,0.05%29'/%3E%3C/svg%3E");
+  --wool-leaf-pine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='9.2' viewBox='0 0 10 9.2'%3E%3Cpath d='M0.4 -0.2Q-0.2 6.0 4.7 9.9Q5.3 3.7 0.4 -0.2ZM9.6 -0.2Q4.7 3.7 5.3 9.9Q10.2 6.0 9.6 -0.2Z' fill='rgba%28140,230,185,0.07%29'/%3E%3C/svg%3E");
+  --wool-red-top: #B41C30;
+  --wool-red-low: #8E1428;
+  --wool-red-light: rgba(232, 64, 78, 0.45);
+  --wool-pine-top: #135C3E;
+  --wool-pine-low: #093624;
+  --wool-pine-light: rgba(60, 160, 110, 0.4);
+
+  /* the lit materials: ink (in-card actions, picked chips, toasts) and cream (the big action, the tab lens) */
+  --ink-top: #3C2A2E;
+  --ink-low: #1F1517;
+  --cream-top: #FFFDF9;
+  --cream-low: #F2E5D3;
+  /* the yarns' shading (knit-svg.tsx, YarnPaints): light at a stitch's top left, shade at its bottom right */
+  --yarn-white-light: #FFFFFF;
+  --yarn-white-shade: #D9C7B3;
+  --yarn-gold-light: #FFE29A;
+  --yarn-gold-shade: #B97F1E;
+  /* the tab bar: oxblood over the wool */
+  --bar: rgba(46, 8, 15, 0.94);
 
   /* design.json spacing */
   --space-base: 4px;
@@ -210,26 +245,107 @@
   --status-fade: min(var(--safe-top), var(--space-status-fade));
 }
 
+/*
+ * The ground under a screen: red, or pine for what only you may see. A screen (main[data-ground]) and anything
+ * else marked with a ground, such as the reveal's pine dye, reads its own wool and its own shade; the page
+ * around the column follows the screen showing.
+ */
+:root,
+[data-ground] {
+  --ground-top: var(--wool-red-top);
+  --ground: var(--color-sweater-red);
+  --ground-low: var(--wool-red-low);
+  --ground-light: var(--wool-red-light);
+  --ground-pine: 0;
+  --ground-leaf: var(--wool-leaf-red);
+  --wool: var(--wool-red);
+  /* the warm shadow lifted things cast on the ground, as r g b */
+  --shade: 58 4 14;
+}
+:root:has(main[data-ground="pine"]),
+[data-ground="pine"] {
+  --ground-top: var(--wool-pine-top);
+  --ground: var(--color-pine);
+  --ground-low: var(--wool-pine-low);
+  --ground-light: var(--wool-pine-light);
+  --ground-pine: 1;
+  --ground-leaf: var(--wool-leaf-pine);
+  --wool: var(--wool-pine);
+  --shade: 2 30 18;
+}
+:root,
+[data-ground] {
+  /* Transparent light and shade over --ground-top: the same material can ride on the status
+   * edge's interpolating base colour. At 75% opacity these stops resolve to the approved wool tones. */
+  --wool-red: var(--wool-leaf-red),
+    radial-gradient(130% 480px at 50% 0, var(--wool-red-light), transparent 70%),
+    linear-gradient(180deg, transparent 0, rgb(165.333333 22.666667 41.333333 / 0.75) 480px,
+      rgb(129.333333 17.333333 37.333333 / 0.75) var(--wool-height, 100lvh));
+  --wool-pine: var(--wool-leaf-pine),
+    radial-gradient(130% 480px at 50% 0, var(--wool-pine-light), transparent 70%),
+    linear-gradient(180deg, transparent 0, rgb(12.333333 68 44.666667 / 0.75) 480px,
+      rgb(5.666667 41.333333 27.333333 / 0.75) var(--wool-height, 100lvh));
+  --wool-size: 10px 9.2px, 100% var(--wool-height, 100lvh), 100% var(--wool-height, 100lvh);
+
+  /* Shadows (design.json shadows): every lifted thing is lit along its top lip and casts a soft shadow tinted by the ground */
+  --shadow-felt: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(var(--shade) / 0.28), 0 14px 28px -14px rgb(var(--shade) / 0.7);
+  --shadow-felt-gold: inset 0 1px 0 rgb(255 240 200 / 0.9), 0 1px 2px rgb(var(--shade) / 0.28), 0 14px 28px -14px rgb(var(--shade) / 0.7);
+  --shadow-felt-dark: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(var(--shade) / 0.35), 0 14px 28px -14px rgb(var(--shade) / 0.75);
+  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 1), 0 1px 2px rgb(var(--shade) / 0.3), 0 12px 24px -12px rgb(var(--shade) / 0.75);
+  --shadow-ink: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 6px 14px -6px rgb(20 2 6 / 0.55);
+  --shadow-well: inset 0 1px 2px rgb(80 34 10 / 0.14), inset 0 -1px 0 rgb(255 255 255 / 0.6);
+  --shadow-picture: 0 1px 2px rgb(60 20 10 / 0.18);
+  --shadow-bar: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 18px 34px -14px rgb(25 0 6 / 0.85);
+  --shadow-lens: inset 0 1px 0 rgb(255 255 255 / 1), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-sheet: inset 0 1px 0 rgb(255 255 255 / 1), 0 -20px 50px -20px rgb(60 0 10 / 0.5);
+  /* knitting stands a little off whatever it is knitted on */
+  --yarn-lift: drop-shadow(0 1.2px 0.6px rgb(var(--shade) / 0.6)) drop-shadow(0 3px 4px rgb(var(--shade) / 0.28));
+}
+
+/* The lit materials, as utilities so states can switch them (disabled:, peer-checked:). */
+@utility material-ink {
+  background-color: var(--color-ink);
+  background-image: linear-gradient(180deg, var(--ink-top) 0%, var(--ink-low) 100%);
+  box-shadow: var(--shadow-ink);
+}
+@utility material-cream {
+  background-color: var(--color-yarn-white);
+  background-image: linear-gradient(180deg, var(--cream-top) 0%, var(--cream-low) 100%);
+  box-shadow: var(--shadow-raised);
+}
+@utility material-pine {
+  background-color: var(--color-pine);
+  background-image: linear-gradient(180deg, var(--card-mine) 0%, var(--card-mine-low) 100%);
+  box-shadow: var(--shadow-ink);
+}
+@utility material-on-ground {
+  background-color: var(--color-on-ground);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+/* pressed into the felt: tracks, chips and wells inside a card */
+@utility well {
+  box-shadow: var(--shadow-well);
+}
+
 @layer base {
   html {
-    /* the colour behind the page's edges (ui.css, .fge-status-edge): the ground, pine on a pine screen */
-    --ground: var(--color-sweater-red);
-    background: var(--color-sweater-red);
+    background: var(--ground-top);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     /* the app is the page: scrolling past either end stops there instead of dragging the whole screen */
     overscroll-behavior-y: none;
   }
 
-  /* The app shell: one phone column on the sweater-red ground, clear of the notch and the home indicator */
+  /* The app shell: one phone column on the wool ground, clear of the notch and the home indicator */
   body {
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
     max-width: 480px;
     margin-inline: auto;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background: var(--color-background);
+    background-color: var(--ground-top);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -278,13 +394,8 @@
 
   /*
    * A pine screen is pine to its edges: behind the phone column, past either end, and under the scroll bar,
-   * so only-you never shows the red ground around it.
+   * so only-you never shows the red ground around it. The ground's tokens follow the screen (above).
    */
-  html:has(main[data-ground="pine"]),
-  html:has(main[data-ground="pine"]) body {
-    --ground: var(--color-pine);
-    background: var(--color-pine);
-  }
 
   /*
    * Going to or from a pine screen, the ground around the column (under the status bar and the home
@@ -368,6 +479,12 @@
   ::selection {
     background: var(--color-gold);
     color: var(--color-ink);
+  }
+
+  /* the caret and native controls take the yarn, not the browser's blue */
+  :root {
+    caret-color: currentColor;
+    accent-color: var(--color-sweater-red);
   }
 
   :focus-visible {

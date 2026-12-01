@@ -167,7 +167,7 @@ export default async function FamilyPage() {
             <section key={group.id ?? "none"} aria-label={group.name} className={index ? "border-t-[1.5px] border-line pt-3" : undefined}>
               {group.id ? (
                 <details className="group/house">
-                  <summary className="fge-press flex min-h-12 cursor-pointer list-none items-center gap-2 text-body font-extrabold text-muted-ink [&::-webkit-details-marker]:hidden">
+                  <summary className="fge-press flex min-h-12 cursor-pointer list-none items-center gap-2 text-body font-bold text-muted-ink [&::-webkit-details-marker]:hidden">
                     <span className="flex-1">{group.name}</span>
                     <Icon name="pencil" size={18} />
                   </summary>
@@ -178,7 +178,7 @@ export default async function FamilyPage() {
                     <FamilyForm action={updateHousehold.bind(null, group.id, true)} label={t("remove", {name: group.name})} variant="soft" />
                   </div>
                 </details>
-              ) : <p className="flex min-h-12 items-center text-body font-extrabold text-muted-ink">{group.name}</p>}
+              ) : <p className="flex min-h-12 items-center text-body font-bold text-muted-ink">{group.name}</p>}
               <ul className="fge-rows flex flex-col">{group.members.map(memberRow)}</ul>
             </section>
           ))}

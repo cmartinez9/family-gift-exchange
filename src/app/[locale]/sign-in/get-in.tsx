@@ -173,7 +173,7 @@ export function FaceIdOffer({next, steps, help}: {next: string; steps: boolean; 
       </div>
       <div className="px-edge pt-2">
         <Card tone="next" className="px-6 pt-[26px] pb-3">
-          <span aria-hidden="true" className="flex size-20 items-center justify-center rounded-full bg-ink text-snow-white">
+          <span aria-hidden="true" className="flex size-20 items-center justify-center rounded-full material-ink text-snow-white">
             <Icon name="faceid" size={44} strokeWidth={1.8} />
           </span>
           <h1 className="pt-[18px] text-title">{t("title")}</h1>
@@ -519,7 +519,8 @@ export function CodeEntry({familyId, backHref, sender, organizer, names}: {
       <PageTitle title={t("title")} lead={t("lead")} />
       <form className="flex flex-col gap-3 px-edge pt-6" onSubmit={(event) => {
         event.preventDefault();
-        const submitted = code;
+        // A person can type into the server-rendered field before React hydrates it.
+        const submitted = String(new FormData(event.currentTarget).get("code")).trim().toUpperCase();
         const request = ++version.current;
         start(async () => {
           const response = await tryAuthAction(() => previewCode(familyId, submitted));

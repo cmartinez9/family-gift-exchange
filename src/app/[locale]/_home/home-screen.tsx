@@ -115,7 +115,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
         {closed && (
           <AppLink href={`/exchanges/${closed.id}`} transition="push" className="fge-press block rounded-card" data-season="closed">
             <Card as="span" className={cn("flex-row items-center gap-3.5 py-5 pr-4 pl-4", stackRow)}>
-              <IconDisc icon="gift" className="bg-pine" />
+              <IconDisc icon="gift" tone="pine" />
               <span className={cn("flex min-w-0 flex-1 flex-col", stackWords)}>
                 <span className="text-card-title">{wrap("wrapTitle")}</span>
                 <span className="text-body text-muted-ink">{wrap("wrapLead", {name: closed.name})}</span>
@@ -182,7 +182,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
               {getting.length > 0 && (
                 <li>
                   <AppLink href="/lists/getting" transition="push" className="fge-press block rounded-[24px]">
-                    <ListRow as="span" lead={<IconDisc icon="gift" className="bg-pine" />} title={lists("getting")}
+                    <ListRow as="span" lead={<IconDisc icon="gift" tone="pine" />} title={lists("getting")}
                       sub={lists("gettingSummary", {count: getting.length, wrapped})} trail={<Chevron />} className="min-h-[76px]" />
                   </AppLink>
                 </li>

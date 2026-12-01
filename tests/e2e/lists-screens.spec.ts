@@ -365,11 +365,8 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     const puzzle = page.getByRole("article", {name: "Dinosaur puzzle"});
     await puzzle.getByRole("button", {name: lists.claim}).click();
     await expect(puzzle.getByText(lists.mine)).toBeVisible();
-    await page.waitForTimeout(250);
-    const tag = await puzzle.locator("[data-claim-tag]").evaluate((element) => ({
-      opacity: getComputedStyle(element).opacity, transform: getComputedStyle(element).transform,
-    }));
-    expect(Number(tag.opacity)).toBeGreaterThan(0.9);
+    // Wait for the rendered fade to finish rather than sampling between animation frames.
+    await expect(puzzle.locator("[data-claim-tag]")).toHaveCSS("opacity", "1");
     const arrival = await page.locator(".fge-arrive > *").first().evaluate((element) => getComputedStyle(element).animationName);
     expect(arrival).toBe("none");
     await shoot(page, "reduced-motion-claimed");

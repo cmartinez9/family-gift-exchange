@@ -134,7 +134,7 @@ export function Sheet({open, onClose, title, closeLabel, children, className}: {
   return (
     <dialog ref={dialog} aria-labelledby={titleId} className={cn("fge-sheet-dialog", className)} data-sheet="">
       <div ref={scrim} className="absolute inset-0 bg-sheet-scrim" onClick={() => requestClose()} data-scrim="" />
-      <div ref={body} className="fge-sheet fge-sheet-body absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-24px)] flex-col rounded-t-sheet bg-yarn-white text-ink"
+      <div ref={body} className="fge-sheet fge-sheet-body absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-24px)] flex-col rounded-t-sheet bg-yarn-white text-ink shadow-[var(--shadow-sheet)]"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
         <div data-grabber="" className="flex cursor-grab justify-center pt-2 pb-1">
           <span className="h-[5px] w-10 rounded-[3px] bg-ink/22" />

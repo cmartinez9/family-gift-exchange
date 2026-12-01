@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import sharp from "sharp";
 import {expect, test, type Page} from "@playwright/test";
 
 // The design gallery runs under `next dev` (see playwright.config.ts): it is development only.
@@ -39,6 +40,120 @@ test.describe("the design gallery", () => {
     expect(errors).toEqual([]);
   });
 
+  test("finished knitting releases its animation effects and leaves every stitch visible", async ({page}) => {
+    await page.emulateMedia({reducedMotion: "no-preference"});
+    await open(page);
+    await page.getByRole("button", {name: "Knit them again", exact: true}).click();
+    const word = page.locator("#stitched [data-stitched='knit']").first();
+    const count = await word.evaluate((element) => {
+      const animations = element.getAnimations({subtree: true});
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      return animations.length;
+    });
+    expect(count).toBeGreaterThan(0);
+    await expect(word.locator("path").first()).toHaveCSS("opacity", "0");
+    await word.evaluate(async (element) => {
+      const animations = element.getAnimations({subtree: true});
+      for (const animation of animations) {
+        animation.play();
+        animation.finish();
+      }
+      await Promise.all(animations.map((animation) => animation.finished));
+    });
+    await expect.poll(() => word.evaluate((element) => element.getAnimations({subtree: true}).length)).toBe(0);
+    expect(await word.locator("path").evaluateAll((stitches) => stitches.every((stitch) => getComputedStyle(stitch).opacity === "1"))).toBe(true);
+  });
+
+  test("the step bar interpolates yarn colour and shading with the original stagger", async ({page}, info) => {
+    await page.emulateMedia({reducedMotion: "no-preference"});
+    await open(page);
+    const bar = page.locator('[data-step-bar="gallery"]');
+    const finished = bar.locator(".fge-strip").nth(1);
+    await finished.scrollIntoViewIfNeeded();
+    await finished.evaluate(element => {
+      const stitch = element.querySelector(".fge-ss")!;
+      getComputedStyle(stitch).getPropertyValue("fill");
+      element.setAttribute("data-knitting", "true");
+      element.setAttribute("data-state", "done");
+      getComputedStyle(stitch).getPropertyValue("fill");
+      element.getAnimations({subtree: true}).forEach(animation => animation.pause());
+    });
+    await bar.evaluate(element => Promise.all(element.getAnimations({subtree: true}).map(animation => animation.ready)));
+    const timings = await finished.locator(".fge-ss").evaluateAll(stitches => stitches.map(element => {
+      const style = getComputedStyle(element);
+      return {duration: parseFloat(style.transitionDuration) * 1000,
+        delay: parseFloat(style.transitionDelay) * 1000, easing: style.transitionTimingFunction};
+    }));
+    expect(timings).toHaveLength(24);
+    for (const [index, timing] of timings.entries()) {
+      expect(timing.duration).toBe(180);
+      expect(timing.delay).toBeCloseTo(index * 14);
+      expect(timing.easing).toBe("linear");
+    }
+    const fills = await finished.locator(".fge-ss").last().evaluate(async element => {
+      const animation = element.getAnimations().find(animation =>
+        animation instanceof CSSTransition && animation.transitionProperty === "fill")!;
+      const fills: string[] = [];
+      for (const time of [0, 90, 180]) {
+        animation.currentTime = Number(animation.effect!.getTiming().delay) + time;
+        await new Promise(requestAnimationFrame);
+        fills.push(getComputedStyle(element).fill);
+      }
+      return fills;
+    });
+    expect(new Set(fills).size).toBe(3);
+    expect(fills.every(fill => /^rgba?\(/.test(fill))).toBe(true);
+    expect(fills.at(-1)).toBe("rgb(255, 247, 236)");
+    const shade = await finished.locator(".fge-ss-white").last().evaluate(async element => {
+      const animation = element.getAnimations()[0];
+      const timing = animation.effect!.getTiming();
+      const opacities: number[] = [];
+      for (const time of [0, 90, 180]) {
+        animation.currentTime = Number(timing.delay) + time;
+        await new Promise(requestAnimationFrame);
+        opacities.push(Number(getComputedStyle(element).opacity));
+      }
+      return {duration: timing.duration, easing: timing.easing, opacities};
+    });
+    expect(shade).toEqual({duration: 180, easing: "linear", opacities: [0, 0.5, 1]});
+    await finished.evaluate(async element => {
+      element.getAnimations({subtree: true}).forEach(animation => {
+        animation.currentTime = Number(animation.effect!.getTiming().delay) + 90;
+      });
+      await new Promise(requestAnimationFrame);
+      const svg = element as SVGSVGElement;
+      svg.style.width = "360px";
+      svg.style.height = "55px";
+      svg.style.flex = "none";
+      const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      background.setAttribute("data-test-background", "");
+      background.setAttribute("width", "100%");
+      background.setAttribute("height", "100%");
+      background.setAttribute("fill", "black");
+      svg.prepend(background);
+    });
+    const black = await finished.screenshot({scale: "css"});
+    await finished.locator("[data-test-background]").evaluate(element => element.setAttribute("fill", "white"));
+    const white = await finished.screenshot({scale: "css"});
+    const pixel = (buffer: Buffer) => sharp(buffer).extract({left: 7, top: 41, width: 1, height: 1}).removeAlpha().raw().toBuffer();
+    expect(await pixel(black)).toEqual(await pixel(white));
+    await finished.evaluate(element => {
+      element.querySelector("[data-test-background]")!.remove();
+      element.removeAttribute("style");
+    });
+    await bar.evaluate(element => element.getAnimations({subtree: true}).forEach(animation => animation.finish()));
+    await expect(finished.locator(".fge-ss").first()).toHaveCSS("opacity", "1");
+    await expect(finished.locator(".fge-ss-white").first()).toHaveCSS("opacity", "1");
+    await bar.screenshot({path: info.outputPath("step-bar-shaded.png")});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await page.getByRole("button", {name: "Next step", exact: true}).click();
+    await expect(bar.locator(".fge-strip").nth(1)).toHaveAttribute("data-state", "done");
+    expect(await bar.evaluate(element => element.getAnimations({subtree: true}).length)).toBe(0);
+  });
+
   test("honours reduced motion: words appear without knitting and the gift opens at once", async ({page}) => {
     await page.emulateMedia({reducedMotion: "reduce"});
     await open(page);
@@ -63,7 +178,7 @@ test.describe("the design gallery", () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await expect(reveal.getByRole("heading", {name: "Keep holding"})).toBeVisible();
-    await page.waitForTimeout(600);
+    await expect.poll(() => reveal.locator(".fge-kr[data-gone='true']").count()).toBeGreaterThan(0);
     await page.mouse.up();
     const pulled = await reveal.locator(".fge-kr[data-gone='true']").count();
     expect(pulled).toBeGreaterThan(0);
@@ -214,10 +329,10 @@ test.describe("the design gallery", () => {
     await expect(page.getByRole("heading", {level: 1, name: "The design system"})).toBeVisible();
   });
 
-  test("long recipient names fit the pass and its open control still works on narrow phones", async ({page}, info) => {
-    test.setTimeout(60_000);
-    await page.emulateMedia({reducedMotion: "reduce"});
-    for (const width of [195, 300, 320, 390, 412]) {
+  // Each width gets a fresh page: never resize while the previous navigation is still painting.
+  for (const width of [195, 300, 320, 390, 412]) {
+    test(`long recipient names fit the pass and its open control works at ${width}px`, async ({page}, info) => {
+      await page.emulateMedia({reducedMotion: "reduce"});
       await page.setViewportSize({width, height: 844});
       await open(page);
       await page.evaluate(() => document.fonts.ready);
@@ -244,11 +359,10 @@ test.describe("the design gallery", () => {
       else expect(layout.name.bottom).toBeLessThanOrEqual(layout.disc.top);
       // Use the visible chevron, rather than forcing a click through an overlapping name.
       await pass.locator(".size-12").tap();
-      await expect(page).toHaveURL(/\/dev\/design\/push$/);
+      await page.waitForURL(/\/dev\/design\/push$/);
       await expect(page.getByRole("heading", {name: "A pushed page"})).toBeVisible();
-      await page.goto("about:blank");
-    }
-  });
+    });
+  }
 
   for (const width of [320, 390]) {
     test(`keeps the gallery within a ${width}px phone viewport`, async ({page}) => {

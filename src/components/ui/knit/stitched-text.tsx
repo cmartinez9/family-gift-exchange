@@ -44,7 +44,7 @@ export type StitchedTextProps = {
 /**
  * A stitched word: names, numbers and moments only. The SVG is hidden from assistive technology and
  * the real text sits beside it, visually hidden, so the word reads, copies and finds like text.
- * A word with a letter the alphabet has not drawn yet falls back to plain heavy Rubik at the same height.
+ * A word with a letter the alphabet has not drawn yet falls back to plain bold type at the same height.
  */
 export function StitchedText({
   text, cell, color = "var(--color-yarn-white)", knit = false, stepMs = 6, delayMs = 0, as: Tag = "span", className, id,
@@ -52,7 +52,7 @@ export function StitchedText({
   if (!canStitch(text)) {
     const height = 9 * stitchHeight(cell);
     return (
-      <Tag id={id} className={cn("fge-stitched-fallback block font-extrabold uppercase", className)}
+      <Tag id={id} className={cn("fge-stitched-fallback block font-bold uppercase", className)}
         style={{fontSize: height * 0.86, lineHeight: `${height}px`, color, letterSpacing: "0.06em"}} data-stitched="fallback">
         {text}
       </Tag>
@@ -74,12 +74,12 @@ export function StitchedText({
 /**
  * A person's name stitched big, to read at arm's length ("Hand this phone to ROSA"). A long name wraps between
  * its words, never inside one, and a word wider than the column shrinks to fit it. A name with a letter the
- * alphabet has not drawn yet is shown as the reveal shows one: heavy Rubik at the title size, wrapping between words.
+ * alphabet has not drawn yet is shown as the reveal shows one: bold type at the title size, wrapping between words.
  */
 export function StitchedName({text, cell, knit = false, className}: {text: string; cell: number; knit?: boolean; className?: string}) {
   const fit = "max-w-full [&>svg]:h-auto [&>svg]:max-w-full";
   if (!canStitch(text)) {
-    return <span className={cn("block max-w-full text-center text-title font-extrabold uppercase", className)} data-stitched="fallback">{text}</span>;
+    return <span className={cn("block max-w-full text-center text-title font-bold uppercase", className)} data-stitched="fallback">{text}</span>;
   }
   const words = text.trim().split(/\s+/);
   if (words.length === 1) return <StitchedText text={text} cell={cell} knit={knit} className={cn(fit, className)} />;

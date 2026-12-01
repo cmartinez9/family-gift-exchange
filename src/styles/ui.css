@@ -1,9 +1,48 @@
 /*
- * Sweater Weather: component and motion styles that utilities cannot express.
+ * The good sweater: component, material and motion styles that utilities cannot express.
  * Token ownership and design rules: docs/architecture.md#design-system.
  */
 
-/* ---------------- yarn blocks: the colour says what the card is ---------------- */
+/* ---------------- the wool ground: a faint stockinette knit, lit from the top ---------------- */
+.fge-ground {
+  isolation: isolate;
+  background-color: var(--ground-top);
+}
+.fge-ground:not(main, dialog) {
+  background-image: var(--wool);
+  background-size: 10px 9.2px, 100% 100%, 100% 100%;
+}
+/* A screen clips its viewport paint; the reveal's expanding pine dye keeps its own unclipped surface. */
+:is(main, dialog).fge-ground { clip-path: inset(0); }
+.fge-wool-backdrop,
+.fge-wool-paint,
+:is(main, dialog).fge-ground::before {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--ground-top);
+  background-image: var(--wool);
+  background-size: var(--wool-size);
+  /* Reuse the viewport paint when a captured screen moves or changes opacity. */
+  will-change: transform;
+}
+:is(main, dialog).fge-ground::before { content: ""; }
+@media print {
+  .fge-wool-backdrop,
+  .fge-wool-paint,
+  :is(main, dialog).fge-ground::before {
+    display: none;
+  }
+}
+
+/* ---------------- felt panels: the colour says what the card is ---------------- */
+/*
+ * Each card is a felted panel lifted off the wool: lit along its top lip, running from its top face to its
+ * shade, with a soft shadow tinted by the ground under it. No border and no edge band.
+ */
 .fge-card {
   --fg: var(--color-ink);
   --fg-muted: var(--color-muted-ink);
@@ -13,32 +52,113 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--card-info);
+  background-color: var(--card-info);
+  background-image: linear-gradient(180deg, var(--card-info) 0%, var(--card-info-low) 100%);
+  box-shadow: var(--shadow-felt);
   color: var(--fg);
   border-radius: var(--card-radius);
 }
 .fge-card[data-tone="next"] {
   --fg-muted: var(--color-gold-ink);
   --track: var(--card-track-next);
-  --row-line: rgba(27, 20, 22, 0.12);
-  background: var(--card-next);
+  --row-line: rgba(35, 23, 26, 0.12);
+  background-color: var(--card-next);
+  background-image: linear-gradient(180deg, var(--card-next) 0%, var(--card-next-low) 100%);
+  box-shadow: var(--shadow-felt-gold);
 }
+/* pine felt keeps the knit of the wool it is cut from, a size finer */
 .fge-card[data-tone="mine"] {
   --fg: var(--color-snow-white);
   --fg-muted: var(--color-pale-pine);
   --track: var(--card-track-mine);
   --row-line: rgba(255, 255, 255, 0.16);
   --focus: var(--color-yarn-white);
-  background: var(--card-mine);
+  --yarn-lift: drop-shadow(0 1px 0.5px rgb(0 20 10 / 0.6)) drop-shadow(0 2px 3px rgb(0 20 10 / 0.3));
+  background-color: var(--card-mine);
+  background-image: var(--wool-leaf-pine), linear-gradient(180deg, var(--card-mine) 0%, var(--card-mine-low) 100%);
+  background-size: 7px 6.44px, 100% 100%;
+  box-shadow: var(--shadow-felt-dark);
 }
 .fge-card[data-tone="taken"] {
   --track: var(--card-track-taken);
-  --row-line: rgba(27, 20, 22, 0.12);
-  background: var(--card-taken);
+  --row-line: rgba(35, 23, 26, 0.12);
+  background-color: var(--card-taken);
+  background-image: linear-gradient(180deg, var(--card-taken) 0%, var(--card-taken-low) 100%);
 }
 .fge-card[data-size="item"] {
   border-radius: var(--card-radius-item);
 }
+/* ---------------- a screen's own bottom actions: on the wool's low tone, the content fading into it above ---------------- */
+.fge-actions {
+  isolation: isolate;
+}
+.fge-actions-ground {
+  position: absolute;
+  inset: -24px 0 0;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 24px);
+  pointer-events: none;
+}
+/* at the largest text size the actions follow the content, so there is nothing to fade */
+@media (max-width: 299px) {
+  .fge-actions-ground {
+    inset: 0;
+    clip-path: inset(0);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* ---------------- Home's countdown header: the wool, until something scrolls under it ---------------- */
+/*
+ * The header paints the same viewport-aligned wool as the screen, so it is invisible at rest and covers
+ * cards scrolling beneath it. Where it scrolls away with the page (home-header.tsx) there is nothing to cover.
+ */
+.fge-home-header {
+  isolation: isolate;
+  clip-path: inset(calc(-1 * var(--safe-top)) 0 0);
+}
+.fge-home-header::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100lvh;
+  z-index: -1;
+  background-color: var(--ground-top);
+  background-image: var(--wool);
+  background-size: var(--wool-size);
+  will-change: transform;
+  pointer-events: none;
+}
+.fge-home-header[data-scroll-away]::before {
+  display: none;
+}
+@media (max-width: 299px), (max-height: 479px) {
+  .fge-home-header::before {
+    display: none;
+  }
+}
+
+/* ---------------- yarn: every stitch lit from the top left, standing a little off what it is knitted on ---------------- */
+.fge-yarn {
+  filter: var(--yarn-lift);
+}
+
+/* a track is pressed into the felt of its card or sheet; off a card it has no tone, so nothing to press into */
+.fge-card .fge-well,
+.fge-sheet .fge-well {
+  box-shadow: var(--shadow-well);
+}
+/* on the darker felts a light lower lip would read as an outline, so their wells only sink */
+.fge-card[data-tone="mine"] .fge-well {
+  box-shadow: inset 0 1px 2px rgb(0 20 10 / 0.35);
+}
+.fge-card[data-tone="next"] .fge-well {
+  box-shadow: inset 0 1px 2px rgb(80 50 0 / 0.2);
+}
+
 /* The ring is ink on light yarn, so it shows; yarn white on pine and on the ground. */
 .fge-card :focus-visible,
 .fge-sheet :focus-visible {
@@ -70,6 +190,7 @@
 .fge-knit .fge-st {
   transform-box: fill-box;
   transform-origin: 50% 50%;
+  /* Keep the word rewindable until its last stitch finishes, then release every effect together. */
   animation:
     fge-stitch-fade 140ms ease-out both,
     fge-stitch-pop var(--motion-knit-word-pop) var(--ease-pop) both;
@@ -77,6 +198,9 @@
 }
 .fge-knit[data-paused="true"] .fge-st {
   animation-play-state: paused;
+}
+.fge-knit[data-knitted] .fge-st {
+  animation: none;
 }
 @keyframes fge-stitch-fade {
   from { opacity: 0; }
@@ -87,23 +211,30 @@
 .fge-knit .fge-st {
   @variant reduce-motion {
     animation: none;
+    transform: none;
   }
 }
 
 /* ---------------- step bar: a finished strip knits up, 14ms a stitch ---------------- */
 .fge-strip .fge-ss {
-  fill: rgba(255, 248, 239, 0.4);
+  fill: rgba(255, 247, 236, 0.4);
   transition: fill 180ms;
 }
 .fge-strip[data-state="done"] .fge-ss { fill: var(--color-yarn-white); }
 .fge-strip[data-state="now"] .fge-ss { fill: rgba(237, 180, 62, 0.4); }
 .fge-strip[data-state="now"] .fge-ss[data-lit] { fill: var(--color-gold); }
 .fge-strip[data-state="wait"] .fge-ss:not([data-wait]) { fill: transparent; }
-.fge-strip[data-knitting="true"] .fge-ss {
+.fge-ss-shade {
+  transition: opacity 180ms;
+}
+.fge-ss-shade { opacity: 0; }
+.fge-strip[data-state="done"] .fge-ss-white,
+.fge-strip[data-state="now"] .fge-step-stitch[data-lit] .fge-ss-gold { opacity: 1; }
+.fge-strip[data-knitting="true"] :is(.fge-ss, .fge-ss-shade) {
   transition-delay: calc(var(--i) * var(--motion-knit-step));
   transition-timing-function: linear;
 }
-.fge-strip .fge-ss {
+.fge-strip :is(.fge-ss, .fge-ss-shade) {
   @variant reduce-motion {
     transition: none;
   }
@@ -153,7 +284,8 @@
   animation: fge-pop 240ms var(--ease-pop) forwards;
 }
 .fge-slot[data-bad="true"] {
-  box-shadow: inset 0 0 0 3px var(--color-gold);
+  outline: 3px solid var(--color-gold);
+  outline-offset: -3px;
 }
 @keyframes fge-pop {
   from { transform: scale(0.2); opacity: 0; }
@@ -264,35 +396,78 @@
   inset: 0 0 auto;
   z-index: 15;
   height: var(--safe-top);
-  background: var(--ground);
+  background-color: var(--ground-top);
   pointer-events: none;
   view-transition-name: fge-status-edge;
   /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
   transition: background-color var(--motion-page) var(--ease-page);
 }
-.fge-status-edge::after {
+/* Rasterize the light and leaves over the inherited, interpolating base, as the screen does.
+ * An intermediate transparent raster rounds pine's faint leaf alpha again when composited.
+ * The material opacities and the base keep their original transitions. */
+.fge-status-edge::before,
+.fge-status-edge::after,
+.fge-status-fade::before,
+.fge-status-fade::after {
   content: "";
+  position: absolute;
+  inset: 0;
+  background-color: inherit;
+  background-size: var(--wool-size);
+  transition: opacity var(--motion-page) var(--ease-page);
+  pointer-events: none;
+}
+.fge-status-edge::before,
+.fge-status-fade::before {
+  background-image: var(--wool-red);
+  opacity: calc(1 - var(--ground-pine));
+}
+.fge-status-edge::after,
+.fge-status-fade::after {
+  background-image: var(--wool-pine);
+  opacity: var(--ground-pine);
+}
+/* Paint from the viewport origin, including while the small viewport resizes. The mask
+ * supplies the fade's clipping; an extra clip-path would create another captured surface. */
+.fge-status-fade::before,
+.fge-status-fade::after {
+  position: fixed;
+  top: 0;
+  bottom: auto;
+  height: calc(var(--safe-top) + var(--status-fade));
+}
+.fge-status-fade {
+  background-color: var(--ground-top);
   position: absolute;
   inset: 100% 0 auto;
   height: var(--status-fade);
-  background: linear-gradient(to bottom, var(--ground), color-mix(in srgb, var(--ground) 0%, transparent));
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
   opacity: 0;
-  transition: opacity var(--motion-reduced-motion) ease-out;
+  transition:
+    opacity var(--motion-reduced-motion) ease-out,
+    background-color var(--motion-page) var(--ease-page);
 }
-.fge-status-edge[data-scrolled]::after {
+.fge-status-edge[data-scrolled] .fge-status-fade {
   opacity: 1;
 }
-.fge-status-edge::after {
+.fge-status-fade {
   @variant reduce-motion {
-    transition: none;
+    transition: background-color var(--motion-page) var(--ease-page);
   }
 }
 
-/* ---------------- tab bar: tabs crossfade; the white pill springs across ---------------- */
+/* ---------------- tab bar: an oxblood material over the wool; the cream lens springs across ---------------- */
 .fge-tabbar {
   view-transition-name: fge-tabbar;
+  background: var(--bar);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: var(--shadow-bar);
 }
 .fge-tab-pill {
+  background-image: linear-gradient(180deg, var(--cream-top) 0%, var(--cream-low) 100%);
+  box-shadow: var(--shadow-lens);
   transition:
     transform var(--motion-tab-pill) var(--ease-pill),
     width var(--motion-tab-pill) var(--ease-pill);

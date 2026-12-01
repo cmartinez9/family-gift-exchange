@@ -32,7 +32,7 @@ async function removeFamily(familyId: string) {
 
 test("sets up the family, joins by key, switches devices, disputes a session and signs out everywhere", async ({page, browser, browserName}) => {
   // Several sign-ins across three devices can exhaust the default budget on CI WebKit.
-  test.setTimeout(60_000);
+  test.setTimeout(browserName === "webkit" ? 120_000 : 60_000);
   const familyName = `Frostfall ${randomUUID().slice(0, 6)}`;
   const familyId = await startFamily(page, familyName);
   const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
@@ -276,7 +276,7 @@ test("a Spanish member requests a PIN reset and the organizer reads it and share
     await expect(page.getByText("Pino asked for a PIN reset.")).toBeVisible();
     await page.screenshot({path: test.info().outputPath("pin-reset-inbox.png"), fullPage: true});
     // Notices arrive with a short rise and fade; check contrast once they have settled.
-    await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+    await settled(page);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await page.getByRole("button", {name: "Mark as read"}).click();
     await expect(page.getByRole("button", {name: "Mark as read"})).toHaveCount(0);

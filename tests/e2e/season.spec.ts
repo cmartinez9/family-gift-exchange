@@ -28,7 +28,7 @@ function summary(page: Page, label: string) {
 
 for (const language of ["en", "es"] as const) {
   test(`plays a private gift exchange season in ${language}`, async ({page, browser, browserName}, info) => {
-    test.setTimeout(120_000);
+    test.setTimeout(browserName === "webkit" ? 240_000 : 120_000);
     const {auth, draw, getIn, lists, notify} = language === "en" ? en : es;
     const path = (pathname = "") => `/${language}${pathname}`;
     const trialFamily = `Practice ${randomUUID().slice(0, 8)}`;

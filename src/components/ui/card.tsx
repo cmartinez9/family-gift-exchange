@@ -6,7 +6,7 @@ import {Icon} from "./icon";
  * The yarn block. The colour says what the card is, and the words always say it too:
  * info (yarn white) for everything else, next (gold) for the one thing to do now — at most one per screen —,
  * mine (pine) for yours or only-you, taken (oat rose) for someone else is getting it.
- * No border, no shadow, no edge band.
+ * A felted panel lifted off the wool (ui.css): lit along its top lip, with a soft shadow. No border, no edge band.
  */
 export type CardTone = "info" | "next" | "mine" | "taken";
 
@@ -23,7 +23,7 @@ const LARGEST = {card: "max-[299px]:px-3", item: "max-[299px]:px-3"} as const;
 
 type CardProps<T extends ElementType> = {
   tone?: CardTone;
-  /** "item" is a gift on a list: 28px corners and 16px padding. */
+  /** "item" is a gift on a list; dimensions: design/DESIGN.md#the-felted-panel-card. */
   size?: "card" | "item";
   /** Drop the default padding (for grouped rows, which set their own). */
   flush?: boolean;
@@ -44,13 +44,13 @@ export function Card<T extends ElementType = "div">({tone = "info", size = "card
 
 /** A track: one step darker than its card. For notes, fields, chips and inner rows. */
 export function Track({className, children}: {className?: string; children: ReactNode}) {
-  return <div className={cn("flex flex-col rounded-track bg-[var(--track)] px-4 py-3", className)}>{children}</div>;
+  return <div className={cn("fge-well flex flex-col rounded-track bg-[var(--track)] px-4 py-3", className)}>{children}</div>;
 }
 
 /** A note on a track, with the note icon. */
 export function NoteTrack({children, className}: {children: ReactNode; className?: string}) {
   return (
-    <div className={cn("flex min-h-12 items-center gap-2.5 rounded-[24px] bg-[var(--track)] px-3.5 py-2.5 text-body", stackRow, className)}>
+    <div className={cn("fge-well flex min-h-12 items-center gap-2.5 rounded-[24px] bg-[var(--track)] px-3.5 py-2.5 text-body", stackRow, className)}>
       <Icon name="note" size={20} strokeWidth={2} />
       <p className={stackWords}>{children}</p>
     </div>
@@ -98,11 +98,14 @@ export function Chevron() {
   return <Icon name="chevron" size={22} className="text-[var(--fg-muted)]" />;
 }
 
-export function IconDisc({icon, size = 48, iconSize = 22, className}: {
-  icon: Parameters<typeof Icon>[0]["name"]; size?: number; iconSize?: number; className?: string;
+const DISC_TONE = {ink: "material-ink", pine: "material-pine", danger: "bg-danger shadow-[var(--shadow-ink)]"} as const;
+
+/** A 48px disc with an icon, leading a row: lit ink; pine for what is yours; danger for what cannot be undone. */
+export function IconDisc({icon, tone = "ink", size = 48, iconSize = 22, className}: {
+  icon: Parameters<typeof Icon>[0]["name"]; tone?: keyof typeof DISC_TONE; size?: number; iconSize?: number; className?: string;
 }) {
   return (
-    <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center rounded-full bg-ink text-snow-white", className)}
+    <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center rounded-full text-snow-white", DISC_TONE[tone], className)}
       style={{width: size, height: size}}>
       <Icon name={icon} size={iconSize} strokeWidth={2.3} />
     </span>

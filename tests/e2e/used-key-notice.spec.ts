@@ -74,6 +74,30 @@ async function code(page: Page, f: Family, value: string) {
   await page.getByRole("button", {name: en.auth.checkCode}).click();
 }
 
+test("a key code entered before hydration opens its phone confirmation", async ({page}) => {
+  const f = await fixture(false);
+  let release!: () => void;
+  const scripts = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/_next/static/**/*.js", async route => {
+    await scripts;
+    await route.continue();
+  });
+  try {
+    const key = await f.issue();
+    await page.goto(`/en/sign-in?family=${f.familyId}&join=1`, {waitUntil: "commit"});
+    const field = page.getByLabel(en.auth.keyCode);
+    await field.fill(key.code.toLowerCase());
+    release();
+    await page.waitForLoadState("networkidle");
+    await expect(field).toHaveValue(key.code.toLowerCase());
+    await page.getByRole("button", {name: en.auth.checkCode}).click();
+    await expect(page.getByRole("heading", {name: t.hello.title, exact: true})).toBeVisible();
+  } finally {
+    release();
+    await f.cleanup();
+  }
+});
+
 test("every separate used-link opening reaches the owner's inbox and anonymous family activity", async ({page, browser, baseURL}) => {
   const f = await fixture();
   const owner = await browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 390, height: 844}, reducedMotion: "reduce"});
