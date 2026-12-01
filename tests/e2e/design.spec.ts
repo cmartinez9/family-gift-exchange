@@ -39,6 +39,33 @@ test.describe("the design gallery", () => {
     expect(errors).toEqual([]);
   });
 
+  test("finished knitting releases its animation effects and leaves every stitch visible", async ({page}) => {
+    await page.emulateMedia({reducedMotion: "no-preference"});
+    await open(page);
+    await page.getByRole("button", {name: "Knit them again", exact: true}).click();
+    const word = page.locator("#stitched [data-stitched='knit']").first();
+    const count = await word.evaluate((element) => {
+      const animations = element.getAnimations({subtree: true});
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      return animations.length;
+    });
+    expect(count).toBeGreaterThan(0);
+    await expect(word.locator("path").first()).toHaveCSS("opacity", "0");
+    await word.evaluate(async (element) => {
+      const animations = element.getAnimations({subtree: true});
+      for (const animation of animations) {
+        animation.play();
+        animation.finish();
+      }
+      await Promise.all(animations.map((animation) => animation.finished));
+    });
+    await expect.poll(() => word.evaluate((element) => element.getAnimations({subtree: true}).length)).toBe(0);
+    expect(await word.locator("path").evaluateAll((stitches) => stitches.every((stitch) => getComputedStyle(stitch).opacity === "1"))).toBe(true);
+  });
+
   test("honours reduced motion: words appear without knitting and the gift opens at once", async ({page}) => {
     await page.emulateMedia({reducedMotion: "reduce"});
     await open(page);

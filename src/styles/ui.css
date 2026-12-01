@@ -183,9 +183,12 @@
 .fge-knit .fge-st {
   transform-box: fill-box;
   transform-origin: 50% 50%;
+  /* Keep the final rasterization, then release each animation instead of retaining hundreds of
+   * finished transform/opacity effects beneath the yarn's filters (particularly costly in WebKit). */
+  transform: translateZ(0);
   animation:
-    fge-stitch-fade 140ms ease-out both,
-    fge-stitch-pop var(--motion-knit-word-pop) var(--ease-pop) both;
+    fge-stitch-fade 140ms ease-out backwards,
+    fge-stitch-pop var(--motion-knit-word-pop) var(--ease-pop) backwards;
   animation-delay: calc(var(--i) * var(--knit-step, 6ms) + var(--knit-delay, 0ms));
 }
 .fge-knit[data-paused="true"] .fge-st {
@@ -200,6 +203,7 @@
 .fge-knit .fge-st {
   @variant reduce-motion {
     animation: none;
+    transform: none;
   }
 }
 
