@@ -5,6 +5,7 @@ import {families, people} from "../../src/server/db/schema";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {openPerson} from "../helpers/open-person";
 import {settle} from "../helpers/largest-text";
+import {startFamily} from "../helpers/start-family";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 
@@ -26,15 +27,8 @@ for (const locale of ["es", "en"] as const) {
     let familyId: string | undefined;
     try {
       await page.emulateMedia({reducedMotion: "reduce"});
-      await page.goto("/en/start");
-      await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-      await page.getByLabel("Family or exchange name").fill("Question language family");
-      await page.getByLabel("Your name or nickname").fill("Rosa");
-      await page.getByLabel("4-digit PIN").fill("4268");
-      await page.getByLabel("Type the PIN again").fill("4268");
-      await page.getByRole("button", {name: "Create my family"}).click();
+      familyId = await startFamily(page, {familyName: "Question language family", name: "Rosa", pin: "4268"});
       await page.getByRole("link", {name: "Not now"}).click();
-      familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
       await expect(page.getByRole("heading", {name: "What should we call it?", exact: true})).toBeVisible();
       const exchangeId = page.url().match(/exchanges\/([^/]+)/)![1];
       await page.getByRole("button", {name: en.draw.setup.nextPeople, exact: true}).click();

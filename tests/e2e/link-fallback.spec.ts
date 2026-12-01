@@ -7,6 +7,7 @@ import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {claims, families, items, outbox, people} from "../../src/server/db/schema";
 import {openKey, settled, skipFaceId} from "../helpers/pin-pad";
+import {startFamily as createFamily} from "../helpers/start-family";
 
 // A link whose store told the app nothing (Amazon refusing the server, say): an ordinary card named by the
 // store alone, whose knit tile adds a photo and whose sheet takes the name and price.
@@ -19,17 +20,10 @@ async function seed<T>(familyId: string, action: Parameters<typeof runForFamily<
 }
 
 async function startFamily(page: Page) {
-  const {auth} = en;
-  await page.goto("/en/start");
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(`Evergreen ${randomUUID().slice(0, 6)}`);
-  await page.getByLabel(auth.yourName).fill("Rosa");
-  await page.getByLabel(auth.pin, {exact: true}).fill("4268");
-  await page.getByLabel(auth.confirmPin).fill("4268");
-  await page.getByRole("button", {name: auth.createFamily}).click();
-  await page.getByRole("link", {name: auth.notNow}).click();
+  const familyId = await createFamily(page, {familyName: `Evergreen ${randomUUID().slice(0, 6)}`, name: "Rosa", pin: "4268"});
+  await page.getByRole("link", {name: en.auth.notNow}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
-  return (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
+  return familyId;
 }
 
 test("a link the store told nothing about is an ordinary card its owner fills in", async ({page}) => {

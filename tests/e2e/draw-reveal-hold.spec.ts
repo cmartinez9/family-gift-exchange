@@ -3,22 +3,16 @@ import {eq} from "drizzle-orm";
 import {connectDatabase} from "../../src/server/db/database";
 import {families} from "../../src/server/db/schema";
 import {practiceFamilies} from "../../src/server/draw/schema";
+import {startFamily} from "../helpers/start-family";
 
 for (const recipient of ["Starbloom", "Snowquill"]) {
 test(`holding, releasing and resuming reveals the complete name ${recipient}`, async ({page}, info) => {
   test.setTimeout(90_000);
   let familyId: string | undefined;
   try {
-    await page.goto("/en/start");
-    await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-    await page.getByLabel("Family or exchange name").fill("Winter Hold Rehearsal");
-    await page.getByLabel("Your name or nickname").fill("Organizer");
-    await page.getByLabel("4-digit PIN").fill("4268");
-    await page.getByLabel("Type the PIN again").fill("4268");
-    await page.getByRole("button", {name: "Create my family"}).click();
+    familyId = await startFamily(page, {familyName: "Winter Hold Rehearsal", name: "Organizer", pin: "4268"});
     await page.getByRole("link", {name: "Not now"}).click();
     await expect(page.getByRole("heading", {name: "What should we call it?"})).toBeVisible();
-    familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
     await page.goto("/en/exchanges/practice");
     await page.getByRole("button", {name: "Start practice"}).click();
     await page.getByRole("button", {name: "Draw names", exact: true}).click();

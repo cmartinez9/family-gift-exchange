@@ -5,6 +5,7 @@ import {passEarlyClose} from "../helpers/close-season";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {startFamily} from "../helpers/start-family";
 
 const database = new Pool({connectionString: process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL});
 // Budget checks use stable layouts through the draw, reveal, and match-first list.
@@ -14,18 +15,9 @@ test.afterAll(() => database.end());
 
 async function organizer(page: Page) {
   const name = `Budget guard ${randomUUID().slice(0, 8)}`;
-  await page.goto("/en/start");
-  await page.getByLabel(en.auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(en.auth.familyName).fill(name);
-  await page.getByLabel(en.auth.yourName).fill("Northstar");
-  await page.getByLabel(en.auth.pin, {exact: true}).fill("4268");
-  await page.getByLabel(en.auth.confirmPin).fill("4268");
-  await page.getByRole("button", {name: en.auth.createFamily}).click();
-  await expect(page.getByRole("heading", {name: en.auth.facePrompt})).toBeVisible();
+  const familyId = await startFamily(page, {familyName: name, name: "Northstar", pin: "4268"});
   await page.getByRole("link", {name: en.auth.notNow}).click();
   await openFamilyAfterDetails(page);
-  const cookie = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!;
-  const familyId = cookie.value.split(".")[0];
   const {rows: [exchange]} = await database.query("select id from exchanges where family_id = $1", [familyId]);
   return {familyId, exchangeId: exchange.id as string, name};
 }

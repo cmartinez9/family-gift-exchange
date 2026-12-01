@@ -7,22 +7,16 @@ import {connectDatabase} from "../../src/server/db/database";
 import {personalKeys} from "../../src/server/auth/schema";
 import {families, people} from "../../src/server/db/schema";
 import {settled} from "../helpers/pin-pad";
+import {startFamily} from "../helpers/start-family";
 
 const names = ["Cedarfox", "Moonfinch", "Amberpine", "Silverfern"];
 const database = () => connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
 
 /** A new family through setup's first four steps, drawn, and on to step 5, Send keys. */
 async function atSendKeys(page: Page) {
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill(`Keys ${randomUUID().slice(0, 8)}`);
-  await page.getByLabel("Your name or nickname").fill(names[0]);
-  await page.getByLabel("4-digit PIN", {exact: true}).fill("4268");
-  await page.getByLabel("Type the PIN again").fill("4268");
-  await page.getByRole("button", {name: "Create my family"}).click();
+  const familyId = await startFamily(page, {familyName: `Keys ${randomUUID().slice(0, 8)}`, name: names[0], pin: "4268"});
   await page.getByRole("link", {name: "Not now"}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle, exact: true})).toBeVisible();
-  const familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
   const exchangeId = page.url().match(/exchanges\/([^/]+)/)![1];
   await page.getByLabel("Exchange name", {exact: true}).fill("Winter keys");
   await page.getByRole("button", {name: en.draw.setup.nextPeople, exact: true}).click();

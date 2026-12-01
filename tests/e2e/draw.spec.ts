@@ -8,22 +8,16 @@ import {practiceFamilies} from "../../src/server/draw/schema";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
 import {settle} from "../helpers/largest-text";
 import {openPerson} from "../helpers/open-person";
+import {startFamily} from "../helpers/start-family";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 
 async function newOrganizer(page: Page) {
   const name = `The Snowbell Family ${randomUUID().slice(0, 6)}`;
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill(name);
-  await page.getByLabel("Your name or nickname").fill("Northstar");
-  await page.getByLabel("4-digit PIN").fill("4268");
-  await page.getByLabel("Type the PIN again").fill("4268");
-  await page.getByRole("button", {name: "Create my family"}).click();
+  const id = await startFamily(page, {familyName: name, name: "Northstar", pin: "4268"});
   await page.getByRole("link", {name: "Not now"}).click();
   await openFamilyAfterDetails(page);
-  const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!;
-  return {name, id: session.value.split(".")[0]};
+  return {name, id};
 }
 
 async function removeFamily(familyId: string) {

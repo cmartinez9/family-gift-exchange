@@ -9,24 +9,17 @@ import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items} from "../../src/server/db/schema";
 import {openKey, settled, skipFaceId} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {startFamily as startOrganizerFamily} from "../helpers/start-family";
 
 const pin = "4268";
 
 async function startFamily(page: Page, language: "en" | "es") {
-  const {auth, getIn} = language === "en" ? en : es;
+  const {auth} = language === "en" ? en : es;
   const familyName = `Spruce ${randomUUID().slice(0, 6)}`;
-  await page.goto(`/${language}/start`);
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(familyName);
-  await page.getByLabel(auth.yourName).fill("Frostleaf");
-  await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-  await page.getByLabel(auth.confirmPin).fill(pin);
-  await page.getByRole("button", {name: auth.createFamily}).click();
-  await expect(page.getByRole("heading", {name: getIn.face.title})).toBeVisible();
+  const familyId = await startOrganizerFamily(page, {familyName, name: "Frostleaf", pin, language});
   await page.getByRole("link", {name: auth.notNow}).click();
   await openFamilyAfterDetails(page, language);
-  const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session");
-  return session!.value.split(".")[0];
+  return familyId;
 }
 
 async function removeFamily(familyId: string) {

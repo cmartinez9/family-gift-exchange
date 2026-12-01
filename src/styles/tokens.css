@@ -236,6 +236,40 @@
   }
 
   /*
+   * Safari can pan the visual viewport independently of document scrolling, so the locked root follows its
+   * origin as well as its height. See design/DESIGN.md#layout for the fit-screen contract and device checks.
+   */
+  html[data-fit-viewport] {
+    position: fixed;
+    inset: 0;
+    top: var(--fit-viewport-top);
+    width: 100%;
+    height: var(--fit-viewport-height);
+    overflow: hidden;
+  }
+
+  html[data-fit-viewport] body {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html[data-fit-viewport] main[data-fit] {
+    min-height: 0;
+  }
+
+  html[data-fit-viewport] main[data-fit] > [data-screen-body] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: none;
+  }
+
+  html[data-fit-viewport] main[data-fit] > [data-actions] {
+    flex-shrink: 0;
+  }
+
+  /*
    * A pine screen is pine to its edges: behind the phone column, past either end, and under the scroll bar,
    * so only-you never shows the red ground around it.
    */
@@ -289,6 +323,11 @@
   /* and clear of a screen's own bottom actions */
   html:has([data-actions]) {
     scroll-padding-bottom: calc(160px + var(--safe-bottom));
+  }
+
+  /* a fit screen's actions follow its form (screen.tsx): a focused field needs room only for the button under it */
+  html:has(main[data-fit]) {
+    scroll-padding-bottom: 112px;
   }
 
   /* paper is white: print ink on it, whatever the ground */

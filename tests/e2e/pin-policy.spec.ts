@@ -10,6 +10,7 @@ import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, people} from "../../src/server/db/schema";
 import {requireIssuedKey} from "../helpers/issued-key";
 import {expectHome, settled, signInWithPin, signOut, typePin} from "../helpers/pin-pad";
+import {enterInvite, enterNames, startFamily} from "../helpers/start-family";
 
 type Language = "en" | "es";
 const words = (language: Language) => language === "es" ? es : en;
@@ -112,61 +113,35 @@ for (const language of ["en", "es"] as const) {
 }
 
 for (const [pin, language] of [["1987", "en"], ["1225", "es"]] as const) {
-  test(`organizer form keeps guards then creates a family with ${pin} in ${language}`, async ({page}) => {
-    const t = words(language).auth;
+  test(`organizer start makes the PIN on the members' keypad, refuses easy ones, then creates a family with ${pin} in ${language}`, async ({page}) => {
+    const t = words(language);
     let familyId: string | undefined;
     try {
       await page.goto(`/${language}/start`);
-      async function fillDetails() {
-        await page.getByLabel(t.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE ?? process.env.ORGANIZER_INVITE_CODE!);
-        await page.getByLabel(t.familyName, {exact: true}).fill("PIN practice family");
-        await page.getByLabel(t.yourName, {exact: true}).fill("Robin");
-      }
-      const first = page.getByLabel(t.pin, {exact: true});
-      const confirmation = page.getByLabel(t.confirmPin, {exact: true});
-      const submit = page.getByRole("button", {name: t.createFamily, exact: true});
-      async function submitChoice(value: string, repeated = value) {
-        // React resets uncontrolled fields after the action, including a refused choice.
-        await fillDetails();
-        await first.fill(value);
-        await confirmation.fill(repeated);
-        const response = page.waitForResponse((reply) => reply.request().method() === "POST" && new URL(reply.url()).pathname === `/${language}/start`);
-        await submit.click();
-        await response;
-      }
-      await fillDetails();
-      await expect(page.getByText(t.makePin, {exact: true})).toBeVisible();
-      for (const invalid of ["123", "abcd"]) {
-        await first.fill(invalid);
-        await confirmation.fill(invalid);
-        await submit.click();
-        expect(await first.evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(true);
-        await expect(page).toHaveURL(new RegExp(`/${language}/start$`));
-      }
-      // Exercise the server guard too, as a client can bypass HTML validation.
-      for (const input of [first, confirmation]) {
-        await input.evaluate((element) => {
-          element.removeAttribute("pattern");
-          element.removeAttribute("maxlength");
-        });
-      }
-      for (const invalid of ["123", "12345", "abcd"]) {
-        await submitChoice(invalid);
-        await expect(page.getByRole("main").getByRole("alert")).toContainText(t.feedback.pinLength);
-        await expect(submit).toBeEnabled();
-      }
-      await shot(page, `organizer-length-refused-${language}`);
+      await enterInvite(page, undefined, language);
+      await enterNames(page, "PIN practice family", "Robin", language);
+      // the same keypad and checks members use, not two password fields; the server applies the same
+      // policy again when the family is created (pinProblem, tests/unit/auth.test.ts)
+      await expect(page.getByLabel(t.auth.pin, {exact: true})).toHaveCount(0);
+      const easy = page.getByRole("alert").filter({hasText: t.getIn.pin.easy});
       for (const invalid of ["1111", "1212", "1234", "9876", "2580", "0852", "6969"]) {
-        await submitChoice(invalid);
-        await expect(page.getByRole("main").getByRole("alert")).toContainText(t.feedback.pinPattern);
-        await expect(submit).toBeEnabled();
+        await typePin(page, invalid);
+        await expect(easy).toBeVisible();
+        await expect(page.getByRole("heading", {name: t.getIn.pin.makeTitle, exact: true})).toBeVisible();
       }
-      await submitChoice("1225", "2512");
-      await expect(page.getByRole("main").getByRole("alert")).toContainText(t.feedback.pinMatch);
-      await expect(submit).toBeEnabled();
-      await shot(page, `organizer-guards-${language}`);
-      await submitChoice(pin);
-      await expect(page.getByRole("heading", {name: words(language).getIn.face.title, exact: true})).toBeVisible();
+      await shot(page, `organizer-easy-refused-${language}`);
+      await typePin(page, "4268");
+      await expect(page.getByRole("heading", {name: t.getIn.pin.againTitle, exact: true})).toBeVisible();
+      await typePin(page, "8624");
+      await expect(page.getByRole("alert").filter({hasText: t.getIn.pin.mismatch})).toBeVisible();
+      await expect(page.getByRole("heading", {name: t.getIn.pin.makeTitle, exact: true})).toBeVisible();
+      expect((await page.context().cookies()).some(({name}) => name === "__Host-fge-session"), "nothing is created before the PIN matches").toBe(false);
+      await shot(page, `organizer-mismatch-refused-${language}`);
+      await typePin(page, pin);
+      await expect(page.getByRole("heading", {name: t.getIn.pin.againTitle, exact: true})).toBeVisible();
+      await typePin(page, pin);
+      await expect(page.getByRole("heading", {name: t.getIn.face.title, exact: true})).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/${language}/face-id\\?setup=1$`));
       familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
       await signOut(page, language);
       await signInWithPin(page, familyId, "Robin", pin, language);
@@ -247,15 +222,7 @@ test("Face ID account recovery saves a year PIN and signs back in", async ({page
   }});
   let familyId: string | undefined;
   try {
-    await page.goto("/en/start");
-    await page.getByLabel(en.auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE ?? process.env.ORGANIZER_INVITE_CODE!);
-    await page.getByLabel(en.auth.familyName, {exact: true}).fill("PIN recovery family");
-    await page.getByLabel(en.auth.yourName, {exact: true}).fill("Robin");
-    await page.getByLabel(en.auth.pin, {exact: true}).fill("4268");
-    await page.getByLabel(en.auth.confirmPin, {exact: true}).fill("4268");
-    await page.getByRole("button", {name: en.auth.createFamily, exact: true}).click();
-    await expect(page.getByRole("heading", {name: en.getIn.face.title, exact: true})).toBeVisible();
-    familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
+    familyId = await startFamily(page, {familyName: "PIN recovery family", name: "Robin", pin: "4268"});
     await page.getByRole("button", {name: en.getIn.face.yes, exact: true}).click();
     await page.waitForURL((url) => !url.pathname.endsWith("/face-id"));
     await signOut(page);
