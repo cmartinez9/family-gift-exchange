@@ -130,6 +130,8 @@ pnpm test:all
 
 On Linux, add `--with-deps` to the browser install if system libraries are needed. The integration tests use the local Postgres database. Playwright uses the same database, builds the production app, and serves it over HTTPS on port 3100 (`E2E_PORT` overrides this). It also serves the design gallery with `next dev` over HTTP on port 3101 (`E2E_DESIGN_PORT` overrides this); use distinct ports for the two servers. The production test server uses OpenSSL to create a temporary local certificate and gets a generated organizer invitation code.
 
+Local no-mistakes checks use `pnpm test:e2e:changed` to select browser specs affected by changes since the branch diverged from `origin/v2`. Shared or unclassified changes trigger the full suite, which also runs in CI.
+
 See [Architecture](docs/architecture.md) for module ownership, database access, and migration conventions.
 
 ## Account recovery
