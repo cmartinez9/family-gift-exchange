@@ -34,8 +34,8 @@ const SUGGESTIONS = ["size", "color", "have"] as const;
 type Suggestion = (typeof SUGGESTIONS)[number];
 
 /**
- * Your person: the reveal the first time, then their page — pine, because only you may see it. It is the one
- * page for your person: the reveal settles into it, and Home's and Family's pass open straight onto it.
+ * The exchange's reveal and person page; see README.md#run-an-exchange for the flow.
+ * The `onboarding` contract below overrides the reveal's continuation.
  */
 export function MemberPerson({context, seen, opened, canReport, canAsk, budget, outgoing, incoming, back, backLabel, name: screenName, answerHref, exchangeFacts, steps, onboarding}: {
   context: MemberContext;

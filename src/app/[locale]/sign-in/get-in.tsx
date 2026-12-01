@@ -50,9 +50,8 @@ const WELCOME_STEPS = ["signIn", "person", "sizes", "list", "homeScreen"] as con
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 
 /**
- * Onboarding's knitted step bar: Sign in, Your person, Your sizes, Your list, and on your own phone Home screen.
- * On a relative's borrowed phone there is no home-screen step, so it has four. `back` names the step before,
- * where back goes; the status bar's strip stays the ground's colour, so nothing scrolls under the clock.
+ * Onboarding's knitted step bar; see README.md#join-and-return for step order and back availability.
+ * AppChrome owns status-bar protection; see design/DESIGN.md#layout.
  */
 export function WelcomeSteps({step, done = false, waitingStep, allDone = true, borrowed = false, back}: {
   step: number; done?: boolean; waitingStep?: number; allDone?: boolean;
