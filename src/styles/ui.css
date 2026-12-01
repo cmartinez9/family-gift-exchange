@@ -384,6 +384,9 @@
   z-index: 15;
   height: var(--safe-top);
   background: var(--ground);
+  /* The transparent knit leaves the ground's colour transition visible. */
+  background-image: var(--ground-leaf);
+  background-size: 10px 9.2px;
   pointer-events: none;
   view-transition-name: fge-status-edge;
   /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
