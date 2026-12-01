@@ -36,9 +36,9 @@ export default defineConfig({
       // Chromium's service-worker fetch uses its own certificate checks for the local test server.
       launchOptions: {args: ["--ignore-certificate-errors"]},
     }},
-    {name: "mobile-webkit", testIgnore: design, use: {...devices["iPhone 13"]}},
+    {name: "mobile-webkit", timeout: 120_000, testIgnore: design, use: {...devices["iPhone 13"]}},
     {name: "design-chromium", testMatch: design, use: {...devices["Pixel 7"], ...phone, baseURL: designOrigin}},
-    {name: "design-webkit", testMatch: design, use: {...devices["iPhone 13"], ...phone, baseURL: designOrigin}},
+    {name: "design-webkit", timeout: 90_000, testMatch: design, use: {...devices["iPhone 13"], ...phone, baseURL: designOrigin}},
   ],
   webServer: [{
     env: {

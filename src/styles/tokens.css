@@ -273,8 +273,8 @@
 [data-ground] {
   /* lit from the top: the light falls over the first screen, then the wool settles to its low tone */
   --wool: var(--ground-leaf), radial-gradient(130% 480px at 50% 0, var(--ground-light), transparent 70%),
-    linear-gradient(180deg, var(--ground-top) 0, var(--ground) 480px, var(--ground-low) 100svh);
-  --wool-size: 10px 9.2px, 100% 100%, 100% 100%;
+    linear-gradient(180deg, var(--ground-top) 0, var(--ground) 480px, var(--ground-low) var(--wool-height, 100lvh));
+  --wool-size: 10px 9.2px, 100% var(--wool-height, 100lvh), 100% var(--wool-height, 100lvh);
 
   /* Shadows (design.json shadows): every lifted thing is lit along its top lip and casts a soft shadow tinted by the ground */
   --shadow-felt: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(var(--shade) / 0.28), 0 14px 28px -14px rgb(var(--shade) / 0.7);
@@ -318,7 +318,7 @@
 
 @layer base {
   html {
-    background: var(--ground);
+    background: var(--ground-top);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     /* the app is the page: scrolling past either end stops there instead of dragging the whole screen */
@@ -327,15 +327,14 @@
 
   /* The app shell: one phone column on the wool ground, clear of the notch and the home indicator */
   body {
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
     max-width: 480px;
     margin-inline: auto;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background-color: var(--ground);
-    background-image: var(--wool);
-    background-size: var(--wool-size);
+    background-color: var(--ground-top);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;

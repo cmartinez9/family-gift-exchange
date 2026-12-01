@@ -4,6 +4,7 @@ import {AppChrome} from "@/components/ui/app-chrome";
 import {BackTrailScope} from "@/components/ui/back-trail";
 import {YarnPaints} from "@/components/ui/knit/knit-svg";
 import {familjen} from "@/styles/fonts";
+import {WoolGround} from "@/components/ui/wool-ground";
 import {hasLocale, NextIntlClientProvider} from "next-intl";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
@@ -44,6 +45,7 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} className={familjen.variable}>
       <body>
+        <WoolGround />
         <YarnPaints />
         <NextIntlClientProvider messages={null}>
           <AppChrome tabsLabel={ui("tabs.label")} undoLabel={ui("undo")} tabs={{

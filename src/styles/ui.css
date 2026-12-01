@@ -4,18 +4,30 @@
  */
 
 /* ---------------- the wool ground: a faint stockinette knit, lit from the top ---------------- */
-/*
- * A screen paints its own ground (screen.tsx), so it stays whole while it moves; the page around the column
- * paints the same wool behind it (tokens.css). Paper is white: printing drops the wool.
- */
 .fge-ground {
-  background-color: var(--ground);
+  isolation: isolate;
+  clip-path: inset(0);
+  background-color: var(--ground-top);
+}
+.fge-wool-backdrop,
+.fge-wool-paint,
+.fge-ground::before {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--ground-top);
   background-image: var(--wool);
   background-size: var(--wool-size);
 }
+.fge-ground::before { content: ""; }
 @media print {
-  .fge-ground {
-    background-image: none;
+  .fge-wool-backdrop,
+  .fge-wool-paint,
+  .fge-ground::before {
+    display: none;
   }
 }
 
@@ -73,25 +85,21 @@
 .fge-actions {
   isolation: isolate;
 }
-.fge-actions::before {
-  content: "";
+.fge-actions-ground {
   position: absolute;
   inset: -24px 0 0;
   z-index: -1;
-  background-color: var(--ground-low);
-  background-image: var(--ground-leaf);
-  background-size: 10px 9.2px;
+  clip-path: inset(0);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 24px);
   pointer-events: none;
 }
 /* at the largest text size the actions follow the content, so there is nothing to fade */
 @media (max-width: 299px) {
-  .fge-actions::before {
+  .fge-actions-ground {
     inset: 0;
     -webkit-mask-image: none;
     mask-image: none;
-    background-color: transparent;
   }
 }
 
@@ -103,15 +111,18 @@
  */
 .fge-home-header {
   isolation: isolate;
+  clip-path: inset(calc(-1 * var(--safe-top)) 0 0);
 }
 .fge-home-header::before {
   content: "";
-  position: absolute;
-  inset: calc(-1 * var(--safe-top)) 0 0;
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100lvh;
   z-index: -1;
-  background-color: var(--ground);
-  background-image: var(--ground-leaf), linear-gradient(180deg, var(--ground-top) 0, var(--ground) 100%);
-  background-size: 10px 9.2px, 100% 100%;
+  background-color: var(--ground-top);
+  background-image: var(--wool);
+  background-size: var(--wool-size);
   pointer-events: none;
 }
 @supports (animation-timeline: scroll()) {
@@ -216,22 +227,17 @@
 .fge-strip[data-state="now"] .fge-ss { fill: rgba(237, 180, 62, 0.4); }
 .fge-strip[data-state="now"] .fge-ss[data-lit] { fill: var(--color-gold); }
 .fge-strip[data-state="wait"] .fge-ss:not([data-wait]) { fill: transparent; }
-.fge-ss-flat,
 .fge-ss-shade {
   transition: opacity 180ms;
 }
 .fge-ss-shade { opacity: 0; }
-.fge-ss-white { fill: url(#fge-yarn-white) var(--color-yarn-white); }
-.fge-ss-gold { fill: url(#fge-yarn-gold) var(--color-gold); }
-.fge-strip[data-state="done"] .fge-ss-flat,
-.fge-strip[data-state="now"] .fge-step-stitch[data-lit] .fge-ss-flat { opacity: 0; }
 .fge-strip[data-state="done"] .fge-ss-white,
 .fge-strip[data-state="now"] .fge-step-stitch[data-lit] .fge-ss-gold { opacity: 1; }
-.fge-strip[data-knitting="true"] :is(.fge-ss, .fge-ss-flat, .fge-ss-shade) {
+.fge-strip[data-knitting="true"] :is(.fge-ss, .fge-ss-shade) {
   transition-delay: calc(var(--i) * var(--motion-knit-step));
   transition-timing-function: linear;
 }
-.fge-strip :is(.fge-ss, .fge-ss-flat, .fge-ss-shade) {
+.fge-strip :is(.fge-ss, .fge-ss-shade) {
   @variant reduce-motion {
     transition: none;
   }
@@ -393,28 +399,28 @@
   inset: 0 0 auto;
   z-index: 15;
   height: var(--safe-top);
-  background: var(--ground);
-  /* The transparent knit leaves the ground's colour transition visible. */
-  background-image: var(--ground-leaf);
-  background-size: 10px 9.2px;
+  background-color: var(--ground-top);
+  background-image: var(--wool);
+  background-size: var(--wool-size);
   pointer-events: none;
   view-transition-name: fge-status-edge;
   /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
   transition: background-color var(--motion-page) var(--ease-page);
 }
-.fge-status-edge::after {
-  content: "";
+.fge-status-fade {
   position: absolute;
   inset: 100% 0 auto;
   height: var(--status-fade);
-  background: linear-gradient(to bottom, var(--ground), color-mix(in srgb, var(--ground) 0%, transparent));
+  clip-path: inset(0);
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
   opacity: 0;
   transition: opacity var(--motion-reduced-motion) ease-out;
 }
-.fge-status-edge[data-scrolled]::after {
+.fge-status-edge[data-scrolled] .fge-status-fade {
   opacity: 1;
 }
-.fge-status-edge::after {
+.fge-status-fade {
   @variant reduce-motion {
     transition: none;
   }

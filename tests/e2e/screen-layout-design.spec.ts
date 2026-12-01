@@ -97,6 +97,7 @@ test("content passes under the ground at the status bar and ends clear of the ta
   await page.setViewportSize({width: 402, height: 874});
   await page.goto("/dev/design");
   await expect(page.getByRole("navigation", {name: "Tabs", exact: true})).toBeVisible();
+  await expect(page.locator(".fge-status-edge > .fge-status-fade").first()).toBeAttached();
   await page.evaluate(() => {
     document.documentElement.style.setProperty("--safe-top", "62px");
     document.documentElement.style.setProperty("--safe-bottom", "34px");
@@ -105,7 +106,7 @@ test("content passes under the ground at the status bar and ends clear of the ta
   const measure = () => page.evaluate(() => {
     const edge = document.querySelector(".fge-status-edge")!;
     const style = getComputedStyle(edge);
-    const fade = getComputedStyle(edge, "::after");
+    const fade = getComputedStyle(edge.querySelector(".fge-status-fade")!);
     // the gallery also shows a demo bar inside the page; the real one is the shared layout's
     const bar = document.querySelector("nav.fge-tabbar[aria-label='Tabs']")!.getBoundingClientRect();
     return {

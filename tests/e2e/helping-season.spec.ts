@@ -3,7 +3,7 @@ import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Browser, type BrowserContextOptions, type Page} from "@playwright/test";
-import {eq, inArray, sql} from "drizzle-orm";
+import {eq, sql} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {claims, exchanges, families, items, outbox, participants, people} from "../../src/server/db/schema";
 import {issueKey} from "../../src/server/auth/access";
@@ -252,7 +252,8 @@ test("rejects stale claim actions after another tab switches the acting profile"
   }
 });
 
-test("the notice badge reaches zero after reading the newest 100 while an older unread notice stays stored", async ({browser}) => {
+test("the notice badge reaches zero after reading the newest 100 while an older unread notice stays stored", async ({browser, browserName}) => {
+  if (browserName === "webkit") test.setTimeout(600_000);
   const f = await family(browser);
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   try {
@@ -266,13 +267,11 @@ test("the notice badge reaches zero after reading the newest 100 while an older 
     await expect(rosa.locator('a[href$="/account/notices"]')).toContainText("100 new");
     await rosa.goto("/en/notifications");
     await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(100);
-    // Seed the near-complete state, then read the final visible notice through the UI.
-    // The older unread notice must remain outside both the visible 100 and the badge.
-    await database.db.update(outbox).set({readAt: new Date()}).where(inArray(outbox.id, ids.slice(0, 99)));
-    await rosa.reload();
-    await expect(rosa.locator('[data-notice="read"]')).toHaveCount(99);
-    await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(1);
-    await rosa.getByRole("button", {name: "Mark as read", exact: true}).click();
+    for (let remaining = 100; remaining > 0; remaining--) {
+      await rosa.getByRole("button", {name: "Mark as read", exact: true}).first().click();
+      await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(remaining - 1);
+      if (browserName === "webkit") await rosa.waitForTimeout(150);
+    }
     await expect(rosa.locator('[data-notice="read"]')).toHaveCount(100);
     await shot(rosa, "newest-100-notices-all-read");
     await rosa.goto("/en/account");

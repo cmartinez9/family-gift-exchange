@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import sharp from "sharp";
 import {expect, test, type Page} from "@playwright/test";
 
 // The design gallery runs under `next dev` (see playwright.config.ts): it is development only.
@@ -118,8 +119,33 @@ test.describe("the design gallery", () => {
       return {duration: timing.duration, easing: timing.easing, opacities};
     });
     expect(shade).toEqual({duration: 180, easing: "linear", opacities: [0, 0.5, 1]});
+    await finished.evaluate(async element => {
+      element.getAnimations({subtree: true}).forEach(animation => {
+        animation.currentTime = Number(animation.effect!.getTiming().delay) + 90;
+      });
+      await new Promise(requestAnimationFrame);
+      const svg = element as SVGSVGElement;
+      svg.style.width = "360px";
+      svg.style.height = "55px";
+      svg.style.flex = "none";
+      const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      background.setAttribute("data-test-background", "");
+      background.setAttribute("width", "100%");
+      background.setAttribute("height", "100%");
+      background.setAttribute("fill", "black");
+      svg.prepend(background);
+    });
+    const black = await finished.screenshot({scale: "css"});
+    await finished.locator("[data-test-background]").evaluate(element => element.setAttribute("fill", "white"));
+    const white = await finished.screenshot({scale: "css"});
+    const pixel = (buffer: Buffer) => sharp(buffer).extract({left: 7, top: 41, width: 1, height: 1}).removeAlpha().raw().toBuffer();
+    expect(await pixel(black)).toEqual(await pixel(white));
+    await finished.evaluate(element => {
+      element.querySelector("[data-test-background]")!.remove();
+      element.removeAttribute("style");
+    });
     await bar.evaluate(element => element.getAnimations({subtree: true}).forEach(animation => animation.finish()));
-    await expect(finished.locator(".fge-ss-flat").first()).toHaveCSS("opacity", "0");
+    await expect(finished.locator(".fge-ss").first()).toHaveCSS("opacity", "1");
     await expect(finished.locator(".fge-ss-white").first()).toHaveCSS("opacity", "1");
     await bar.screenshot({path: info.outputPath("step-bar-shaded.png")});
     await page.emulateMedia({reducedMotion: "reduce"});
