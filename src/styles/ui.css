@@ -402,27 +402,20 @@
   /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
   transition: background-color var(--motion-page) var(--ease-page);
 }
-/* Use the backdrop's viewport paint geometry, including its raster origin, before clipping.
- * Shorter paint boxes can rasterize the faint pine leaves differently in Skia. The inherited
- * base and material opacities keep the status edge's colour interpolation visible. */
+/* Rasterize the light and leaves over the inherited, interpolating base, as the screen does.
+ * An intermediate transparent raster rounds pine's faint leaf alpha again when composited.
+ * The material opacities and the base keep their original transitions. */
 .fge-status-edge::before,
 .fge-status-edge::after,
 .fge-status-fade::before,
 .fge-status-fade::after {
   content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  width: 100%;
-  height: 100lvh;
+  position: absolute;
+  inset: 0;
   background-color: inherit;
   background-size: var(--wool-size);
-  will-change: transform;
   transition: opacity var(--motion-page) var(--ease-page);
   pointer-events: none;
-}
-.fge-status-edge::before,
-.fge-status-edge::after {
-  clip-path: inset(0 0 calc(100% - var(--safe-top)));
 }
 .fge-status-edge::before,
 .fge-status-fade::before {
@@ -434,17 +427,22 @@
   background-image: var(--wool-pine);
   opacity: var(--ground-pine);
 }
+/* Paint from the viewport origin, including while the small viewport resizes. The mask
+ * supplies the fade's clipping; an extra clip-path would create another captured surface. */
+.fge-status-fade::before,
+.fge-status-fade::after {
+  position: fixed;
+  top: 0;
+  bottom: auto;
+  height: calc(var(--safe-top) + var(--status-fade));
+}
 .fge-status-fade {
   background-color: var(--ground-top);
   position: absolute;
-  inset: 0 0 auto;
-  /* Keep the mask at the paint's origin: safe-top can fall between device pixels.
-   * Padding reserves the status strip without changing the visible fade's height. */
-  box-sizing: content-box;
-  padding-top: var(--safe-top);
+  inset: 100% 0 auto;
   height: var(--status-fade);
-  -webkit-mask-image: linear-gradient(to bottom, transparent var(--safe-top), #000 var(--safe-top), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent var(--safe-top), #000 var(--safe-top), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
   opacity: 0;
   transition:
     opacity var(--motion-reduced-motion) ease-out,
