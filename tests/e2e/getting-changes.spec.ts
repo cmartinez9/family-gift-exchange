@@ -10,6 +10,7 @@ import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {claims, families, items, people} from "../../src/server/db/schema";
 import {openKey, skipFaceId} from "../helpers/pin-pad";
+import {startFamily as startOrganizerFamily} from "../helpers/start-family";
 
 // 5.6 "Ana changed this": a gift you are getting whose owner edited it since you last looked. Shot at
 // 390 by 844, in Spanish, with reduced motion and at the largest text size (the browser at 200%, so the
@@ -36,17 +37,10 @@ async function withDatabase<T>(familyId: string, action: Parameters<typeof runFo
 async function startFamily(page: Page) {
   const {auth} = en;
   const familyName = `Tinsel ${randomUUID().slice(0, 6)}`;
-  await page.goto("/en/start");
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(familyName);
-  await page.getByLabel(auth.yourName).fill("Rosa");
-  await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-  await page.getByLabel(auth.confirmPin).fill(pin);
-  await page.getByRole("button", {name: auth.createFamily}).click();
+  const familyId = await startOrganizerFamily(page, {familyName, name: "Rosa", pin});
   await page.getByRole("link", {name: auth.notNow}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
-  const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session");
-  return session!.value.split(".")[0];
+  return familyId;
 }
 
 /** Ana and her list. Rosa is already getting the book, and has bought it. */

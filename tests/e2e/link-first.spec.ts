@@ -7,6 +7,7 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items, people} from "../../src/server/db/schema";
+import {startFamily} from "../helpers/start-family";
 
 const shots = process.env.E2E_EVIDENCE_DIR;
 const picture = () => sharp({create: {width: 400, height: 400, channels: 3, background: "#9f2e38"}}).png().toBuffer();
@@ -32,16 +33,9 @@ for (const locale of ["en", "es"] as const) {
   }
   test.describe(`${locale}: link-first adding`, () => {
     test.beforeEach(async ({page}) => {
-      await page.goto(`/${locale}/start`);
-      await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-      await page.getByLabel(auth.familyName).fill(`Link first ${randomUUID().slice(0, 8)}`);
-      await page.getByLabel(auth.yourName).fill("Rosa");
-      await page.getByLabel(auth.pin, {exact: true}).fill("4268");
-      await page.getByLabel(auth.confirmPin).fill("4268");
-      await page.getByRole("button", {name: auth.createFamily}).click();
+      familyId = await startFamily(page, {familyName: `Link first ${randomUUID().slice(0, 8)}`, name: "Rosa", pin: "4268", language: locale});
       await page.getByRole("link", {name: auth.notNow}).click();
       await expect(page).not.toHaveURL(/face-id/);
-      familyId = (await page.context().cookies()).find(c => c.name === "__Host-fge-session")!.value.split(".")[0];
       const {db, close} = connection();
       try {
         const [owner] = await runForFamily(db, familyId, tx => tx.select({id: people.id}).from(people).where(eq(people.familyId, familyId)));

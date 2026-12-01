@@ -10,6 +10,7 @@ import {passEarlyClose} from "../helpers/close-season";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {openKey} from "../helpers/pin-pad";
+import {startFamily} from "../helpers/start-family";
 
 test.setTimeout(120_000);
 const database = () => connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
@@ -22,16 +23,9 @@ async function capture(page: Page, info: TestInfo, name: string, fullPage = true
 }
 
 async function create(page: Page) {
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill("Snowfall Christmas");
-  await page.getByLabel("Your name or nickname").fill("Organizer");
-  await page.getByLabel("4-digit PIN").fill("4268");
-  await page.getByLabel("Type the PIN again").fill("4268");
-  await page.getByRole("button", {name: "Create my family"}).click();
+  const familyId = await startFamily(page, {familyName: "Snowfall Christmas", name: "Organizer", pin: "4268"});
   await page.getByRole("link", {name: "Not now"}).click();
   await expect(page.getByRole("heading", {name: "What should we call it?"})).toBeVisible();
-  const familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
   return {familyId, manage: page.url(), exchangeId: page.url().match(/exchanges\/([^/]+)/)![1]};
 }
 

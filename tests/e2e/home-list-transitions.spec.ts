@@ -5,6 +5,7 @@ import {Client} from "pg";
 import en from "../../messages/en.json" with {type: "json"};
 import {connectDatabase, runForFamily, type FamilyTransaction} from "../../src/server/db/database";
 import {exchanges, families, items, people} from "../../src/server/db/schema";
+import {startFamily} from "../helpers/start-family";
 
 const {auth, lists, ui} = en;
 
@@ -15,17 +16,9 @@ async function database<T>(familyId: string, action: (tx: FamilyTransaction) => 
 }
 
 async function setup(page: Page) {
-  await page.goto("/en/start");
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(`Snowfall ${randomUUID().slice(0, 6)}`);
-  await page.getByLabel(auth.yourName).fill("Holly");
-  await page.getByLabel(auth.pin, {exact: true}).fill("4268");
-  await page.getByLabel(auth.confirmPin).fill("4268");
-  await page.getByRole("button", {name: auth.createFamily}).click();
+  const familyId = await startFamily(page, {familyName: `Snowfall ${randomUUID().slice(0, 6)}`, name: "Holly", pin: "4268"});
   await page.getByRole("link", {name: auth.notNow}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
-  const cookie = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!;
-  const familyId = cookie.value.split(".")[0];
   return database(familyId, async (tx) => {
     const [owner] = await tx.select({id: people.id}).from(people).where(eq(people.familyId, familyId));
     const gifts = await tx.insert(items).values(["Tea tin", "Winter book", "Snow globe"].map((title, position) => ({

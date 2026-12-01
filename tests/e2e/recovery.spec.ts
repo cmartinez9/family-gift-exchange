@@ -5,22 +5,15 @@ import {devices, expect, test, type Page, type TestInfo} from "@playwright/test"
 import {eq} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families} from "../../src/server/db/schema";
-import {openKey, signInWithPin, signOut, skipFaceId, typePin} from "../helpers/pin-pad";
+import {expectHome, openKey, signInWithPin, signOut, skipFaceId, typePin} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {enterInvite, enterNames, startFamily} from "../helpers/start-family";
 
 const pin = "4268";
 const replacementPin = "6285";
 
 async function createFamily(page: Page) {
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill(`Recovery ${randomUUID().slice(0, 6)}`);
-  await page.getByLabel("Your name or nickname").fill("Organizer");
-  await page.getByLabel("4-digit PIN").fill(pin);
-  await page.getByLabel("Type the PIN again").fill(pin);
-  await page.getByRole("button", {name: "Create my family"}).click();
-  await expect(page.getByRole("heading", {name: "Use Face ID next time?"})).toBeVisible();
-  const familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
+  const familyId = await startFamily(page, {familyName: `Recovery ${randomUUID().slice(0, 6)}`, name: "Organizer", pin});
   await page.getByRole("link", {name: "Not now"}).click();
   await openFamilyAfterDetails(page);
   await expect(page.getByRole("link", {name: "Send keys"})).toBeVisible();
@@ -464,19 +457,40 @@ test("member dispute revokes the authenticating passkey and later PIN sessions w
   }
 });
 
-test("family creation rejects an invalid organizer invitation before creating a session", async ({page}, info) => {
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill("not-an-owner-invitation");
-  await page.getByLabel("Family or exchange name").fill("Invitation guard");
-  await page.getByLabel("Your name or nickname").fill("Organizer");
-  await page.getByLabel("4-digit PIN").fill(pin);
-  await page.getByLabel("Type the PIN again").fill(pin);
-  await page.getByRole("button", {name: "Create my family"}).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText("That organizer invitation code didn't match.");
-  expect((await page.context().cookies()).some(({name}) => name === "__Host-fge-session")).toBe(false);
-  await capture(page, info, "invalid-organizer-invitation");
-  const familyId = await createFamily(page);
-  await removeFamily(familyId);
+test("a wrong organizer invitation is caught before creating a session and only the code is typed again", async ({page}, info) => {
+  let familyId: string | undefined;
+  try {
+    await page.goto("/en/start");
+    await enterInvite(page, "not-an-owner-invitation");
+    await enterNames(page, "Invitation guard", "Organizer");
+    await typePin(page, pin);
+    await expect(page.getByRole("heading", {name: "Type it once more", exact: true})).toBeVisible();
+    await typePin(page, pin);
+    const alert = page.getByRole("main").getByRole("alert");
+    await expect(alert).toContainText("That organizer invitation code didn't match.");
+    await expect(alert).toContainText("Check it with the person who gave it to you.");
+    // back on the code step, with no session
+    await expect(page.getByRole("heading", {name: "Run your family’s gift exchange", exact: true})).toBeVisible();
+    await expect(page.getByLabel("Organizer invitation code")).toHaveValue("not-an-owner-invitation");
+    expect((await page.context().cookies()).some(({name}) => name === "__Host-fge-session")).toBe(false);
+    await capture(page, info, "invalid-organizer-invitation");
+    // the names and the PIN are kept: the right code and Continue create the family
+    await enterInvite(page);
+    await expect(page.getByRole("heading", {name: "Use Face ID next time?", exact: true})).toBeVisible();
+    familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
+    const {db, close} = connectDatabase(process.env.DATABASE_URL!);
+    try {
+      const [family] = await runForFamily(db, familyId, (tx) => tx.select({name: families.name}).from(families).where(eq(families.id, familyId!)));
+      expect(family?.name).toBe("Invitation guard");
+    } finally {
+      await close();
+    }
+    await signOut(page);
+    await login(page, familyId, "Organizer");
+    await expectHome(page);
+  } finally {
+    if (familyId) await removeFamily(familyId);
+  }
 });
 
 test("PIN sign-in keeps both return links inside the phone viewport", async ({page}, info) => {

@@ -6,6 +6,7 @@ import {connectDatabase, runForFamily, type FamilyTransaction} from "../../src/s
 import {claims, families, items, people} from "../../src/server/db/schema";
 import {openKey, skipFaceId} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
+import {startFamily} from "../helpers/start-family";
 
 const pin = "4268";
 const {auth, lists} = en;
@@ -20,18 +21,11 @@ async function database<T>(familyId: string, action: (tx: FamilyTransaction) => 
 }
 
 async function createFamily(page: Page) {
-  await page.goto("/en/start");
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(`Boundary ${randomUUID().slice(0, 8)}`);
-  await page.getByLabel(auth.yourName).fill("Winterberry");
-  await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-  await page.getByLabel(auth.confirmPin).fill(pin);
-  await page.getByRole("button", {name: auth.createFamily}).click();
-  await expect(page.getByRole("heading", {name: auth.facePrompt})).toBeVisible();
+  const familyId = await startFamily(page, {familyName: `Boundary ${randomUUID().slice(0, 8)}`, name: "Winterberry", pin});
   await page.getByRole("link", {name: auth.notNow}).click();
   await openFamilyAfterDetails(page);
   await expect(page.getByRole("link", {name: auth.sendKeys})).toBeVisible();
-  return (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
+  return familyId;
 }
 
 async function addMember(page: Page, name: string, helper?: string) {

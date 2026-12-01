@@ -7,6 +7,7 @@ import {createSession, digest, secret} from "../../src/server/auth/session";
 import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
+import {startFamily} from "../helpers/start-family";
 
 test.use({viewport: {width: 390, height: 844}, reducedMotion: "reduce"});
 
@@ -255,15 +256,8 @@ for (const locale of ["en", "es"] as const) {
     const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
     let familyId: string | undefined;
     try {
-      await page.goto(`/${locale}/start`);
-      await page.getByLabel(messages.auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-      await page.getByLabel(messages.auth.familyName).fill(`Setup start ${randomUUID().slice(0, 8)}`);
-      await page.getByLabel(messages.auth.yourName).fill("Cedar");
-      await page.getByLabel(messages.auth.pin, {exact: true}).fill("4268");
-      await page.getByLabel(messages.auth.confirmPin).fill("4268");
-      await page.getByRole("button", {name: messages.auth.createFamily, exact: true}).click();
+      familyId = await startFamily(page, {familyName: `Setup start ${randomUUID().slice(0, 8)}`, name: "Cedar", pin: "4268", language: locale});
       await expect(page).toHaveURL(/\/face-id\?setup=1$/);
-      familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
       await expect(page.getByRole("heading", {name: messages.getIn.face.title, exact: true})).toBeVisible();
       await page.getByRole("link", {name: messages.auth.notNow, exact: true}).click();
       await expect(page.getByText(messages.draw.setup.progress.replace("{step}", "1").replace("{total}", "5"), {exact: true})).toBeVisible();

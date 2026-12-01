@@ -6,23 +6,17 @@ import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase} from "../../src/server/db/database";
 import {exchanges, families} from "../../src/server/db/schema";
 import {assignments, drawOpenings} from "../../src/server/draw/schema";
+import {startFamily} from "../helpers/start-family";
 
 const names = ["Cedarfox", "Moonfinch", "Amberpine", "Silverfern"];
 const database = () => connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
 
 async function readyFamily(page: Page, sittingOut = false) {
-  await page.goto("/en/start");
-  await page.getByLabel("Organizer invitation code").fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel("Family or exchange name").fill(`Privacy ${randomUUID().slice(0, 8)}`);
-  await page.getByLabel("Your name or nickname").fill(names[0]);
-  await page.getByLabel("4-digit PIN", {exact: true}).fill("4268");
-  await page.getByLabel("Type the PIN again").fill("4268");
-  await page.getByRole("button", {name: "Create my family"}).click();
+  const familyId = await startFamily(page, {familyName: `Privacy ${randomUUID().slice(0, 8)}`, name: names[0], pin: "4268"});
   await page.getByRole("link", {name: "Not now"}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle, exact: true})).toBeVisible();
   await expect(page).toHaveURL(/\/exchanges\/[^/]+\/manage(?:\/details)?$/);
   const manage = page.url().replace(/\/details$/, "");
-  const familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
   const exchangeId = manage.match(/exchanges\/([^/]+)/)![1];
   await page.getByLabel("Exchange name", {exact: true}).fill("Private winter exchange");
   await page.getByRole("button", {name: en.draw.setup.nextPeople, exact: true}).click();

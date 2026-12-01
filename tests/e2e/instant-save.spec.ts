@@ -8,6 +8,7 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {families, items, people} from "../../src/server/db/schema";
+import {startFamily as startOrganizerFamily} from "../helpers/start-family";
 
 // 4.4: a pasted link lands on the list at once ("Saved. The picture is on its way.") and turns into the
 // item when its store page has been read, without a reload. Photographed into test-results/design/.
@@ -36,17 +37,9 @@ async function seed<T>(familyId: string, action: Parameters<typeof runForFamily<
 async function startFamily(page: Page) {
   const {auth} = en;
   const familyName = `Tinselwood ${randomUUID().slice(0, 6)}`;
-  await page.goto("/en/start");
-  await page.getByLabel(auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-  await page.getByLabel(auth.familyName).fill(familyName);
-  await page.getByLabel(auth.yourName).fill("Rosa");
-  await page.getByLabel(auth.pin, {exact: true}).fill(pin);
-  await page.getByLabel(auth.confirmPin).fill(pin);
-  await page.getByRole("button", {name: auth.createFamily}).click();
+  const familyId = await startOrganizerFamily(page, {familyName, name: "Rosa", pin});
   await page.getByRole("link", {name: auth.notNow}).click();
   await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle})).toBeVisible();
-  const session = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session");
-  const familyId = session!.value.split(".")[0];
   const [rosa] = await seed(familyId, (tx) => tx.select({id: people.id}).from(people).where(eq(people.familyId, familyId)));
   return {familyId, rosa: rosa.id};
 }
