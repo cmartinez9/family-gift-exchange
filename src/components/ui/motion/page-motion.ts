@@ -32,6 +32,12 @@ function clear(id: number) {
   for (const name of VARS) html.style.removeProperty(name);
 }
 
+function expireMove(id: number) {
+  window.setTimeout(() => {
+    if (current?.id === id) settleMove();
+  }, DURATION.page);
+}
+
 export function pendingMove(): PageMove | null {
   return current?.move ?? null;
 }
@@ -48,6 +54,7 @@ export function beginMove(move: PageMove, vars: Partial<Record<(typeof VARS)[num
   for (const name of VARS) html.style.removeProperty(name);
   for (const [name, value] of Object.entries(vars)) html.style.setProperty(name, value);
   html.dataset.move = move;
+  return () => expireMove(id);
 }
 
 /**
@@ -73,9 +80,7 @@ export function useFormMove(pending: boolean) {
     const id = request.current;
     if (pending || id === null) return;
     request.current = null;
-    window.setTimeout(() => {
-      if (current?.id === id) settleMove();
-    }, DURATION.page);
+    expireMove(id);
   });
   return (event: FormEvent<HTMLFormElement>) => {
     request.current = event.currentTarget.dataset.move ? current?.id ?? null : null;

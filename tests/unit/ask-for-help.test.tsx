@@ -368,18 +368,12 @@ it("retries a failed setup lookup before offering the Face ID destination", asyn
   expect(server.listExchanges).toHaveBeenCalledTimes(2);
 });
 
-it.each([
-  ["ready", {recipientId: null, version: 1}, "/welcome"],
-  ["ready", {recipientId: "recipient", version: 1}, "/welcome"],
-  ["waiting", null, "/welcome/sizes"],
-  ["unavailable", null, "/welcome/sizes"],
-  ["notParticipating", null, "/welcome/sizes"],
-  ["closed", null, "/welcome/sizes"],
-])("offers the %s assignment's next welcome step after Face ID", async (status, assignment, destination) => {
-  server.welcomeAssignment.mockResolvedValue({status, assignment});
+it("offers the welcome step after Face ID without looking up the assignment", async () => {
+  server.welcomeAssignment.mockRejectedValue(new Error("Assignment unavailable"));
   await render(await FaceIdPage({searchParams: Promise.resolve({welcome: "1"})}));
   const notNow = [...container.querySelectorAll("a")].find((element) => element.textContent === en.auth.notNow);
-  expect(notNow?.getAttribute("href")).toBe(destination);
+  expect(notNow?.getAttribute("href")).toBe("/welcome");
+  expect(server.welcomeAssignment).not.toHaveBeenCalled();
 });
 
 it("offers the family destination after a successful lookup finds no unfinished setup", async () => {

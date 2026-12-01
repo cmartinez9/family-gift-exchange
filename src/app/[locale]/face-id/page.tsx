@@ -3,7 +3,6 @@ import {listExchanges} from "@/server/draw";
 import {FaceIdOffer} from "../sign-in/get-in";
 import {SignInHelp} from "../sign-in/screen";
 import {screenTitle} from "../sign-in/title";
-import {welcomeAssignment} from "../welcome/assignment";
 
 export async function generateMetadata() {
   return screenTitle("face.title");
@@ -19,9 +18,7 @@ export default async function FaceIdPage({searchParams}: {searchParams: Promise<
   const viewer = await requireViewer();
   const search = await searchParams;
   const welcome = search.welcome === "1";
-  // the organizer goes on to set up the family; a new member goes on to onboarding, straight to its sizes when
-  // there is no person to open yet, so the next step arrives without an empty screen between
   const next = search.setup === "1" && viewer.isOrganizer ? await setupStart(viewer)
-    : welcome ? ((await welcomeAssignment(viewer)).assignment ? "/welcome" : "/welcome/sizes") : "/account";
+    : welcome ? "/welcome" : "/account";
   return <FaceIdOffer next={next} steps={welcome} help={<SignInHelp familyId={viewer.familyId} personId={viewer.personId} />} />;
 }

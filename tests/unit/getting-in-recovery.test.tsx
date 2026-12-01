@@ -9,6 +9,9 @@ import es from "../../messages/es.json";
 import {CodeEntry, KeyAlreadyOpened, KeyWelcome, SignInWithPin} from "../../src/app/[locale]/sign-in/get-in";
 import {EnterPin, MakePin} from "../../src/app/[locale]/sign-in/pin-screens";
 import {AddStep, SizesStep} from "../../src/app/[locale]/welcome/steps";
+import {tryAuthAction} from "../../src/app/[locale]/sign-in/client-action";
+import type {AuthResult} from "../../src/app/[locale]/sign-in/actions";
+import {beginMove, pendingMove, settleMove} from "../../src/components/ui/motion/page-motion";
 import type {PreviewState} from "../../src/app/[locale]/lists/action-types";
 import {dismissToast, ToastHost} from "../../src/components/ui/toast";
 
@@ -55,6 +58,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => { dismissToast(); root.unmount(); });
   container.remove();
+  settleMove();
+  if (vi.isFakeTimers()) vi.clearAllTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -190,6 +195,75 @@ async function type(digits: string) {
 async function advance(milliseconds: number) {
   await act(async () => { vi.advanceTimersByTime(milliseconds); });
 }
+
+it.each(["refused", "disconnected"])("cleans up a completed %s PIN move while retaining a slow request", async (failure) => {
+  vi.useFakeTimers();
+  const response = Promise.withResolvers<AuthResult>();
+  actions.enterPin.mockReturnValueOnce(response.promise);
+  await render(<SignInWithPin familyId="family" personId="rosa" name="Rosa" organizer="Ana" backHref="/sign-in" />);
+  const screen = container.querySelector("main");
+  await type("4268");
+  await advance(260);
+  expect(pendingMove()).toBe("fade");
+  await advance(30_000);
+  expect(pendingMove()).toBe("fade");
+  await act(async () => {
+    if (failure === "refused") response.resolve({error: "invalidPin", triesLeft: 4});
+    else response.reject(new Error("Offline"));
+  });
+  expect(container.querySelector("[role=alert]")).not.toBeNull();
+  expect(container.querySelector("main")).toBe(screen);
+  await advance(1000);
+  expect(pendingMove()).toBeNull();
+  expect(document.documentElement.dataset.move).toBeUndefined();
+  expect(button("4").disabled).toBe(false);
+});
+
+it.each([true, false])("cleans up a refused key redemption after the request ends (first key: %s)", async (first) => {
+  vi.useFakeTimers();
+  const response = Promise.withResolvers<AuthResult>();
+  actions.useKey.mockReturnValueOnce(response.promise);
+  await render(<KeyWelcome familyId="family" value="token" typed={false}
+    entry={{personId: "rosa", name: "Rosa", familyName: "Family", available: true, first}}
+    sender={null} organizer="Ana" />);
+  await click(en.getIn.hello.yes);
+  await type("4268");
+  await advance(260);
+  await type("4268");
+  await advance(260);
+  expect(pendingMove()).toBe(first ? "step" : "fade");
+  await advance(30_000);
+  expect(pendingMove()).toBe(first ? "step" : "fade");
+  await act(async () => response.resolve({error: "unavailable"}));
+  expect(container.querySelector("h1")?.textContent).toBe(en.getIn.pin.makeTitle);
+  await advance(1000);
+  expect(pendingMove()).toBeNull();
+  expect(document.documentElement.dataset.move).toBeUndefined();
+});
+
+it("does not let a completed auth request expire a newer navigation", async () => {
+  vi.useFakeTimers();
+  const response = Promise.withResolvers<AuthResult>();
+  const request = tryAuthAction(() => response.promise, "fade");
+  beginMove("push");
+  response.resolve({error: "invalidPin"});
+  await request;
+  await advance(1000);
+  expect(pendingMove()).toBe("push");
+});
+
+it("keeps a redirected auth move pending for the router", async () => {
+  vi.useFakeTimers();
+  let navigation: unknown;
+  try {
+    redirect("/en");
+  } catch (error) {
+    navigation = error;
+  }
+  await expect(tryAuthAction(() => Promise.reject(navigation), "fade")).rejects.toBe(navigation);
+  await advance(30_000);
+  expect(pendingMove()).toBe("fade");
+});
 
 function prepareSheet() {
   const sheet = container.querySelector<HTMLDialogElement>("dialog")!;

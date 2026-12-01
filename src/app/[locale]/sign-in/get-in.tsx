@@ -16,7 +16,6 @@ import {FairIsleBand} from "@/components/ui/knit/knit-svg";
 import {KnitMotif} from "@/components/ui/knit/knit-motif";
 import {fitCell, STITCH_CELL, StitchedText} from "@/components/ui/knit/stitched-text";
 import {haptic} from "@/components/ui/motion/haptic";
-import {beginMove} from "@/components/ui/motion/page-motion";
 import {BackRow, PageTitle} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
 import {Sheet} from "@/components/ui/sheet";
@@ -229,8 +228,7 @@ export function KeyWelcome({familyId, value, typed, entry, sender, organizer, ot
       <Screen key="pin">
         <MakePin top={steps ?? <div aria-hidden="true" className="h-6" />} save={async (pin) => {
           // a PIN made goes on to Face ID: onboarding's next step, or a crossfade for a replacement key
-          beginMove(steps ? "step" : "fade");
-          const result = await save({}, pinForm(pin));
+          const result = await tryAuthAction(() => save({}, pinForm(pin)), steps ? "step" : "fade");
           if (result.error === "usedKey") setUsed(result);
           return result;
         }} footer={help} />
@@ -362,11 +360,7 @@ export function SignInWithPin({familyId, personId, name, organizer, backHref, fa
       <BackRow href={backHref} parent={back("notMe", {name})} />
       <EnterPin title={t("title")} lead={t("lead", {name})} organizer={organizer}
         onLocked={(minutes) => moveView("fade", () => setView({kind: "locked", minutes}))}
-        submit={(data) => {
-          // the right PIN opens Home
-          beginMove("fade");
-          return enterPin(familyId, personId, {}, data);
-        }}
+        submit={(data) => tryAuthAction(() => enterPin(familyId, personId, {}, data), "fade")}
         left={<TextButton className="px-1 text-snow-white" onClick={() => moveView("push", () => setView({kind: "forgot"}))}>{t("forgot")}</TextButton>}
         footer={<AskForHelp organizer={organizer} asker={{familyId, personId}} />} />
     </Screen>

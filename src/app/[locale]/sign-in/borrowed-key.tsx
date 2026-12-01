@@ -4,13 +4,13 @@ import {useState} from "react";
 import {NextIntlClientProvider, useTimeZone, type AbstractIntlMessages} from "next-intl";
 import {useRouter} from "@/i18n/navigation";
 import {moveView} from "@/components/ui/navigation";
-import {beginMove} from "@/components/ui/motion/page-motion";
 import {Screen} from "@/components/ui/screen";
 import {lendKey} from "./actions";
 import {AskForHelp} from "./ask-for-help";
 import {WelcomeSteps} from "./get-in";
 import {HelpingKey} from "./helping";
 import {MakePin, pinForm} from "./pin-screens";
+import {tryAuthAction} from "./client-action";
 
 /**
  * A relative's first key opened on a phone signed in as someone else in the family (9.1, 9.2). The phone's
@@ -31,11 +31,8 @@ export function KeyOnBorrowedPhone({familyId, value, personId, name, organizer, 
     const save = lendKey.bind(null, familyId, value);
     return (
       <Screen key="pin">
-        <MakePin top={<WelcomeSteps step={1} borrowed />} save={(pin) => {
-          // the relative's PIN made, onboarding goes on to its next step
-          beginMove("step");
-          return save({}, pinForm(pin));
-        }} footer={help} />
+        <MakePin top={<WelcomeSteps step={1} borrowed />}
+          save={(pin) => tryAuthAction(() => save({}, pinForm(pin)), "step")} footer={help} />
       </Screen>
     );
   }
