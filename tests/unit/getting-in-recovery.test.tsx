@@ -224,7 +224,7 @@ it.each([true, false])("cleans up a refused key redemption after the request end
   const response = Promise.withResolvers<AuthResult>();
   actions.useKey.mockReturnValueOnce(response.promise);
   await render(<KeyWelcome familyId="family" value="token" typed={false}
-    entry={{personId: "rosa", name: "Rosa", familyName: "Family", available: true, first}}
+    entry={{personId: "rosa", name: "Rosa", familyName: "Family", available: true, usedAt: null, first}}
     sender={null} organizer="Ana" />);
   await click(en.getIn.hello.yes);
   await type("4268");

@@ -316,7 +316,7 @@
       },
       {
         "name": "home-screen-guide-move",
-        "value": "560ms cubic-bezier(0.4, 0, 0.6, 1), then a 360ms press; each scene holds 1.7 to 2.6s",
+        "value": "560ms on ease-page, then a 360ms press; each scene holds 1.7 to 2.6s",
         "purpose": "The home-screen guide's fingertip gliding to each tap in the drawn phone. Explanation, shown on request and in onboarding."
       },
       {
