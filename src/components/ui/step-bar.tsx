@@ -1,28 +1,48 @@
 "use client";
 
-import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from "react";
-import {leafPair, round2, stitchHeight} from "./knit/knit";
+import {useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties} from "react";
+import {leafPair, leafPairBounds, round2, stitchHeight} from "./knit/knit";
 
 type StripState = "done" | "now" | "todo" | "wait";
 
 function Strip({state, columns, cell, knitting}: {state: StripState; columns: number; cell: number; knitting: boolean}) {
+  const id = useId();
   const h = stitchHeight(cell);
-  const stitches: Array<{d: string; lit: boolean; wait: boolean}> = [];
+  const box = leafPairBounds(cell, h);
+  const stitches: Array<{x: number; y: number; lit: boolean; wait: boolean}> = [];
   // bottom row first, then the top row the other way, as knitting grows
   for (let row = 1, pass = 0; row >= 0; row--, pass++) {
     const columnsInOrder = [...Array(columns).keys()];
     if (pass % 2) columnsInOrder.reverse();
     for (const column of columnsInOrder) {
-      stitches.push({d: leafPair(column * cell, row * h, cell, h), lit: column < 5, wait: (column + row) % 2 === 0});
+      stitches.push({x: column * cell, y: row * h, lit: column < 5, wait: (column + row) % 2 === 0});
     }
   }
   const width = round2(columns * cell), height = round2(2 * h);
   return (
     <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
-      className="fge-strip block h-auto min-w-0 overflow-visible" data-state={state} data-knitting={knitting}>
+      className="fge-strip fge-yarn block h-auto min-w-0 overflow-visible" data-state={state} data-knitting={knitting}>
+      <defs>
+        <clipPath id={`${id}-clip`}><path d={leafPair(0, 0, cell, h)} /></clipPath>
+        {(["white", "gold"] as const).map(tone => {
+          const middle = tone === "white" ? 0.4 : 0.45;
+          return <linearGradient key={tone} id={`${id}-${tone}`} x1="0.2" y1="0" x2="0.8" y2="1"
+            gradientUnits="userSpaceOnUse" gradientTransform={`translate(${box.x} ${box.y}) scale(${box.width} ${box.height})`}>
+            <stop offset="0" style={{stopColor: `var(--yarn-${tone}-light)`}} />
+            <stop offset={middle} stopOpacity="0" style={{stopColor: `var(--yarn-${tone}-light)`}} />
+            <stop offset={middle} stopOpacity="0" style={{stopColor: `var(--yarn-${tone}-shade)`}} />
+            <stop offset="1" style={{stopColor: `var(--yarn-${tone}-shade)`}} />
+          </linearGradient>;
+        })}
+      </defs>
       {stitches.map((stitch, index) => (
-        <path key={index} className="fge-ss" d={stitch.d} data-lit={stitch.lit || undefined} data-wait={stitch.wait || undefined}
-          style={{"--i": index} as CSSProperties} />
+        <g key={index} className="fge-step-stitch" transform={`translate(${stitch.x} ${stitch.y})`} clipPath={`url(#${id}-clip)`}
+          data-lit={stitch.lit || undefined} style={{"--i": index} as CSSProperties}>
+          <rect className="fge-ss" x={-cell} y={-h} width={cell * 3} height={h * 4}
+            data-lit={stitch.lit || undefined} data-wait={stitch.wait || undefined} />
+          <rect className="fge-ss-shade fge-ss-white" x={-cell} y={-h} width={cell * 3} height={h * 4} fill={`url(#${id}-white)`} />
+          <rect className="fge-ss-shade fge-ss-gold" x={-cell} y={-h} width={cell * 3} height={h * 4} fill={`url(#${id}-gold)`} />
+        </g>
       ))}
     </svg>
   );
@@ -90,7 +110,7 @@ export function StepBar({id, step, total, progress, name, waitingStep, done = fa
       </div>
       <p className="flex flex-wrap items-baseline gap-x-1.5 text-body text-snow-white" aria-live="polite">
         {/* a flex item: it moves to its own line whole, and only wraps inside when longer than a line ("with Ana Maria Del Rio's help") */}
-        <span className="min-w-0 font-extrabold">{progress}</span>
+        <span className="min-w-0 font-bold">{progress}</span>
         {name && !done && <><span aria-hidden="true">·</span><span>{name}</span></>}
       </p>
     </div>

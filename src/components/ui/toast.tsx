@@ -22,7 +22,7 @@ let nextId = 1;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
-/** Shows the one ink toast. A new toast replaces the one showing. */
+/** Shows the one lit ink toast. A new toast replaces the one showing. */
 export function toast(options: ToastOptions | string): number {
   current = {...(typeof options === "string" ? {message: options} : options), id: nextId++};
   emit();
@@ -93,7 +93,7 @@ export function ToastHost({undoLabel}: {undoLabel: string}) {
       data-toast-host="">
       <div role="status" aria-live="polite" aria-atomic="true">
         <div data-show={visible} data-placement={top ? "top" : "bottom"}
-          className={cn("fge-toast flex min-h-[60px] items-center gap-3 rounded-[30px] bg-ink py-1.5 pr-1.5 pl-5 text-snow-white",
+          className={cn("fge-toast flex min-h-[60px] items-center gap-3 rounded-[30px] material-ink py-1.5 pr-1.5 pl-5 text-snow-white",
             "max-[299px]:grid max-[299px]:grid-cols-[auto_minmax(0,1fr)] max-[299px]:grid-rows-[auto_minmax(0,1fr)] max-[299px]:max-h-[var(--toast-max-height)] max-[299px]:gap-y-1.5 max-[299px]:p-3")}
           inert={!visible}>
           {shown && <>
@@ -101,7 +101,7 @@ export function ToastHost({undoLabel}: {undoLabel: string}) {
             <p className="flex-1 text-body font-semibold max-[299px]:order-last max-[299px]:col-span-2 max-[299px]:min-h-0 max-[299px]:self-stretch max-[299px]:overflow-y-auto max-[299px]:overscroll-contain">{shown.message}</p>
             {shown.undo && (
               <button type="button"
-                className="fge-press inline-flex h-12 shrink-0 cursor-pointer items-center rounded-pill px-4 text-body font-extrabold text-gold underline underline-offset-4 max-[299px]:justify-self-end max-[299px]:px-2"
+                className="fge-press inline-flex h-12 shrink-0 cursor-pointer items-center rounded-pill px-4 text-body font-bold text-gold underline underline-offset-4 max-[299px]:justify-self-end max-[299px]:px-2"
                 onClick={() => {
                   const undo = shown.undo;
                   dismissToast(shown.id);

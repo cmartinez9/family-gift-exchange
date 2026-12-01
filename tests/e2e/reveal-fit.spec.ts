@@ -109,7 +109,7 @@ async function screenState(page: Page) {
   return page.evaluate(() => ({scrolls: document.documentElement.scrollHeight > window.innerHeight,
     ground: getComputedStyle(document.documentElement).backgroundColor}));
 }
-const PINE = "rgb(18, 87, 58)";
+const PINE = "rgb(19, 92, 62)";
 
 async function expectRevealPainted(page: Page) {
   for (const selector of ["[data-reveal-name]", "[data-reveal-only]", "[data-reveal-band]"]) {
@@ -206,6 +206,7 @@ for (const language of ["en", "es"] as const) {
             await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Christian"), exact: true})).toBeVisible();
             await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Christian"), exact: true})).toHaveCount(0);
             await expect.poll(async () => (await screenState(page)).ground).toBe(PINE);
+            await settled(page);
             await page.screenshot({path: join(folder, `${where}-${size.name}-${language}-from-home.png`)});
             await page.reload();
             await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");

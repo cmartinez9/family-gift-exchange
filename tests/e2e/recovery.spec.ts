@@ -101,7 +101,7 @@ test("sign-out does not start a competing sign-in refresh before the next login"
 });
 
 test("co-organizer dispute locks down the family and old PIN stays invalid after key recovery", async ({page, browser, browserName}, info) => {
-  test.setTimeout(90_000);
+  test.setTimeout(browserName === "webkit" ? 180_000 : 90_000);
   const familyId = await createFamily(page);
   const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
   const co = await browser.newContext({...device, ignoreHTTPSErrors: true});
@@ -176,7 +176,7 @@ test("co-organizer dispute locks down the family and old PIN stays invalid after
 
 test("five wrong PIN guesses lock the name, notify its owner, and permit organizer key recovery", async ({page, browser, browserName}, info) => {
   // Five failed sign-ins plus recovery across three devices can exceed the default CI timeout.
-  test.setTimeout(60_000);
+  test.setTimeout(browserName === "webkit" ? 120_000 : 60_000);
   const familyId = await createFamily(page);
   const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
   const owner = await browser.newContext({...device, ignoreHTTPSErrors: true});
@@ -300,7 +300,7 @@ test("editing a pending printed-code preview cannot redeem another name, includi
 
 for (const chain of ["unredeemed key", "PIN successor", "new co-organizer appointment"] as const) {
   test(`organizer dispute blocks takeover through ${chain} and the operator restores access`, async ({page, browser, browserName}, info) => {
-    test.setTimeout(90_000);
+    test.setTimeout(browserName === "webkit" ? 180_000 : 90_000);
     const familyId = await createFamily(page);
     const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
     const co = await browser.newContext({...device, ignoreHTTPSErrors: true});

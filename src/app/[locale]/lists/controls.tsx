@@ -98,7 +98,7 @@ export function ChecklistTick({
 function TickMark({done, onPine}: {done: boolean; onPine: boolean}) {
   return (
     <span aria-hidden="true" className={cn("inline-flex size-[34px] shrink-0 items-center justify-center rounded-full",
-      done ? (onPine ? "bg-snow-white text-pine" : "bg-ink text-snow-white") : cn("border-[2.5px]", onPine ? "border-white/45" : "border-ink/30"))}>
+      done ? (onPine ? "material-cream text-pine" : "material-ink text-snow-white") : cn("border-[2.5px]", onPine ? "border-white/45" : "border-ink/30"))}>
       {done && <Icon name="check" size={20} strokeWidth={3} />}
     </span>
   );

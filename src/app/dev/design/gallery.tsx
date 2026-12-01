@@ -35,21 +35,22 @@ import {pinProblem} from "@/lib/pin-policy";
 import {ProductStandIn} from "./stand-ins";
 
 const COLORS: ReadonlyArray<[string, string, string]> = [
-  ["Sweater red", "--color-sweater-red", "#C8202F"], ["Pin slot red", "--color-pin-slot-red", "#9C1525"],
-  ["Pine", "--color-pine", "#12573A"], ["Gold", "--color-gold", "#EDB43E"], ["Yarn white", "--color-yarn-white", "#FFF8EF"],
-  ["Oat rose", "--color-oat-rose", "#EADBD7"], ["Ink", "--color-ink", "#1B1416"], ["Muted ink", "--color-muted-ink", "#5F5456"],
-  ["Gold ink", "--color-gold-ink", "#4A3512"], ["Pale pine", "--color-pale-pine", "#D3E6DC"], ["Danger", "--color-danger", "#A61B29"],
-  ["Track", "--card-track", "#F2E7D5"], ["Track on gold", "--card-track-next", "#DBA533"], ["Track on pine", "--card-track-mine", "#2A6A4E"],
-  ["Track on rose", "--card-track-taken", "#E0CFCA"],
+  ["Sweater red", "--color-sweater-red", "#A9182B"], ["Pin slot red", "--color-pin-slot-red", "#7E0F1F"],
+  ["Pine", "--color-pine", "#0E4A31"], ["Gold", "--color-gold", "#EDB43E"], ["Yarn white", "--color-yarn-white", "#FFF7EC"],
+  ["Oat rose", "--color-oat-rose", "#EBDCD7"], ["Ink", "--color-ink", "#23171A"], ["Muted ink", "--color-muted-ink", "#6A5A57"],
+  ["Gold ink", "--color-gold-ink", "#4A3410"], ["Pale pine", "--color-pale-pine", "#D3E6DC"], ["Oxblood", "--color-oxblood", "#3E0B16"],
+  ["Danger", "--color-danger", "#A61B29"],
+  ["Track", "--card-track", "#F0E3D1"], ["Track on gold", "--card-track-next", "#D69B2C"], ["Track on pine", "--card-track-mine", "#1C6345"],
+  ["Track on rose", "--card-track-taken", "#DCC8C2"],
 ];
 
 const TYPE: ReadonlyArray<[string, string, string]> = [
-  ["Title 36/800", "text-title", "My list"], ["Sheet title 28/800", "text-sheet-title", "Add something"],
-  ["Section 22/800", "text-section", "The rest of the family"], ["Card title 20/800", "text-card-title", "Add a few things to your list"],
-  ["Item title 20/700", "text-item-title", "Cozy slipper socks"], ["Button 20/700", "text-button", "Yes, it's my phone"],
-  ["Lead 19/400", "text-lead", "Marco sent you this key. It's just for you."], ["Row title 19/700", "text-row-title", "My sizes"],
-  ["Body 18/500", "text-body", "Everyone can see it. You never see who is getting what."], ["Body strong 18/700", "text-body-strong", "I'm getting this"],
-  ["Tab 17/500", "text-tab", "Family"], ["Label 13/800 caps", "text-label uppercase", "Christmas 2026"], ["Keypad 30/500", "text-keypad", "1 2 3"],
+  ["Title 34/700", "text-title", "My list"], ["Sheet title 28/700", "text-sheet-title", "Add something"],
+  ["Section 22/700", "text-section", "The rest of the family"], ["Card title 20/700", "text-card-title", "Add a few things to your list"],
+  ["Item title 20/600", "text-item-title", "Cozy slipper socks"], ["Button 20/600", "text-button", "Yes, it's my phone"],
+  ["Lead 19/400", "text-lead", "Marco sent you this key. It's just for you."], ["Row title 19/600", "text-row-title", "My sizes"],
+  ["Body 18/400", "text-body", "Everyone can see it. You never see who is getting what."], ["Body strong 18/600", "text-body-strong", "I'm getting this"],
+  ["Tab 17/500", "text-tab", "Family"], ["Label 13/700 caps", "text-label uppercase", "Christmas 2026"], ["Keypad 30/400", "text-keypad", "1 2 3"],
 ];
 
 const REVEAL_LABELS: RevealLabels = {
@@ -155,7 +156,7 @@ function RevealDemo() {
   const [revealed, setRevealed] = useState(false);
   return (
     <div className="flex flex-col gap-3">
-      <div className="mx-auto w-full max-w-[390px] overflow-hidden rounded-[28px] bg-sweater-red outline-2 outline-white/30" data-demo="reveal">
+      <div className="mx-auto w-full max-w-[390px] overflow-hidden rounded-[28px] fge-ground outline-2 outline-white/30" data-demo="reveal">
         <UnravelReveal key={round} name="BETO" titleAs="h4" labels={REVEAL_LABELS} onRevealed={() => setRevealed(true)}
           next={<>
             <Button icon="arrow" onClick={() => toast("In the app this opens Beto's list.")}>See Beto&apos;s list</Button>
@@ -244,13 +245,13 @@ export function Gallery({tab}: {tab: TabKey}) {
   return (
     <NextIntlClientProvider locale="en" messages={null}>
       <Screen tab={tab} tabHrefs={{home: TABS.home.href, list: TABS.list.href, family: TABS.family.href}}>
-        <HomeTop season={["Design system", "Sweater Weather"]} you={<YouButton href="design/push" name="Rosa" label="You" newLabel="something is new" hasNew />} />
+        <HomeTop season={["Design system", "The good sweater"]} you={<YouButton href="design/push" name="Rosa" label="You" newLabel="something is new" hasNew />} />
         <Countdown days={24} unit="days to gift day" line="Thursday, Dec 24 · 7 pm · Ana's house" knit key={`count-${replay}`} />
         <div className="pt-3"><FairIsleBand kind="zig" cell={4.6} /></div>
-        <PageTitle title="The design system" lead="Every component, state and motion of Sweater Weather. Development only." />
+        <PageTitle title="The design system" lead="Every component, state and motion of The good sweater. Development only." />
         <div className="pt-4"><MotionSwitch /></div>
 
-        <Section id="colors" title="Colour" lead="Red ground, three yarns, ink. The colour says what a card is; words say it too.">
+        <Section id="colors" title="Colour" lead="Red wool, three yarns, a warm ink. The colour says what a card is; words say it too.">
           <ul className="grid grid-cols-3 gap-3 px-edge">
             {COLORS.map(([name, token, hex]) => (
               <li key={token} className="flex flex-col gap-1.5">
@@ -262,7 +263,7 @@ export function Gallery({tab}: {tab: TabKey}) {
           </ul>
         </Section>
 
-        <Section id="type" title="Type" lead="Rubik, one scale. Every sentence is 18px or more.">
+        <Section id="type" title="Type" lead="Familjen Grotesk, one scale: 400 for sentences, 600 to 700 for titles. Every sentence is 18px or more.">
           <Pad>
             {TYPE.map(([name, className, sample]) => (
               <div key={name} className="flex flex-col">
@@ -289,7 +290,7 @@ export function Gallery({tab}: {tab: TabKey}) {
             <StitchedText as="p" text="0123456789" cell={4.5} />
           </div>
           <Pad>
-            <p className="text-body">A name with a letter the alphabet has not drawn yet (J, É) falls back to heavy Rubik:</p>
+            <p className="text-body">A name with a letter the alphabet has not drawn yet (J, É) falls back to bold type:</p>
             <StitchedText as="p" text="José" cell={STITCH_CELL.personPage} />
           </Pad>
         </Section>
@@ -323,7 +324,7 @@ export function Gallery({tab}: {tab: TabKey}) {
           </Demo>
         </Section>
 
-        <Section id="cards" title="Yarn blocks" lead="Flat and borderless. Cream for information, gold for needs you, pine for yours, rose for taken.">
+        <Section id="cards" title="Yarn blocks" lead="Felted and borderless, lit along the top. Cream for information, gold for needs you, pine for yours, rose for taken.">
           <Pad>
             <Card>
               <p className="text-card-title">Thursday, Dec 24 · 7 pm</p>
@@ -386,7 +387,7 @@ export function Gallery({tab}: {tab: TabKey}) {
           </Demo>
         </Section>
 
-        <Section id="buttons" title="Buttons" lead="One white pill per screen. Pressed: scale 0.97 and 6% darker, 120ms.">
+        <Section id="buttons" title="Buttons" lead="One cream pill per screen. Pressed: scale 0.97 and 6% darker, 120ms.">
           <Pad>
             <Button icon="arrow">Yes, it&apos;s my phone</Button>
             <Button variant="outline">No, I&apos;m helping Rosa</Button>
@@ -411,7 +412,7 @@ export function Gallery({tab}: {tab: TabKey}) {
           </Pad>
         </Section>
 
-        <Section id="navigation" title="Navigation" lead="Three tabs; pushed pages have a back row; modes have one ink banner.">
+        <Section id="navigation" title="Navigation" lead="Three tabs; pushed pages have a back row; modes have one lit ink banner.">
           <Demo title="The tab bar">
             <Pad>
               <p className="text-body">The real bar floats at the bottom. This one switches here:</p>
@@ -444,7 +445,7 @@ export function Gallery({tab}: {tab: TabKey}) {
           </Demo>
         </Section>
 
-        <Section id="inputs" title="Inputs" lead="Fields are 56px track pills; chips are 48px and picked is ink.">
+        <Section id="inputs" title="Inputs" lead="Fields are 56px track pills; chips are 48px and picked is the lit ink.">
           <Pad>
             <Card>
               <div className="flex flex-col gap-4">
@@ -513,7 +514,7 @@ export function Gallery({tab}: {tab: TabKey}) {
           <SheetDemo />
         </Section>
 
-        <Section id="toasts" title="Toasts" lead="One ink toast. Undo instead of a confirm for anything reversible.">
+        <Section id="toasts" title="Toasts" lead="One lit ink toast. Undo instead of a confirm for anything reversible.">
           <Pad>
             <Button variant="outline" onClick={() => toast("Added to your list")}>Show a toast</Button>
             <Button variant="outline" onClick={() => toast({message: "Took off the crosswords", undo: () => toast("Back on your list")})}>Toast with Undo</Button>

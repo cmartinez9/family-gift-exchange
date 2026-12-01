@@ -12,17 +12,57 @@ export function stitchHeight(cell: number): number {
   return Math.round(cell * 0.92 * 10) / 10;
 }
 
-/** The SVG path of one V stitch in the cell at (x, y). */
-export function leafPair(x: number, y: number, w: number, h: number): string {
+/**
+ * The yarns are wool, lit from the top left: each stitch of yarn white or gold is filled with its yarn's
+ * shading (YarnPaints in knit-svg.tsx), light at the top left and in shade at the bottom right. Where the
+ * shading is not on the page the stitch keeps its flat colour. Other colours are tone-on-tone and stay flat.
+ */
+const YARN_PAINT: Readonly<Record<string, string>> = {
+  "var(--color-yarn-white)": "url(#fge-yarn-white) var(--color-yarn-white)",
+  "var(--color-gold)": "url(#fge-yarn-gold) var(--color-gold)",
+};
+
+/** The paint for a stitch of this colour: its yarn's shading, or the colour itself. */
+export function yarnPaint(fill: string): string {
+  return YARN_PAINT[fill] ?? fill;
+}
+
+/** Shaded yarn needs a separate bounding box per stitch, even when instances share one path. */
+export function isShaded(fill: string): boolean {
+  return fill in YARN_PAINT;
+}
+
+function leafCurves(x: number, y: number, w: number, h: number) {
   const leaf = (tx: number, ty: number, bx: number, by: number, bulge: number) => {
     const mx = (tx + bx) / 2, my = (ty + by) / 2, dx = bx - tx, dy = by - ty, length = Math.hypot(dx, dy);
     const nx = -dy / length, ny = dx / length;
-    return `M${r1(tx)} ${r1(ty)}Q${r1(mx + nx * bulge)} ${r1(my + ny * bulge)} ${r1(bx)} ${r1(by)}`
-      + `Q${r1(mx - nx * bulge)} ${r1(my - ny * bulge)} ${r1(tx)} ${r1(ty)}Z`;
+    return [[tx, ty], [mx + nx * bulge, my + ny * bulge], [bx, by], [mx - nx * bulge, my - ny * bulge]]
+      .map(point => point.map(r1));
   };
   const bulge = 0.3 * w;
-  return leaf(x + 0.04 * w, y - 0.02 * h, x + 0.47 * w, y + 1.08 * h, bulge)
-    + leaf(x + 0.96 * w, y - 0.02 * h, x + 0.53 * w, y + 1.08 * h, bulge);
+  return [leaf(x + 0.04 * w, y - 0.02 * h, x + 0.47 * w, y + 1.08 * h, bulge),
+    leaf(x + 0.96 * w, y - 0.02 * h, x + 0.53 * w, y + 1.08 * h, bulge)];
+}
+
+/** The SVG path of one V stitch in the cell at (x, y). */
+export function leafPair(x: number, y: number, w: number, h: number): string {
+  return leafCurves(x, y, w, h).map(([top, a, bottom, b]) =>
+    `M${top.join(" ")}Q${a.join(" ")} ${bottom.join(" ")}Q${b.join(" ")} ${top.join(" ")}Z`).join("");
+}
+
+export function leafPairBounds(w: number, h: number) {
+  const curves = leafCurves(0, 0, w, h);
+  const bounds = [0, 1].map(axis => {
+    const points = curves.flatMap(([top, a, bottom, b]) => {
+      const start = top[axis], end = bottom[axis];
+      return [start, end, ...[a[axis], b[axis]].flatMap(control => {
+        const t = (start - control) / (start - 2 * control + end);
+        return t > 0 && t < 1 ? [(1 - t) ** 2 * start + 2 * (1 - t) * t * control + t ** 2 * end] : [];
+      })];
+    });
+    return [Math.min(...points), Math.max(...points)];
+  });
+  return {x: bounds[0][0], y: bounds[1][0], width: bounds[0][1] - bounds[0][0], height: bounds[1][1] - bounds[1][0]};
 }
 
 /**

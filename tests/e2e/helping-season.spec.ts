@@ -14,6 +14,7 @@ import {assignments, drawRuleSnapshots, practiceFamilies} from "../../src/server
 import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
 import {passEarlyClose} from "../helpers/close-season";
+import {settled} from "../helpers/pin-pad";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 
@@ -104,8 +105,7 @@ async function shot(page: Page, name: string, {axe = true, scope = "body", scale
   await expect(page).toHaveTitle(/\S/);
   // `next dev` adds its own indicator; production builds have none.
   await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"
-    || (animation.effect?.getComputedTiming().iterations ?? 1) === Infinity));
+  await settled(page);
   // Anything wider than the screen, or text that spills out of its own box.
   const overflow = await page.locator(scope).evaluate((root) => [...root.querySelectorAll("*")]
     .filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5
@@ -252,8 +252,8 @@ test("rejects stale claim actions after another tab switches the acting profile"
   }
 });
 
-test("the notice badge reaches zero after reading the newest 100 while an older unread notice stays stored", async ({browser}) => {
-  test.setTimeout(120_000);
+test("the notice badge reaches zero after reading the newest 100 while an older unread notice stays stored", async ({browser, browserName}) => {
+  test.setTimeout(browserName === "webkit" ? 600_000 : 120_000);
   const f = await family(browser);
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   try {
@@ -270,8 +270,7 @@ test("the notice badge reaches zero after reading the newest 100 while an older 
     for (let remaining = 100; remaining > 0; remaining--) {
       await rosa.getByRole("button", {name: "Mark as read", exact: true}).first().click();
       await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(remaining - 1);
-      // WebKit limits history updates to 100 per ten seconds; pace this synthetic 100-tap loop.
-      await rosa.waitForTimeout(150);
+      if (browserName === "webkit") await rosa.waitForTimeout(150);
     }
     await expect(rosa.locator('[data-notice="read"]')).toHaveCount(100);
     await shot(rosa, "newest-100-notices-all-read");
@@ -620,8 +619,10 @@ for (const status of ["setup", "open"] as const) {
       const claimResponse = await claimed;
       expect(claimResponse.ok()).toBe(true);
       await claimResponse.finished();
-      await expect(buyer.getByRole("button", {name: en.lists.claim, exact: true})
-        .or(buyer.getByRole("button", {name: en.lists.undoClaim, exact: true}))).toBeEnabled();
+      const gift = buyer.getByRole("article", {name: "Concurrent winter gift", exact: true});
+      await expect(gift).toHaveAttribute("aria-busy", "false");
+      await expect(gift.getByRole("button", {name: en.lists.claim, exact: true})
+        .or(gift.getByRole("button", {name: en.lists.undoClaim, exact: true}))).toBeEnabled();
       await expect(buyer.getByRole("main").getByRole("alert")).toHaveCount(0);
       await expect(organizer.getByRole("heading", {name: en.season.wrapTitle, exact: true})).toBeVisible();
       const remaining = await database.db.select().from(claims).where(eq(claims.familyId, f.familyId));

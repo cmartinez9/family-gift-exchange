@@ -14,7 +14,7 @@ import {createSession, digest, secret} from "../../src/server/auth/session";
 import {assignments, drawOpenings, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
-import {expectHome, openKey, signInWithPin, skipFaceId, typePin} from "../helpers/pin-pad";
+import {expectHome, openKey, settled, signInWithPin, skipFaceId, typePin} from "../helpers/pin-pad";
 import {layoutProblems, settle} from "../helpers/largest-text";
 import {openPerson} from "../helpers/open-person";
 import en from "../../messages/en.json" with {type: "json"};
@@ -144,8 +144,7 @@ async function family(browser: Browser, {drawn = true, recoveryBacklog = false, 
 /** Waits for arrivals to settle, checks the screen for overflow and axe, then saves it. */
 async function shot(page: Page, name: string, checkAccessibility = true) {
   await page.waitForLoadState("networkidle");
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"
-    || (animation.effect?.getComputedTiming().iterations ?? 1) === Infinity));
+  await settled(page);
   const folder = join(process.env.E2E_EVIDENCE_DIR ?? join(process.cwd(), "test-results", "design"), test.info().project.name);
   mkdirSync(folder, {recursive: true});
   await page.screenshot({path: join(folder, `${name}.png`), fullPage: true});

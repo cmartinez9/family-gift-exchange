@@ -173,7 +173,7 @@ test("key previews protect their own status area when scrolled, reset on reopen,
     const edge = dialog.locator(".fge-status-edge");
     const fadeOpacity = () => dialog.evaluate((element) => {
       const ground = element.querySelector(".fge-status-edge");
-      return ground ? Number(getComputedStyle(ground, "::after").opacity) : 0;
+      return ground ? Number(getComputedStyle(ground.querySelector(".fge-status-fade")!).opacity) : 0;
     });
     const printAll = dialog.getByRole("button", {name: "Print 6 cards", exact: true});
     await expect(printAll).toBeEnabled();
@@ -184,7 +184,7 @@ test("key previews protect their own status area when scrolled, reset on reopen,
     await expect(dialog.getByRole("img", {name: en.auth.keyQr})).toHaveCount(6);
     expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
     await expect.poll(fadeOpacity).toBe(0);
-    await expect(edge).toHaveCSS("background-color", "rgb(200, 32, 47)");
+    await expect(edge).toHaveCSS("background-color", await dialog.evaluate(element => getComputedStyle(element).backgroundColor));
     const atRest = await viewportCapture(page, info, "print-preview-at-rest-402");
     // Use this browser's rendered ground as the reference, excluding its scrollbar chrome.
     const statusArea = {left: 0, top: 0, width: await dialog.evaluate((element) => element.clientWidth), height: 62};
@@ -257,7 +257,7 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
     await page.goto("/en");
     await safeArea(page, 62, 34);
     const edge = page.locator(".fge-status-edge");
-    const fadeOpacity = () => edge.evaluate((element) => Number(getComputedStyle(element, "::after").opacity));
+    const fadeOpacity = () => edge.evaluate((element) => Number(getComputedStyle(element.querySelector(".fge-status-fade")!).opacity));
     const tabs = page.getByRole("navigation", {name: en.ui.tabs.label, exact: true});
     await page.evaluate(() => scrollTo(0, 0));
     await expect.poll(fadeOpacity).toBe(0);
@@ -303,6 +303,9 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
         await budget.focus();
         for (let step = 0; step < 7; step++) {
           await page.keyboard.press(browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab");
+          // Native keyboard focus scrolling can finish after the key event has been acknowledged.
+          await expect.poll(() => page.evaluate(() => document.activeElement!.getBoundingClientRect().top -
+            (scrollY > 0 ? 77 : 62))).toBeGreaterThanOrEqual(0);
           const focused = await page.evaluate(() => ({
             tag: document.activeElement!.tagName, top: document.activeElement!.getBoundingClientRect().top, scroll: scrollY,
           }));
@@ -315,15 +318,16 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
     // A browser with no safe-area inset adds no top obstruction.
     await safeArea(page, 0, 0);
     expect((await edge.boundingBox())!.height).toBe(0);
-    expect(await edge.evaluate((element) => parseFloat(getComputedStyle(element, "::after").height))).toBe(0);
+    expect(await edge.evaluate((element) => parseFloat(getComputedStyle(element.querySelector(".fge-status-fade")!).height))).toBe(0);
 
     // The private person's page dyes both the status ground and the document pine.
     await page.goto(`/en/exchanges/${family.exchangeId}`);
     await safeArea(page, 62, 34);
-    await expect(page.locator("main[data-ground='pine']")).toBeVisible();
-    await expect(edge).toHaveCSS("background-color", "rgb(18, 87, 58)");
-    const ground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-    expect(ground).toBe("rgb(18, 87, 58)");
+    const privatePage = page.locator("main[data-ground='pine']");
+    await expect(privatePage).toBeVisible();
+    const ground = await privatePage.evaluate(element => getComputedStyle(element).backgroundColor);
+    await expect(edge).toHaveCSS("background-color", ground);
+    await expect(page.locator("html")).toHaveCSS("background-color", ground);
     await viewportCapture(page, info, "private-page-pine-status-ground-402");
 
     // A deep link into a standalone page uses the same clearance as keyboard focus on the tabs.

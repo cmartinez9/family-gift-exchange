@@ -37,7 +37,7 @@ type ShoeSystem = typeof SHOE_SYSTEMS[number];
 function GroupHead({title, id, right}: {title: string; id: string; right?: ReactNode}) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-      <p id={id} className="text-body font-extrabold">{title}</p>
+      <p id={id} className="text-body font-bold">{title}</p>
       {right}
     </div>
   );
@@ -185,7 +185,7 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
                 <IconButton icon="minus" label={t("smaller")} disabled={changingSystem} onClick={() => step(-1)} />
                 {/* at the largest text size the size has the whole width, over smaller and bigger */}
                 <p aria-live="polite" className={cn("flex h-12 flex-1 items-center justify-center rounded-pill text-card-title max-[299px]:order-first max-[299px]:basis-full",
-                  shoe ? "bg-ink text-snow-white" : "bg-[var(--track)] text-muted-ink")}>
+                  shoe ? "material-ink text-snow-white" : "bg-[var(--track)] text-muted-ink")}>
                   {shoe ? shoeLabel(shoe) : t("pickOne")}
                 </p>
                 <IconButton icon="plus" label={t("bigger")} disabled={changingSystem} onClick={() => step(1)} />
@@ -331,7 +331,7 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
             <Card className="flex flex-col gap-3 rounded-item p-[18px]">
               <TextField label={t("what")} name="title" required maxLength={200} placeholder={t("placeholder")} surface="white"
                 value={title} onChange={(event) => setTitle(event.target.value)}
-                className="[&_label]:font-extrabold [&_label]:text-ink" />
+                className="[&_label]:font-bold [&_label]:text-ink" />
               <Button type="submit" variant="card" icon="plus" disabled={pending}>{t("add")}</Button>
             </Card>
             {error}

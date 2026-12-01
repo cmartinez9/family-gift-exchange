@@ -39,8 +39,7 @@ export function ParticipationRows({exchangeId, version, people}: {exchangeId: st
             <Avatar name={row.displayName} size={44} className="max-[299px]:hidden" />
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
               <span className="text-row-title">{row.displayName}</span>
-              <Button variant="small" icon={row.participating ? "minus" : "plus"}
-                className={row.participating ? "bg-card-track! text-ink!" : undefined}
+              <Button variant={row.participating ? "smallSoft" : "small"} icon={row.participating ? "minus" : "plus"}
                 onClick={() => {
                   setShown(row);
                   setOpen(row);

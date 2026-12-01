@@ -52,5 +52,7 @@ export function StatusEdge({scrollRef, className}: {scrollRef?: RefObject<HTMLEl
     return () => target.removeEventListener("scroll", mark);
   }, [scrollRef]);
   return <div ref={edge} aria-hidden="true" className={cn("fge-status-edge", className)}
-    style={scrollRef ? {viewTransitionName: "none"} : undefined} />;
+    style={scrollRef ? {viewTransitionName: "none"} : undefined}>
+    <div className="fge-status-fade" />
+  </div>;
 }

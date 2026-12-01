@@ -186,7 +186,9 @@ for (const language of ["en", "es"] as const) {
     try {
       await page.goto(`/${language}/sign-in?family=${f.familyId}&join=1`);
       await page.getByLabel(t.auth.keyCode).fill(f.code);
+      const checked = page.waitForResponse(response => response.request().method() === "POST");
       await page.getByRole("button", {name: t.auth.checkCode, exact: true}).click();
+      await (await checked).finished();
       await expect(page.getByRole("heading", {name: t.getIn.hello.title, exact: true})).toBeVisible();
       await expect(progress).toHaveCount(0);
       await page.getByRole("button", {name: t.getIn.hello.helping.replace("{name}", "Marta"), exact: true}).click();

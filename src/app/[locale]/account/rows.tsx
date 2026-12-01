@@ -20,7 +20,7 @@ import styles from "./rows.module.css";
 
 /** The leading 44px ink disc of a settings row. */
 const DISC_TONE = {
-  ink: "bg-ink text-snow-white",
+  ink: "material-ink text-snow-white",
   track: "bg-[var(--track)] text-ink",
   /** a notice you have not read yet */
   red: "bg-sweater-red text-snow-white",

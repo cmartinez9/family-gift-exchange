@@ -10,6 +10,7 @@ import {Icon} from "@/components/ui/icon";
 import {TextArea} from "@/components/ui/inputs";
 import {haptic} from "@/components/ui/motion/haptic";
 import {toast} from "@/components/ui/toast";
+import {Actions} from "@/components/ui/actions";
 
 /** One message in one of the family's languages; `copy` names it for Copy when there is more than one. */
 type Version = {language: string; label: string; copy: string; text: string; topic: string};
@@ -99,7 +100,7 @@ export function ShareMessage({messages, initial}: {messages: readonly Message[];
           })}
         </Card>
       </div>
-      <div data-actions="" className="sticky bottom-0 z-10 mt-auto flex flex-col items-center gap-2 bg-sweater-red px-edge pt-4 pb-[34px] max-[299px]:static">
+      <Actions data-actions="" className="sticky bottom-0 z-10 mt-auto flex flex-col items-center gap-2 px-edge pt-4 pb-[34px] max-[299px]:static">
         {canShare ? (
           <>
             <Button icon="share" onClick={share}>{t("shareGroup")}</Button>
@@ -114,7 +115,7 @@ export function ShareMessage({messages, initial}: {messages: readonly Message[];
             <span>{t("whatsapp")}</span>
           </a>
         )}
-      </div>
+      </Actions>
     </div>
   );
 }

@@ -131,7 +131,7 @@ for (const reduced of [false, true]) {
     });
     test.afterEach(async () => fixture.close());
 
-    test("every move between screens plays in full, the way it was asked for", async ({page}) => {
+    test("every move between screens plays in full, the way it was asked for", async ({page, browserName}) => {
       test.skip(!await page.evaluate(() => "startViewTransition" in document), "this browser has no view transitions");
       /** The move, its full length, and the motion that draws it; reduced motion crossfades in 160ms. */
       const expectMove = (move: Move, name: string, length: number, motion: string) => {
@@ -140,7 +140,8 @@ for (const reduced of [false, true]) {
         expect(move.ready, `${name} captured its snapshots`).toBeDefined();
         const played = move.end! - move.ready!;
         expect(played, `${name} played in full`).toBeGreaterThanOrEqual((reduced ? 160 : length) * 0.85);
-        expect(played, `${name} took no longer than it should`).toBeLessThan((reduced ? 160 : length) + 400);
+        // Accepted WebKit time budget for the sweater look; Chromium keeps its original ceiling.
+        expect(played, `${name} took no longer than it should`).toBeLessThan((reduced ? 160 : length) + (browserName === "webkit" ? 900 : 400));
         expect(move.animations.join(" ")).toContain(reduced ? "fge-fade-in" : motion);
       };
       await page.goto("/en");

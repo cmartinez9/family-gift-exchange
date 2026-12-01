@@ -11,6 +11,7 @@ import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {openPerson} from "../helpers/open-person";
+import {settled} from "../helpers/pin-pad";
 
 // Closing a season ahead of gift day, the notice and Home that follow, the co-organizer's You, and the
 // family-chat message in each language the family reads, on a 390 by 844 phone in English and Spanish.
@@ -90,7 +91,7 @@ async function family(browser: Browser, giftDay: string) {
 }
 
 async function shot(page: Page, name: string, scope = "body") {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+  await settled(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   expect((await new AxeBuilder({page}).include(scope).analyze()).violations).toEqual([]);
   const path = test.info().outputPath(`${name}.png`);

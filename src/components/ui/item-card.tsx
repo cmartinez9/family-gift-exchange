@@ -5,13 +5,13 @@ import {Icon} from "./icon";
 import {KnitField, KnitSvg} from "./knit/knit-svg";
 import {MOTIFS, leafPair, round2, stitchHeight} from "./knit/knit";
 
-/** The fetched store photo on an 18px-cornered tile. */
+/** The fetched store photo on a 14px-cornered tile, sitting on the felt rather than printed into it. */
 export function ItemPicture({src, alt = "", size = 72}: {src: string; alt?: string; size?: number}) {
   return (
     // A store photo of unknown size from the link preview; next/image would need its host allow-listed.
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt={alt} width={size} height={size} loading="lazy" decoding="async"
-      className="shrink-0 rounded-picture bg-card-track object-cover" style={{width: size, height: size}} />
+      className="shrink-0 rounded-picture bg-card-track object-cover shadow-[var(--shadow-picture)]" style={{width: size, height: size}} />
   );
 }
 
@@ -24,11 +24,11 @@ const NO_PICTURE = {
 export function NoPicture({size = 72, on = "info", camera = true}: {size?: number; on?: "info" | "next"; camera?: boolean}) {
   const colors = NO_PICTURE[on];
   return (
-    <span aria-hidden="true" className="relative block shrink-0 overflow-hidden rounded-picture" style={{width: size, height: size, background: colors.base}}>
+    <span aria-hidden="true" className="relative block shrink-0 overflow-hidden rounded-picture shadow-[var(--shadow-picture)]" style={{width: size, height: size, background: colors.base}}>
       <KnitField stitch={colors.stitch} cell={10} className="absolute inset-0" />
       {camera && (
         <span className="absolute inset-0 flex items-center justify-center">
-          <span className="flex size-11 items-center justify-center rounded-full bg-snow-white text-ink">
+          <span className="flex size-11 items-center justify-center rounded-full material-cream text-ink">
             <Icon name="camera" size={22} strokeWidth={2.1} />
           </span>
         </span>
@@ -68,7 +68,7 @@ export function BudgetMeasure({price, budget, underLabel, overLabel}: {
   const mark = over ? Math.round((budget / price) * 100) : 98;
   return (
     <span className="flex flex-wrap items-center gap-2.5 pt-1.5" data-budget={over ? "over" : "under"}>
-      <span aria-hidden="true" className="relative h-2.5 w-[100px] shrink-0 rounded-[5px] bg-budget-track">
+      <span aria-hidden="true" className="relative h-2.5 w-[100px] shrink-0 rounded-[5px] bg-budget-track well">
         <span className={cn("block h-2.5 rounded-[5px]", over ? "bg-gold" : "bg-ink")} style={{width: fill}} />
         <span className="absolute -top-1 h-[18px] w-0.5 bg-sweater-red" style={{left: mark}} />
       </span>
@@ -93,8 +93,8 @@ export function StatusLine({children, icon = "gift"}: {children: ReactNode; icon
 export function MineLine({children, action}: {children: ReactNode; action?: ReactNode}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-1 pt-3">
-      <p className="flex items-center gap-2 text-body font-extrabold">
-        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-snow-white text-pine">
+      <p className="flex items-center gap-2 text-body font-bold">
+        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full material-cream text-pine">
           <Icon name="check" size={18} strokeWidth={3} />
         </span>
         {children}
