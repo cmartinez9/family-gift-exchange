@@ -9,7 +9,7 @@ import {practiceFamilies} from "../../src/server/draw/schema";
 import {passEarlyClose} from "../helpers/close-season";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
-import {openKey} from "../helpers/pin-pad";
+import {openKey, settled} from "../helpers/pin-pad";
 import {startFamily} from "../helpers/start-family";
 
 test.setTimeout(120_000);
@@ -245,6 +245,7 @@ test("nonparticipating organizer draws, members retain schedules in both languag
     await capture(mp, info, "member-after-draw-spanish-schedule-320px");
     await page.goto(family.manage);
     await page.evaluate(async () => { document.documentElement.style.zoom = "2"; await document.fonts.ready; });
+    await settled(page);
     const ownPerson = page.getByRole("link", {name: "Your person", exact: true});
     await expect(ownPerson).toBeVisible();
     const bounds = await ownPerson.boundingBox();
@@ -270,6 +271,7 @@ test("revealed recipient keeps a heading and enlarged organizer navigation fits"
       await page.setViewportSize({width: 412, height: 915});
       await page.goto(`/${locale}/exchanges/${family.exchangeId}/manage`);
       await page.evaluate(async () => { document.documentElement.style.zoom = "2"; await document.fonts.ready; });
+      await settled(page);
       const row = page.locator("[data-back-row]");
       for (const link of await row.getByRole("link").all()) {
         await expect(link).toBeVisible();

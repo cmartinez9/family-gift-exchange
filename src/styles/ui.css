@@ -188,7 +188,6 @@
   transform-box: fill-box;
   transform-origin: 50% 50%;
   /* Keep the word rewindable until its last stitch finishes, then release every effect together. */
-  transform: translateZ(0);
   animation:
     fge-stitch-fade 140ms ease-out both,
     fge-stitch-pop var(--motion-knit-word-pop) var(--ease-pop) both;
@@ -400,45 +399,35 @@
   /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
   transition: background-color var(--motion-page) var(--ease-page);
 }
-.fge-status-material {
+/* Share the ground's transparent light and texture. Only opacity changes inside the named
+ * surface, so WebKit can composite it while the opaque base keeps its original colour transition. */
+.fge-status-edge::before,
+.fge-status-edge::after,
+.fge-status-fade::before,
+.fge-status-fade::after {
+  content: "";
   position: absolute;
   inset: 0;
-  clip-path: inset(0);
-}
-.fge-status-edge .fge-wool-paint {
-  background-image: none;
-  transition: background-color var(--motion-page) var(--ease-page);
-}
-.fge-status-wool,
-.fge-status-yarn {
-  position: fixed;
-  inset: 0 0 auto;
-  width: 100%;
-  height: var(--wool-height, 100lvh);
-}
-.fge-status-wool-tail {
-  height: calc(var(--wool-height, 100lvh) - 480px);
-}
-.fge-status-wool-top { stop-color: var(--ground-top); }
-.fge-status-wool-middle { stop-color: var(--ground); }
-.fge-status-wool-low { stop-color: var(--ground-low); }
-.fge-status-wool-light { stop-color: var(--ground-light); }
-.fge-status-wool stop {
-  transition: stop-color var(--motion-page) var(--ease-page);
-}
-.fge-status-yarn {
-  background-size: 10px 9.2px;
+  background-size: var(--wool-size);
   transition: opacity var(--motion-page) var(--ease-page);
 }
-.fge-status-yarn-red {
-  background-image: var(--wool-leaf-red);
+.fge-status-edge::before,
+.fge-status-fade::before {
+  background-image: var(--wool-red);
   opacity: calc(1 - var(--ground-pine));
 }
-.fge-status-yarn-pine {
-  background-image: var(--wool-leaf-pine);
+.fge-status-edge::after,
+.fge-status-fade::after {
+  background-image: var(--wool-pine);
   opacity: var(--ground-pine);
 }
+/* Keep the tile's origin at y=0 rather than shifting a fractional-height repeat. */
+.fge-status-fade::before,
+.fge-status-fade::after {
+  top: calc(-1 * var(--safe-top));
+}
 .fge-status-fade {
+  background-color: var(--ground-top);
   position: absolute;
   inset: 100% 0 auto;
   height: var(--status-fade);
@@ -446,14 +435,16 @@
   -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
   mask-image: linear-gradient(to bottom, #000, transparent);
   opacity: 0;
-  transition: opacity var(--motion-reduced-motion) ease-out;
+  transition:
+    opacity var(--motion-reduced-motion) ease-out,
+    background-color var(--motion-page) var(--ease-page);
 }
 .fge-status-edge[data-scrolled] .fge-status-fade {
   opacity: 1;
 }
 .fge-status-fade {
   @variant reduce-motion {
-    transition: none;
+    transition: background-color var(--motion-page) var(--ease-page);
   }
 }
 

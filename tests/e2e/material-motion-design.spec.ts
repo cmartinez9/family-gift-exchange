@@ -32,6 +32,10 @@ test("the status wool visibly interpolates red to pine with the page curve", asy
   });
   expect(timing.duration).toBe(DURATION.page);
   expect(timing.easing).toBe(EASE.page);
+  // WebKit's native snapshot has its own captured clock. Once it leaves, seeking the paused
+  // element samples its material paint rather than a frame still playing in that snapshot.
+  await page.waitForFunction(() => document.getAnimations().every(animation =>
+    !(animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition")));
   const samples: Buffer[] = [];
   for (const fraction of [0, 0.5, 1]) {
     await edge.evaluate(async (element, fraction) => {

@@ -258,6 +258,7 @@
   --ground-light: var(--wool-red-light);
   --ground-pine: 0;
   --ground-leaf: var(--wool-leaf-red);
+  --wool: var(--wool-red);
   /* the warm shadow lifted things cast on the ground, as r g b */
   --shade: 58 4 14;
 }
@@ -269,15 +270,21 @@
   --ground-light: var(--wool-pine-light);
   --ground-pine: 1;
   --ground-leaf: var(--wool-leaf-pine);
+  --wool: var(--wool-pine);
   --shade: 2 30 18;
 }
 :root,
 [data-ground] {
-  /* lit from the top: the light falls over the first screen, then the wool settles to its low tone */
-  /* The status edge uses these same opaque colour stops, avoiding alpha-compositing seams. */
-  --wool: var(--ground-leaf), radial-gradient(130% 480px at 50% 0, var(--ground-light), transparent 70%),
-    linear-gradient(180deg, var(--ground-top) 0, var(--ground) 480px,
-      var(--ground-low) var(--wool-height, 100lvh));
+  /* Transparent light and shade over --ground-top: the same material can ride on the status
+   * edge's interpolating base colour. At 75% opacity these stops resolve to the approved wool tones. */
+  --wool-red: var(--wool-leaf-red),
+    radial-gradient(130% 480px at 50% 0, var(--wool-red-light), transparent 70%),
+    linear-gradient(180deg, transparent 0, rgb(165.333333 22.666667 41.333333 / 0.75) 480px,
+      rgb(129.333333 17.333333 37.333333 / 0.75) var(--wool-height, 100lvh));
+  --wool-pine: var(--wool-leaf-pine),
+    radial-gradient(130% 480px at 50% 0, var(--wool-pine-light), transparent 70%),
+    linear-gradient(180deg, transparent 0, rgb(12.333333 68 44.666667 / 0.75) 480px,
+      rgb(5.666667 41.333333 27.333333 / 0.75) var(--wool-height, 100lvh));
   --wool-size: 10px 9.2px, 100% var(--wool-height, 100lvh), 100% var(--wool-height, 100lvh);
 
   /* Shadows (design.json shadows): every lifted thing is lit along its top lip and casts a soft shadow tinted by the ground */
