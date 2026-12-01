@@ -545,8 +545,7 @@ main[data-ground="pine"] .fge-status-scrim {
 }
 
 /* ---------------- the home-screen guide: a drawn phone, one tap at a time ---------------- */
-/* Explanation, not decoration: the gold ring glides to what to tap (ease-back, on-screen movement), presses,
-   and the phone answers as its own would: menus and sheets rise in on the interface curve, the icon pops. */
+/* Visual and motion contracts: design/DESIGN.md#the-home-screen-guide and #motion. */
 .fge-hs-layer {
   transition: opacity 240ms var(--ease-interface), transform 320ms var(--ease-interface);
 }

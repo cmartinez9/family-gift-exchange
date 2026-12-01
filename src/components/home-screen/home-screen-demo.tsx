@@ -4,12 +4,10 @@ import {MOTIFS} from "@/components/ui/knit/knit";
 import type {Phone} from "./install-state";
 
 /**
- * The drawn phone the home-screen guide animates: not a recording of a real screen, but the same few taps drawn
- * in the app's own flat yarn colours. A gold ring is your finger; the row it lands on is gold, because gold is
- * the one thing to do now. The guide (home-screen-guide.tsx) moves it scene by scene; this file only draws.
+ * The home-screen guide's drawn phone; see the [guide design](../../../design/DESIGN.md#the-home-screen-guide).
+ * The guide (home-screen-guide.tsx) advances the scenes; this file only draws them.
  *
- * The drawing is 320 by 240 and scales with its column. Everything in it is decorative: the guide's numbered
- * steps carry the words, so the picture is one image with a short label.
+ * The guide's numbered steps carry the instructions, so the picture is one image with a short label.
  */
 
 export type DemoLabels = {
