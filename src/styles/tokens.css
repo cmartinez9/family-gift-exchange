@@ -164,13 +164,9 @@
   --wool-red-top: #B41C30;
   --wool-red-low: #8E1428;
   --wool-red-light: rgba(232, 64, 78, 0.45);
-  --wool-red-middle-shade: 165.333333 22.666667 41.333333;
-  --wool-red-low-shade: 129.333333 17.333333 37.333333;
   --wool-pine-top: #135C3E;
   --wool-pine-low: #093624;
   --wool-pine-light: rgba(60, 160, 110, 0.4);
-  --wool-pine-middle-shade: 12.333333 68 44.666667;
-  --wool-pine-low-shade: 5.666667 41.333333 27.333333;
 
   /* the lit materials: ink (in-card actions, picked chips, toasts) and cream (the big action, the tab lens) */
   --ink-top: #3C2A2E;
@@ -260,8 +256,6 @@
   --ground: var(--color-sweater-red);
   --ground-low: var(--wool-red-low);
   --ground-light: var(--wool-red-light);
-  --ground-middle-shade: var(--wool-red-middle-shade);
-  --ground-low-shade: var(--wool-red-low-shade);
   --ground-pine: 0;
   --ground-leaf: var(--wool-leaf-red);
   /* the warm shadow lifted things cast on the ground, as r g b */
@@ -273,8 +267,6 @@
   --ground: var(--color-pine);
   --ground-low: var(--wool-pine-low);
   --ground-light: var(--wool-pine-light);
-  --ground-middle-shade: var(--wool-pine-middle-shade);
-  --ground-low-shade: var(--wool-pine-low-shade);
   --ground-pine: 1;
   --ground-leaf: var(--wool-leaf-pine);
   --shade: 2 30 18;
@@ -282,10 +274,10 @@
 :root,
 [data-ground] {
   /* lit from the top: the light falls over the first screen, then the wool settles to its low tone */
-  /* Match StatusWool's transparent light and shade over the opaque top colour, including rounding. */
+  /* The status edge uses these same opaque colour stops, avoiding alpha-compositing seams. */
   --wool: var(--ground-leaf), radial-gradient(130% 480px at 50% 0, var(--ground-light), transparent 70%),
-    linear-gradient(180deg, transparent 0, rgb(var(--ground-middle-shade) / 0.75) 480px,
-      rgb(var(--ground-low-shade) / 0.75) var(--wool-height, 100lvh));
+    linear-gradient(180deg, var(--ground-top) 0, var(--ground) 480px,
+      var(--ground-low) var(--wool-height, 100lvh));
   --wool-size: 10px 9.2px, 100% var(--wool-height, 100lvh), 100% var(--wool-height, 100lvh);
 
   /* Shadows (design.json shadows): every lifted thing is lit along its top lip and casts a soft shadow tinted by the ground */

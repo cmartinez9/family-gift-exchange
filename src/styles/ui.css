@@ -419,8 +419,9 @@
 .fge-status-wool-tail {
   height: calc(var(--wool-height, 100lvh) - 480px);
 }
-.fge-status-wool-middle { stop-color: rgb(var(--ground-middle-shade)); }
-.fge-status-wool-low { stop-color: rgb(var(--ground-low-shade)); }
+.fge-status-wool-top { stop-color: var(--ground-top); }
+.fge-status-wool-middle { stop-color: var(--ground); }
+.fge-status-wool-low { stop-color: var(--ground-low); }
 .fge-status-wool-light { stop-color: var(--ground-light); }
 .fge-status-wool stop {
   transition: stop-color var(--motion-page) var(--ease-page);

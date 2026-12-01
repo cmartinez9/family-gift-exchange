@@ -303,6 +303,9 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
         await budget.focus();
         for (let step = 0; step < 7; step++) {
           await page.keyboard.press(browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab");
+          // Native keyboard focus scrolling can finish after the key event has been acknowledged.
+          await expect.poll(() => page.evaluate(() => document.activeElement!.getBoundingClientRect().top -
+            (scrollY > 0 ? 77 : 62))).toBeGreaterThanOrEqual(0);
           const focused = await page.evaluate(() => ({
             tag: document.activeElement!.tagName, top: document.activeElement!.getBoundingClientRect().top, scroll: scrollY,
           }));
@@ -324,7 +327,7 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
     await expect(privatePage).toBeVisible();
     const ground = await privatePage.evaluate(element => getComputedStyle(element).backgroundColor);
     await expect(edge).toHaveCSS("background-color", ground);
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe(ground);
+    await expect(page.locator("html")).toHaveCSS("background-color", ground);
     await viewportCapture(page, info, "private-page-pine-status-ground-402");
 
     // A deep link into a standalone page uses the same clearance as keyboard focus on the tabs.

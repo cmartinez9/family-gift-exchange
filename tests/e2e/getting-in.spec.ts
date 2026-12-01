@@ -401,10 +401,19 @@ test("greeting animates unless reduced motion is requested", async ({browser}) =
   const moving = await browser.newContext({viewport: phone, reducedMotion: "no-preference", ignoreHTTPSErrors: true});
   try {
     const page = await moving.newPage();
+    // Observe playback from document creation: on a slow load, cleanup can precede page.goto's return.
+    await page.addInitScript(() => {
+      document.addEventListener("animationstart", event => {
+        if (event.target === document.querySelector("[data-greeting] .fge-st")) {
+          (window as typeof window & {greetingAnimation?: string}).greetingAnimation = event.animationName;
+        }
+      });
+    });
     await page.goto(family.keys.Tito);
     const stitches = page.locator("[data-greeting] .fge-st").first();
     await expect(stitches).toBeAttached();
-    expect(await stitches.evaluate((element) => getComputedStyle(element).animationName)).not.toBe("none");
+    await expect.poll(() => page.evaluate(() =>
+      (window as typeof window & {greetingAnimation?: string}).greetingAnimation ?? "none")).not.toBe("none");
   } finally {
     await moving.close();
   }
