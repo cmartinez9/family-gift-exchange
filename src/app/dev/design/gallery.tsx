@@ -509,7 +509,7 @@ export function Gallery({tab}: {tab: TabKey}) {
           </Pad>
         </Section>
 
-        <Section id="sheets" title="Sheets" lead="Rise 420ms; drag down, tap the scrim, the close disc or Escape to close.">
+        <Section id="sheets" title="Sheets" lead="Drag down, tap the scrim, the close disc or Escape to close.">
           <SheetDemo />
         </Section>
 
