@@ -8,6 +8,7 @@ import {Card} from "@/components/ui/card";
 import {cn} from "@/components/ui/cn";
 import {TextField} from "@/components/ui/inputs";
 import {haptic} from "@/components/ui/motion/haptic";
+import {moveView} from "@/components/ui/navigation";
 import {PageTitle} from "@/components/ui/page-header";
 import {hideWhileTyping, Screen} from "@/components/ui/screen";
 import {startFamily, type AuthResult} from "../sign-in/actions";
@@ -79,7 +80,7 @@ export function StartForm({art}: {art: ReactNode}) {
     event.preventDefault();
     if (step === "names" && (!familyName.trim() || !displayName.trim())) return refuse("invalidName", "names");
     setProblem(null);
-    if (!madePin) return setStep(step === "names" ? "pin" : "names");
+    if (!madePin) return moveView("step", () => setStep(step === "names" ? "pin" : "names"));
     start(async () => {
       const result = await tryAuthAction(() => create(madePin));
       if (!result?.error) return;
@@ -90,9 +91,9 @@ export function StartForm({art}: {art: ReactNode}) {
 
   if (step === "pin") {
     return (
-      <Screen>
+      <Screen key="pin">
         <MakePin top={<div aria-hidden="true" className="h-6" />} save={create} saving={t("creatingFamily")}
-          footer={<TextButton onClick={() => setStep("names")} className="w-full text-snow-white">{t("back")}</TextButton>} />
+          footer={<TextButton onClick={() => moveView("step-back", () => setStep("names"))} className="w-full text-snow-white">{t("back")}</TextButton>} />
       </Screen>
     );
   }
@@ -100,10 +101,10 @@ export function StartForm({art}: {art: ReactNode}) {
   const error = problem?.step === step ? problem.error : null;
   const names = step === "names";
   return (
-    <Screen fit actions={<>
+    <Screen key={step} fit actions={<>
       <Button type="submit" form={id} icon="arrow" disabled={!hydrated || pending} {...keepFocus}>{t("continue")}</Button>
       {names
-        ? <TextButton onClick={() => setStep("invite")} className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextButton>
+        ? <TextButton onClick={() => moveView("step-back", () => setStep("invite"))} className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextButton>
         : <TextLink href="/" transition="back" className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextLink>}
     </>}>
       {art}

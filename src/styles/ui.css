@@ -267,6 +267,8 @@
   background: var(--ground);
   pointer-events: none;
   view-transition-name: fge-status-edge;
+  /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
+  transition: background-color var(--motion-page) var(--ease-page);
 }
 .fge-status-edge::after {
   content: "";
@@ -543,6 +545,9 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
 ::view-transition-new(fge-tabbar) {
   animation: none;
 }
+:root:is([data-move="push"], [data-move="open"], [data-move="back"], [data-move="close"], [data-move="swipe"])::view-transition-group(fge-tabbar) {
+  z-index: 2;
+}
 /* the status bar's ground holds still over a page change, as the tab bar does */
 ::view-transition-group(fge-status-edge) {
   animation: none;
@@ -553,10 +558,6 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
 }
 ::view-transition-new(fge-status-edge) {
   animation: none;
-}
-
-:root:is([data-move="push"], [data-move="open"], [data-move="back"], [data-move="close"], [data-move="swipe"])::view-transition-group(fge-tabbar) {
-  z-index: 2;
 }
 :root:is([data-move="push"], [data-move="open"], [data-move="step"], [data-move="step-back"], [data-move="fade"])::view-transition-old(fge-tabbar):only-child {
   display: block;
@@ -635,14 +636,6 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
 }
 @keyframes fge-fade-out {
   to { opacity: 0; }
-}
-
-/*
- * Home's header paints the ground under the status bar for cards scrolling beneath it. While a move plays, the
- * ground there turns with the move (tokens.css), so the header leaves it alone.
- */
-:root:active-view-transition [data-home-header]::before {
-  display: none;
 }
 
 /* a screen that came by a move brings its cards and stitched words with it (page-motion.ts holdArrivals) */
