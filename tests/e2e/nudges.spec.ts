@@ -11,6 +11,7 @@ import {aboutMe, exchanges, families, items, outbox, participants, people, sizes
 import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import {practiceFamilies} from "../../src/server/draw/schema";
 import {listNudges} from "../../src/server/messages/schema";
+import {runNotificationCron} from "../helpers/notification-cron";
 import {openPerson} from "../helpers/open-person";
 import {startFamily} from "../helpers/start-family";
 
@@ -218,7 +219,7 @@ test("a giver who finds an empty list sees the nudge line, and the daily job sen
   await state.organizer!.goto(`/en/exchanges/${state.exchangeId}/manage/people`);
   await expect(state.organizer!.getByRole("button", {name: "Nudge Beto", exact: true})).toBeVisible();
 
-  expect((await request.get("/api/cron/notifications", {headers: {authorization: `Bearer ${process.env.E2E_CRON_SECRET}`}})).status()).toBe(204);
+  expect((await runNotificationCron(request)).status()).toBe(204);
   const sent = await nudgeNotices();
   expect(sent).toMatchObject([{personId: state.ids.Beto, language: "es", requesterName: null}]);
   expect(JSON.stringify(sent)).not.toContain(state.ids[giverName]);

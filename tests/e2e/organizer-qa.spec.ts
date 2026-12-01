@@ -11,6 +11,7 @@ import {hashPin} from "../../src/server/auth/pin";
 import {authEvents, personalKeys, pinCredentials, pinResetRequests} from "../../src/server/auth/schema";
 import {assignments, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
+import {runNotificationCron} from "../helpers/notification-cron";
 import {openPerson} from "../helpers/open-person";
 import {passEarlyClose} from "../helpers/close-season";
 import {openKey, signInWithPin, typePin} from "../helpers/pin-pad";
@@ -89,7 +90,7 @@ test("F2: an earlier list nudge cannot suppress the open-person reminder; repeat
     await organizer.getByRole("button", {name: en.draw.season.remindUnopened, exact: true}).click();
     await expect(organizer.getByText(en.draw.season.unopenedNudgeSent, {exact: true})).toBeVisible();
     await shot(organizer, info, "f2-reminders-sent");
-    expect((await request.get("/api/cron/notifications", {headers: {authorization: `Bearer ${process.env.E2E_CRON_SECRET}`}})).status()).toBe(204);
+    expect((await runNotificationCron(request)).status()).toBe(204);
     const notices = await f.notices();
     expect(notices.filter(n => n.personId === f.ids[1]).map(n => n.template).sort()).toEqual(["list-sizes-nudge", "person-nudge"]);
     expect(notices.filter(n => n.personId === f.ids[2] && n.template === "person-nudge")).toEqual([]);

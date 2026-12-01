@@ -1,5 +1,6 @@
 import {expect, test, type Page} from "@playwright/test";
 import {writeFile} from "node:fs/promises";
+import {DURATION} from "../../src/components/ui/motion/easing";
 
 const demo = (page: Page) => page.locator('[data-demo="reveal"]');
 const stage = (page: Page) => demo(page).locator('[data-reveal]');
@@ -95,7 +96,10 @@ for (const key of ['Space', 'Enter']) {
 }
 
 test('tap keeps knitting aligned through a phone resize, casts off at the last stitch, and stays pine after growth', async ({page}, info) => {
+  const now = Date.now();
+  await page.clock.install({time: now});
   await open(page);
+  await page.clock.pauseAt(now + 60_000);
   await demo(page).evaluate((host) => {
     const yarn = host.querySelector<SVGPathElement>('[data-yarn] path')!;
     const stitches = [...host.querySelectorAll<SVGPathElement>('.fge-nm')];
@@ -128,16 +132,30 @@ test('tap keeps knitting aligned through a phone resize, casts off at the last s
     observer.observe(yarn, {attributes: true, attributeFilter: ['d']});
   });
   await demo(page).getByRole('button', {name: 'Or tap here to open it'}).click();
+  await page.clock.runFor(DURATION.unravelTap);
+  await expect.poll(async () => {
+    await page.clock.runFor(80);
+    return demo(page).locator('.fge-nm[data-on="true"]').count();
+  }).toBeGreaterThan(10);
   await expect(stage(page)).toHaveAttribute('data-reveal', 'watching', {timeout: 3000});
-  await expect.poll(() => demo(page).locator('.fge-nm[data-on="true"]').count()).toBeGreaterThan(10);
   await page.setViewportSize({width: 260, height: 844});
+  // Keep the knitting clock still until the browser has delivered the resize.
+  await stage(page).evaluate((host) => new Promise<void>((resolve) => {
+    const observer = new ResizeObserver(() => {
+      if (host.clientWidth > 260) return;
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(host);
+  }));
+  await page.clock.runFor(80);
   await demo(page).screenshot({path: info.outputPath('04-knitting-after-resize.png')});
+  await page.clock.resume();
   await expect(stage(page)).toHaveAttribute('data-reveal', 'revealed', {timeout: 5000});
   const knitting = await page.evaluate(() => (window as unknown as {unravelKnitting: {samples: Array<{width: number; distance: number}>; cast: {distance: number}}}).unravelKnitting);
   await writeFile(info.outputPath('rendered-needle-and-cast-off.json'), JSON.stringify(knitting, null, 2));
-  // A viewport change spans layout and ResizeObserver frames; measure the settled geometry.
-  const resized = knitting.samples.filter(({width}) => width <= 260).slice(2);
-  expect(resized.length).toBeGreaterThan(0);
+  const resized = knitting.samples.filter(({width}) => width <= 260);
+  expect(resized.length).toBeGreaterThan(2);
   expect(Math.max(...resized.map(({distance}) => distance))).toBeLessThan(2);
   expect(knitting.cast.distance).toBeLessThan(2);
   await info.attach('rendered-needle-and-cast-off', {body: JSON.stringify(knitting), contentType: 'application/json'});
