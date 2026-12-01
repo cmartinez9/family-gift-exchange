@@ -1,4 +1,4 @@
-/** Home's one gold card, in priority order: someone locked out, a question for you, keys still to send, your list, a notice, the install card. */
+/** See README.md#wishlists-and-gifts for Home's card eligibility and priority. */
 export type HomeNextStep = "pinReset" | "question" | "keys" | "list" | "notice" | "install";
 
 export function homeNextStep({pinResets, questions, unsentKeys = 0, listEmpty, unread}: {

@@ -85,3 +85,58 @@ test("overflowing screen content remains reachable above the tab bar", async ({p
   expect(end).toBeLessThanOrEqual(tabs!.y);
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
+
+// The home-screen app on an iPhone 17 Pro: a 62px status bar and a 34px home-indicator strip, which the
+// test browser reports as 0, so they are set by hand.
+test("content passes under the ground at the status bar and ends clear of the tab bar", async ({page}) => {
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await page.setViewportSize({width: 402, height: 874});
+  await page.goto("/dev/design");
+  await expect(page.getByRole("navigation", {name: "Tabs", exact: true})).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--safe-top", "62px");
+    document.documentElement.style.setProperty("--safe-bottom", "34px");
+    document.querySelector("nextjs-portal")?.remove();
+  });
+  const measure = () => page.evaluate(() => {
+    const edge = document.querySelector(".fge-status-edge")!;
+    const style = getComputedStyle(edge);
+    const fade = getComputedStyle(edge, "::after");
+    // the gallery also shows a demo bar inside the page; the real one is the shared layout's
+    const bar = document.querySelector("nav.fge-tabbar[aria-label='Tabs']")!.getBoundingClientRect();
+    return {
+      top: edge.getBoundingClientRect().top, height: edge.getBoundingClientRect().height, z: Number(style.zIndex),
+      ground: style.backgroundColor, fadeHeight: parseFloat(fade.height), fadeOpacity: Number(fade.opacity),
+      bar: {bottom: innerHeight - bar.bottom, height: bar.height, left: bar.left, top: bar.top},
+      main: document.querySelector("main")!.getBoundingClientRect().bottom,
+    };
+  });
+  let result = await measure();
+  // the ground covers the status bar on top of the page; at rest its fade is off, so the first row is crisp
+  expect(result).toMatchObject({top: 0, height: 62, ground: "rgb(200, 32, 47)", fadeHeight: 16, fadeOpacity: 0});
+  expect(result.z).toBeGreaterThan(10);
+  // the tab bar is where it was: an ink pill, 72px, 26px above the home indicator's strip, 16px in
+  expect(result.bar).toMatchObject({bottom: 60, height: 72, left: 16});
+  // once scrolled, the fade shows; at the end of the page, the last of it ends clear of the tab bar
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => (await measure()).fadeOpacity).toBe(1);
+  result = await measure();
+  // Scroll offsets round to whole CSS pixels while layout can end on a fractional pixel.
+  expect(result.main).toBeLessThanOrEqual(result.bar.top + 1);
+  // a control above the screen, revealed as focus moving back up or an anchor reveals it (at the nearest
+  // edge), stops clear of the ground and its fade, never under the clock
+  const revealed = await page.evaluate(() => {
+    const target = [...document.querySelectorAll<HTMLElement>("main :is(a[href], button:not([disabled]))")].find((element) => {
+      const {top, height} = element.getBoundingClientRect();
+      return height > 0 && top < -innerHeight && top + scrollY > innerHeight;
+    });
+    target?.scrollIntoView({block: "nearest"});
+    return target?.getBoundingClientRect().top;
+  });
+  expect(revealed).toBeGreaterThanOrEqual(62 + 16 - 1);
+  // with no status bar to clear, it is nothing
+  await page.evaluate(() => document.documentElement.style.setProperty("--safe-top", "0px"));
+  result = await measure();
+  expect(result.height).toBe(0);
+  expect(result.fadeHeight).toBe(0);
+});

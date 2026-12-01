@@ -3,6 +3,7 @@
 import Image from "next/image";
 import {useEffect, useRef, useState, useTransition, type ReactNode, type RefObject} from "react";
 import {useFormatter, useTranslations} from "next-intl";
+import {StatusEdge} from "@/components/ui/app-chrome";
 import {Avatar} from "@/components/ui/avatar";
 import {ErrorBlock} from "@/components/ui/blocks";
 import {Button, TextButton} from "@/components/ui/button";
@@ -369,7 +370,8 @@ function Overlay({children, action, onClose, backLabel, opener, printable = fals
   }, [opener]);
   return (
     <dialog ref={dialog} aria-label={backLabel} onCancel={(event) => { event.preventDefault(); onClose(); }}
-      className={`fixed inset-0 m-0 mx-auto h-full max-h-none w-full max-w-[480px] overflow-y-auto border-0 bg-sweater-red p-0 text-snow-white [&::backdrop]:bg-transparent ${printable ? "print:static print:h-auto print:overflow-visible print:bg-white print:text-black" : "print:hidden"}`}>
+      className={`fixed inset-0 m-0 mx-auto h-full max-h-none w-full max-w-[480px] scroll-pt-[calc(var(--safe-top)+var(--status-fade))] overflow-y-auto border-0 bg-sweater-red p-0 text-snow-white [&::backdrop]:bg-transparent ${printable ? "print:static print:h-auto print:overflow-visible print:bg-white print:text-black" : "print:hidden"}`}>
+      <StatusEdge scrollRef={dialog} className="print:hidden [--ground:var(--color-sweater-red)]" />
       <section className="flex min-h-full flex-col fge-arrive-one">
         <div className="flex items-center px-4 pt-[calc(8px+var(--safe-top))] print:hidden">
           <button type="button" onClick={onClose} className="fge-press inline-flex min-h-12 cursor-pointer items-center gap-2.5 rounded-pill pr-2">

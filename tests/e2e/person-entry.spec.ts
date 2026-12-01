@@ -245,6 +245,7 @@ for (const language of ["en", "es"] as const) {
         await page.getByRole("button", {name: t.draw.practiceStart, exact: true}).click();
         await page.getByRole("button", {name: t.draw.drawNames, exact: true}).click();
         await page.locator('a[href*="/exchanges/practice?as="]').first().click();
+        await page.waitForURL((url) => url.searchParams.has("as"));
         await expect(page.locator("[data-mode-banner]")).toHaveCount(1);
         async function fits(controlName: string) {
           expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);

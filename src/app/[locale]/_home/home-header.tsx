@@ -19,6 +19,7 @@ export function HomeHeader({children}: {children: ReactNode}) {
       const cardRoom = window.innerHeight - height - clearance;
       const scrollAway = cardRoom < window.innerHeight * 0.4;
       element.style.position = scrollAway ? "static" : "";
+      element.style.zIndex = scrollAway ? "auto" : "";
       if (scrollAway) root.style.removeProperty("--home-header-height");
       else root.style.setProperty("--home-header-height", `${height}px`);
     };
@@ -30,12 +31,13 @@ export function HomeHeader({children}: {children: ReactNode}) {
       observer.disconnect();
       window.removeEventListener("resize", measure);
       element.style.removeProperty("position");
+      element.style.removeProperty("z-index");
       root.style.removeProperty("--home-header-height");
     };
   }, []);
   return (
     <div ref={header} data-home-header=""
-      className="sticky top-(--safe-top) z-20 bg-sweater-red before:absolute before:inset-x-0 before:bottom-full before:h-(--safe-top) before:bg-sweater-red max-[299px]:static [@media(max-height:479px)]:static">
+      className="sticky top-(--safe-top) z-20 bg-sweater-red max-[299px]:static max-[299px]:z-auto [@media(max-height:479px)]:static [@media(max-height:479px)]:z-auto">
       {children}
     </div>
   );

@@ -254,6 +254,38 @@
   }
 }
 
+/* ---------------- the ground under the status bar ---------------- */
+/*
+ * StatusEdge in app-chrome.tsx sets data-scrolled from the owning scroller, including full-screen dialogs.
+ * See design/DESIGN.md#layout for the status-bar treatment and design/design.json for its fade token.
+ */
+.fge-status-edge {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 15;
+  height: var(--safe-top);
+  background: var(--ground);
+  pointer-events: none;
+  view-transition-name: fge-status-edge;
+}
+.fge-status-edge::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--status-fade);
+  background: linear-gradient(to bottom, var(--ground), color-mix(in srgb, var(--ground) 0%, transparent));
+  opacity: 0;
+  transition: opacity var(--motion-reduced-motion) ease-out;
+}
+.fge-status-edge[data-scrolled]::after {
+  opacity: 1;
+}
+.fge-status-edge::after {
+  @variant reduce-motion {
+    transition: none;
+  }
+}
+
 /* ---------------- tab bar: tabs crossfade; the white pill springs across ---------------- */
 .fge-tabbar {
   view-transition-name: fge-tabbar;
@@ -396,6 +428,17 @@ html:has(dialog.fge-sheet-dialog[open]) {
   display: none;
 }
 ::view-transition-new(fge-tabbar) {
+  animation: none;
+}
+/* the status bar's ground holds still over a page change, as the tab bar does */
+::view-transition-group(fge-status-edge) {
+  animation: none;
+  z-index: 99;
+}
+::view-transition-old(fge-status-edge) {
+  display: none;
+}
+::view-transition-new(fge-status-edge) {
   animation: none;
 }
 
