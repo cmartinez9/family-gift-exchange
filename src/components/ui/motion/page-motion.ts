@@ -13,9 +13,9 @@ import {DURATION} from "./easing";
 export type PageMove = "push" | "back" | "open" | "close" | "swipe" | "step" | "step-back" | "tab" | "fade" | "none";
 
 const VARS = ["--move-dy", "--move-left", "--move-right", "--move-height", "--move-x", "--move-dim", "--move-ms"] as const;
-const OPENED = "fge-opened:";
 
 let current: {id: number; move: PageMove; closing?: {to: string; page: DOMRect}} | null = null;
+let opened: (Opened & {arrived: boolean}) | null = null;
 let ids = 0;
 
 function root() {
@@ -65,6 +65,14 @@ export function settleMove() {
   settle();
 }
 
+export function commitMove() {
+  const url = screenUrl(window.location.href);
+  if (opened) {
+    if (url === opened.to) opened.arrived = true;
+    else if (opened.arrived || url !== opened.from) opened = null;
+  }
+}
+
 /**
  * A screen that arrives by a move brings its cards and stitched words with it: they do not knit or rise in a
  * second time after the page has moved. Marks them, before the first paint, so their entrance never starts.
@@ -86,12 +94,8 @@ export function holdArrivals(screen: Element | null) {
     // Navigation resets scroll after layout effects in WebKit; use the card's final position at the top.
     const rect = box && new DOMRect(box.left, box.top + window.scrollY, box.width, box.height);
     if (rect && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
-      try {
-        sessionStorage.removeItem(OPENED + closing.to);
-        beginMove("close", cardVars(rect, closing.page, rect.top - closing.page.top));
-      } catch {
-        beginMove("back");
-      }
+      opened = null;
+      beginMove("close", cardVars(rect, closing.page, rect.top - closing.page.top));
     }
   }
 }
@@ -135,12 +139,7 @@ export function openFrom(card: Element, href: string) {
   // the new page starts at the top of the column, where this one's top would be when scrolled to the top
   const top = page.top + window.scrollY;
   if (rect.height <= 0 || rect.bottom < 0 || rect.top > window.innerHeight) return beginMove("push");
-  const record: Opened = {from: screenUrl(window.location.href), to: screenUrl(href)};
-  try {
-    sessionStorage.setItem(OPENED + record.to, JSON.stringify(record));
-  } catch {
-    // private mode: back slides instead of closing into the card
-  }
+  opened = {from: screenUrl(window.location.href), to: screenUrl(href), arrived: false};
   beginMove("open", cardVars(rect, page, rect.top - top));
 }
 
@@ -149,12 +148,7 @@ export function openFrom(card: Element, href: string) {
  * will be on screen there; otherwise back is the mirror of push.
  */
 export function goBack(href: string) {
-  let record: Opened | null = null;
-  try {
-    record = JSON.parse(sessionStorage.getItem(OPENED + screenUrl(window.location.href)) ?? "null") as Opened | null;
-  } catch {
-    record = null;
-  }
+  const record = opened?.to === screenUrl(window.location.href) ? opened : null;
   beginMove("back");
   if (record?.from === screenUrl(href) && current) current.closing = {to: record.to, page: column()};
 }
@@ -182,6 +176,18 @@ let listening = false;
 export function listenForMoves() {
   if (listening || typeof window === "undefined") return;
   listening = true;
+  const start = document.startViewTransition;
+  if (start) {
+    document.startViewTransition = function (...args) {
+      const pending = current;
+      const transition = start.apply(this, args);
+      if (pending) {
+        const finish = () => clear(pending.id);
+        void transition.finished.then(finish, finish);
+      }
+      return transition;
+    };
+  }
   window.addEventListener("popstate", () => beginMove("none"));
   // capture: React handles a form's action at the document and prevents the browser's own submit
   document.addEventListener("submit", (event) => {

@@ -59,8 +59,8 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, 
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
       <Suspense fallback={null}><TrailMark kind={tab ? "tab" : back ? "push" : "root"} name={name} /></Suspense>
       {ground === "pine" && <PineTheme />}
+      <Suspense fallback={null}><MoveSettle /></Suspense>
       {fit && <FitViewport />}
-      <MoveSettle />
       <div data-screen-body="" className="flex flex-1 flex-col">{children}</div>
       {actions && (
         <div data-actions="" className={cn("z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px]",
