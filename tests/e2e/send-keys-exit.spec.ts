@@ -51,8 +51,6 @@ const backTo = (page: Page, t: typeof en, parent: string) =>
   page.locator("[data-back-row]").getByRole("link", {name: `${t.ui.back} ${parent}`, exact: true});
 
 test("Send keys always leads on into the app, and Home keeps the keys still to send", async ({page}, info) => {
-  // Complete setup, send every key and revisit both languages, including screenshot captures.
-  test.setTimeout(60_000);
   const family = await atSendKeys(page);
   try {
     // the last setup step: its step bar, a way back to the step before, and a way on with nothing sent

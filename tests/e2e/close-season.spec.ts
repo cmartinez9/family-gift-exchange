@@ -206,7 +206,6 @@ for (const locale of ["en", "es"] as const) {
   });
 
   test(`closed Home retires an unread notice from a real anonymous question (${locale})`, async ({browser}) => {
-    test.slow(); // Three devices, a reveal, and three accessibility scans share this test's budget.
     const f = await family(browser, daysFromToday(0));
     try {
       const recipient = await f.signedIn("Aspen", locale);

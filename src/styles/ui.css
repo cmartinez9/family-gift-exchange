@@ -210,18 +210,28 @@
 /* ---------------- step bar: a finished strip knits up, 14ms a stitch ---------------- */
 .fge-strip .fge-ss {
   fill: rgba(255, 247, 236, 0.4);
-  /* a stitch changes yarn in one step, so each keeps its own moment in the knit-up */
-  transition: fill 180ms allow-discrete;
+  transition: fill 180ms;
 }
-.fge-strip[data-state="done"] .fge-ss { fill: url(#fge-yarn-white) var(--color-yarn-white); }
+.fge-strip[data-state="done"] .fge-ss { fill: var(--color-yarn-white); }
 .fge-strip[data-state="now"] .fge-ss { fill: rgba(237, 180, 62, 0.4); }
-.fge-strip[data-state="now"] .fge-ss[data-lit] { fill: url(#fge-yarn-gold) var(--color-gold); }
+.fge-strip[data-state="now"] .fge-ss[data-lit] { fill: var(--color-gold); }
 .fge-strip[data-state="wait"] .fge-ss:not([data-wait]) { fill: transparent; }
-.fge-strip[data-knitting="true"] .fge-ss {
+.fge-ss-flat,
+.fge-ss-shade {
+  transition: opacity 180ms;
+}
+.fge-ss-shade { opacity: 0; }
+.fge-ss-white { fill: url(#fge-yarn-white) var(--color-yarn-white); }
+.fge-ss-gold { fill: url(#fge-yarn-gold) var(--color-gold); }
+.fge-strip[data-state="done"] .fge-ss-flat,
+.fge-strip[data-state="now"] .fge-step-stitch[data-lit] .fge-ss-flat { opacity: 0; }
+.fge-strip[data-state="done"] .fge-ss-white,
+.fge-strip[data-state="now"] .fge-step-stitch[data-lit] .fge-ss-gold { opacity: 1; }
+.fge-strip[data-knitting="true"] :is(.fge-ss, .fge-ss-flat, .fge-ss-shade) {
   transition-delay: calc(var(--i) * var(--motion-knit-step));
   transition-timing-function: linear;
 }
-.fge-strip .fge-ss {
+.fge-strip :is(.fge-ss, .fge-ss-flat, .fge-ss-shade) {
   @variant reduce-motion {
     transition: none;
   }

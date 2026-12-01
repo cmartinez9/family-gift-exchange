@@ -21,8 +21,14 @@ function Strip({state, columns, cell, knitting}: {state: StripState; columns: nu
     <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
       className="fge-strip fge-yarn block h-auto min-w-0 overflow-visible" data-state={state} data-knitting={knitting}>
       {stitches.map((stitch, index) => (
-        <path key={index} className="fge-ss" d={stitch.d} data-lit={stitch.lit || undefined} data-wait={stitch.wait || undefined}
-          style={{"--i": index} as CSSProperties} />
+        <g key={index} className="fge-step-stitch"
+          data-lit={stitch.lit || undefined} style={{"--i": index} as CSSProperties}>
+          <g className="fge-ss-flat">
+            <path className="fge-ss" d={stitch.d} data-lit={stitch.lit || undefined} data-wait={stitch.wait || undefined} />
+          </g>
+          <path className="fge-ss-shade fge-ss-white" d={stitch.d} />
+          <path className="fge-ss-shade fge-ss-gold" d={stitch.d} />
+        </g>
       ))}
     </svg>
   );

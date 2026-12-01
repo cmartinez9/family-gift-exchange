@@ -161,8 +161,6 @@ for (const language of ["en", "es"] as const) {
 }
 
 test("shows a link fallback, saves a private photo, and keeps claim marks and ticks away from the owner", async ({page, browser, browserName}) => {
-  // This crosses two devices and waits for the removal's Undo window to expire.
-  test.setTimeout(60_000);
   const familyId = await startFamily(page, "en");
   const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
   const member = await browser.newContext({...device, ignoreHTTPSErrors: true});

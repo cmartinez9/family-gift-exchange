@@ -66,6 +66,68 @@ test.describe("the design gallery", () => {
     expect(await word.locator("path").evaluateAll((stitches) => stitches.every((stitch) => getComputedStyle(stitch).opacity === "1"))).toBe(true);
   });
 
+  test("the step bar interpolates yarn colour and shading with the original stagger", async ({page}, info) => {
+    await page.emulateMedia({reducedMotion: "no-preference"});
+    await open(page);
+    const bar = page.locator('[data-step-bar="gallery"]');
+    const finished = bar.locator(".fge-strip").nth(1);
+    await finished.scrollIntoViewIfNeeded();
+    await finished.evaluate(element => {
+      const stitch = element.querySelector(".fge-ss")!;
+      getComputedStyle(stitch).getPropertyValue("fill");
+      element.setAttribute("data-knitting", "true");
+      element.setAttribute("data-state", "done");
+      getComputedStyle(stitch).getPropertyValue("fill");
+      element.getAnimations({subtree: true}).forEach(animation => animation.pause());
+    });
+    await bar.evaluate(element => Promise.all(element.getAnimations({subtree: true}).map(animation => animation.ready)));
+    const timings = await finished.locator(".fge-ss").evaluateAll(stitches => stitches.map(element => {
+      const style = getComputedStyle(element);
+      return {duration: parseFloat(style.transitionDuration) * 1000,
+        delay: parseFloat(style.transitionDelay) * 1000, easing: style.transitionTimingFunction};
+    }));
+    expect(timings).toHaveLength(24);
+    for (const [index, timing] of timings.entries()) {
+      expect(timing.duration).toBe(180);
+      expect(timing.delay).toBeCloseTo(index * 14);
+      expect(timing.easing).toBe("linear");
+    }
+    const fills = await finished.locator(".fge-ss").last().evaluate(async element => {
+      const animation = element.getAnimations().find(animation =>
+        animation instanceof CSSTransition && animation.transitionProperty === "fill")!;
+      const fills: string[] = [];
+      for (const time of [0, 90, 180]) {
+        animation.currentTime = Number(animation.effect!.getTiming().delay) + time;
+        await new Promise(requestAnimationFrame);
+        fills.push(getComputedStyle(element).fill);
+      }
+      return fills;
+    });
+    expect(new Set(fills).size).toBe(3);
+    expect(fills.every(fill => /^rgba?\(/.test(fill))).toBe(true);
+    expect(fills.at(-1)).toBe("rgb(255, 247, 236)");
+    const shade = await finished.locator(".fge-ss-white").last().evaluate(async element => {
+      const animation = element.getAnimations()[0];
+      const timing = animation.effect!.getTiming();
+      const opacities: number[] = [];
+      for (const time of [0, 90, 180]) {
+        animation.currentTime = Number(timing.delay) + time;
+        await new Promise(requestAnimationFrame);
+        opacities.push(Number(getComputedStyle(element).opacity));
+      }
+      return {duration: timing.duration, easing: timing.easing, opacities};
+    });
+    expect(shade).toEqual({duration: 180, easing: "linear", opacities: [0, 0.5, 1]});
+    await bar.evaluate(element => element.getAnimations({subtree: true}).forEach(animation => animation.finish()));
+    await expect(finished.locator(".fge-ss-flat").first()).toHaveCSS("opacity", "0");
+    await expect(finished.locator(".fge-ss-white").first()).toHaveCSS("opacity", "1");
+    await bar.screenshot({path: info.outputPath("step-bar-shaded.png")});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await page.getByRole("button", {name: "Next step", exact: true}).click();
+    await expect(bar.locator(".fge-strip").nth(1)).toHaveAttribute("data-state", "done");
+    expect(await bar.evaluate(element => element.getAnimations({subtree: true}).length)).toBe(0);
+  });
+
   test("honours reduced motion: words appear without knitting and the gift opens at once", async ({page}) => {
     await page.emulateMedia({reducedMotion: "reduce"});
     await open(page);

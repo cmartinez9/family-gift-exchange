@@ -34,7 +34,6 @@ async function neutralControl(control: Locator) {
 }
 
 test("wool materials preserve readable organizer controls and rejected PIN feedback in both flows", async ({page, browser}) => {
-  test.setTimeout(120_000);
   let familyId: string | undefined;
   const member = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
     reducedMotion: "reduce", ignoreHTTPSErrors: true});

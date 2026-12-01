@@ -32,7 +32,7 @@ async function removeFamily(familyId: string) {
 
 test("sets up the family, joins by key, switches devices, disputes a session and signs out everywhere", async ({page, browser, browserName}) => {
   // Several sign-ins across three devices can exhaust the default budget on CI WebKit.
-  test.setTimeout(120_000);
+  test.setTimeout(60_000);
   const familyName = `Frostfall ${randomUUID().slice(0, 6)}`;
   const familyId = await startFamily(page, familyName);
   const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
@@ -218,8 +218,6 @@ test("a shared browser asks who is using it before offering an enrolled relative
 });
 
 test("a Spanish member requests a PIN reset and the organizer reads it and shares a family message", async ({page, browser, browserName}) => {
-  // Two devices, repeated sign-ins and two axe scans need more than the single-screen budget on WebKit.
-  test.setTimeout(60_000);
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {value: {
       writeText: async (text: string) => { sessionStorage.setItem("notification-copy", text); },
