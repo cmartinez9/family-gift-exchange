@@ -1,0 +1,13 @@
+commands:
+  prepare: >-
+    git fetch --no-tags --no-write-fetch-head origin refs/heads/v2:refs/remotes/origin/v2 &&
+    pnpm install --frozen-lockfile
+  test: |
+    if [ ! -f .env.local ]; then
+      export DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:5432/family_gift_exchange}"
+    fi
+    pnpm lint && pnpm typecheck && pnpm check:i18n &&
+    pnpm test:unit && pnpm test:integration && pnpm test:e2e:changed
+test:
+  instructions: |
+    Use pnpm test:e2e:changed for local browser suite runs. CI runs the full suite.
