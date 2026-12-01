@@ -502,7 +502,7 @@ Every move from one screen to another is one motion, drawn the same way everywhe
 - **Tap fallback:** "Or tap here to open it" sits right under "Press and hold the gift", so it is on the first screen at every phone size and at the largest text size. The tap runs the same unravel on its own using the `unravel` token's tap duration: it gathers speed over the first fifth, runs evenly, and eases off over the last fifth. Space or Enter held down works as a hold.
 - **In onboarding** nothing sits below the gift, so nothing else asks for attention first. An already opened name stays on pine, with the main button in the usual place. See [Join and return](../README.md#join-and-return) for the person-step states, retry and skip controls, and continuation.
 
-**Materials in motion.** The light never moves: lips, shadows and shading are part of each thing and travel with it. A pressed panel or button dims as a whole, lip and shadow included. Knitting keeps its lift as it knits in, unravels or pops, so a stitch arrives already standing off the ground. Nothing pulses, shimmers or glows.
+**Materials in motion.** The light never moves: lips, shadows and shading are part of each thing and travel with it. A pressed panel or button dims as a whole, lip and shadow included. Knitting keeps its lift as it knits in, unravels or pops, so a stitch arrives already standing off the ground. Material lighting never pulses, shimmers or glows.
 
 **The claim:** the card dyes pine from the button outward (clip-path circle, 440ms), and a knitted tag drops 70px on its strand and swings 20, -11, 7, -3, 5 degrees over 1000ms on cubic-bezier(0.25, 0.8, 0.3, 1). Undo lifts the tag 40px in 320ms and the dye recedes.
 

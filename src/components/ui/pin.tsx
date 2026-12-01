@@ -10,8 +10,8 @@ import {haptic} from "./motion/haptic";
 export const PIN_LENGTH = 4;
 
 /**
- * Four 64 by 76px slots. A filled slot is white with a stitched red dot that pops in.
- * A refused PIN rings the slots gold and shakes them once.
+ * PIN slots; visual treatment: design/DESIGN.md#inputs.
+ * `shakeKey` retriggers refusal feedback even when `bad` stays true.
  */
 export function PinSlots({filled, bad = false, shakeKey, label}: {
   filled: number; bad?: boolean; shakeKey?: number; label: string;
