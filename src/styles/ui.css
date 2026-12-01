@@ -6,12 +6,17 @@
 /* ---------------- the wool ground: a faint stockinette knit, lit from the top ---------------- */
 .fge-ground {
   isolation: isolate;
-  clip-path: inset(0);
   background-color: var(--ground-top);
 }
+.fge-ground:not(main, dialog) {
+  background-image: var(--wool);
+  background-size: 10px 9.2px, 100% 100%, 100% 100%;
+}
+/* A screen clips its viewport paint; the reveal's expanding pine dye keeps its own unclipped surface. */
+:is(main, dialog).fge-ground { clip-path: inset(0); }
 .fge-wool-backdrop,
 .fge-wool-paint,
-.fge-ground::before {
+:is(main, dialog).fge-ground::before {
   position: fixed;
   inset: 0 0 auto;
   width: 100%;
@@ -22,11 +27,11 @@
   background-image: var(--wool);
   background-size: var(--wool-size);
 }
-.fge-ground::before { content: ""; }
+:is(main, dialog).fge-ground::before { content: ""; }
 @media print {
   .fge-wool-backdrop,
   .fge-wool-paint,
-  .fge-ground::before {
+  :is(main, dialog).fge-ground::before {
     display: none;
   }
 }
@@ -105,9 +110,8 @@
 
 /* ---------------- Home's countdown header: the wool, until something scrolls under it ---------------- */
 /*
- * At rest the header is the ground itself. Once the cards start under it (the first 24px of scroll), its own
- * patch of wool fades in behind it, over the status bar too, so the cards pass under the wool. Where the header
- * scrolls away with the page (home-header.tsx) there is nothing to cover.
+ * The header paints the same viewport-aligned wool as the screen, so it is invisible at rest and covers
+ * cards scrolling beneath it. Where it scrolls away with the page (home-header.tsx) there is nothing to cover.
  */
 .fge-home-header {
   isolation: isolate;
@@ -124,17 +128,6 @@
   background-image: var(--wool);
   background-size: var(--wool-size);
   pointer-events: none;
-}
-@supports (animation-timeline: scroll()) {
-  .fge-home-header::before {
-    opacity: 0;
-    animation: fge-material-in linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 24px;
-  }
-}
-@keyframes fge-material-in {
-  to { opacity: 1; }
 }
 .fge-home-header[data-scroll-away]::before {
   display: none;
@@ -194,16 +187,18 @@
 .fge-knit .fge-st {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-  /* Keep the final rasterization, then release each animation instead of retaining hundreds of
-   * finished transform/opacity effects beneath the yarn's filters (particularly costly in WebKit). */
+  /* Keep the word rewindable until its last stitch finishes, then release every effect together. */
   transform: translateZ(0);
   animation:
-    fge-stitch-fade 140ms ease-out backwards,
-    fge-stitch-pop var(--motion-knit-word-pop) var(--ease-pop) backwards;
+    fge-stitch-fade 140ms ease-out both,
+    fge-stitch-pop var(--motion-knit-word-pop) var(--ease-pop) both;
   animation-delay: calc(var(--i) * var(--knit-step, 6ms) + var(--knit-delay, 0ms));
 }
 .fge-knit[data-paused="true"] .fge-st {
   animation-play-state: paused;
+}
+.fge-knit[data-knitted] .fge-st {
+  animation: none;
 }
 @keyframes fge-stitch-fade {
   from { opacity: 0; }

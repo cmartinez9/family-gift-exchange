@@ -4,6 +4,7 @@ import {
   type BandKind, type Bitmap, type StitchColors,
 } from "./knit";
 import {cn} from "../cn";
+import {KnitAnimation} from "./knit-animation";
 
 /**
  * A static chart (a word or a motif) drawn as crisp V stitches. Shaded stitches instance one leaf pair:
@@ -52,12 +53,12 @@ export function KnittingSvg({bitmap, cell, colors, className, style, stitchClass
   const {width, height} = bitmapSize(bitmap, cell);
   const stitches = knitOrder(bitmap, cell, colors);
   return (
-    <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
+    <KnitAnimation key={JSON.stringify([bitmap, cell, colors])} aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
       className={cn("fge-yarn block shrink-0 overflow-visible", className)} style={style} data-stitches={stitches.length}>
       {stitches.map((stitch, index) => (
         <path key={index} className={stitchClassName} d={stitch.d} style={{fill: yarnPaint(stitch.fill), "--i": index} as CSSProperties} />
       ))}
-    </svg>
+    </KnitAnimation>
   );
 }
 

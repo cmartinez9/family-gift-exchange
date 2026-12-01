@@ -282,8 +282,10 @@
 :root,
 [data-ground] {
   /* lit from the top: the light falls over the first screen, then the wool settles to its low tone */
+  /* Match StatusWool's transparent light and shade over the opaque top colour, including rounding. */
   --wool: var(--ground-leaf), radial-gradient(130% 480px at 50% 0, var(--ground-light), transparent 70%),
-    linear-gradient(180deg, var(--ground-top) 0, var(--ground) 480px, var(--ground-low) var(--wool-height, 100lvh));
+    linear-gradient(180deg, transparent 0, rgb(var(--ground-middle-shade) / 0.75) 480px,
+      rgb(var(--ground-low-shade) / 0.75) var(--wool-height, 100lvh));
   --wool-size: 10px 9.2px, 100% var(--wool-height, 100lvh), 100% var(--wool-height, 100lvh);
 
   /* Shadows (design.json shadows): every lifted thing is lit along its top lip and casts a soft shadow tinted by the ground */
