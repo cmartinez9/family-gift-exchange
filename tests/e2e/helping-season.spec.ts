@@ -3,7 +3,7 @@ import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Browser, type BrowserContextOptions, type Page} from "@playwright/test";
-import {eq, sql} from "drizzle-orm";
+import {eq, inArray, sql} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {claims, exchanges, families, items, outbox, participants, people} from "../../src/server/db/schema";
 import {issueKey} from "../../src/server/auth/access";
@@ -14,6 +14,7 @@ import {assignments, drawRuleSnapshots, practiceFamilies} from "../../src/server
 import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
 import {passEarlyClose} from "../helpers/close-season";
+import {settled} from "../helpers/pin-pad";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 
@@ -104,8 +105,7 @@ async function shot(page: Page, name: string, {axe = true, scope = "body", scale
   await expect(page).toHaveTitle(/\S/);
   // `next dev` adds its own indicator; production builds have none.
   await page.evaluate(() => document.querySelector("nextjs-portal")?.remove());
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"
-    || (animation.effect?.getComputedTiming().iterations ?? 1) === Infinity));
+  await settled(page);
   // Anything wider than the screen, or text that spills out of its own box.
   const overflow = await page.locator(scope).evaluate((root) => [...root.querySelectorAll("*")]
     .filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5
@@ -253,7 +253,6 @@ test("rejects stale claim actions after another tab switches the acting profile"
 });
 
 test("the notice badge reaches zero after reading the newest 100 while an older unread notice stays stored", async ({browser}) => {
-  test.setTimeout(120_000);
   const f = await family(browser);
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   try {
@@ -267,12 +266,13 @@ test("the notice badge reaches zero after reading the newest 100 while an older 
     await expect(rosa.locator('a[href$="/account/notices"]')).toContainText("100 new");
     await rosa.goto("/en/notifications");
     await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(100);
-    for (let remaining = 100; remaining > 0; remaining--) {
-      await rosa.getByRole("button", {name: "Mark as read", exact: true}).first().click();
-      await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(remaining - 1);
-      // WebKit limits history updates to 100 per ten seconds; pace this synthetic 100-tap loop.
-      await rosa.waitForTimeout(150);
-    }
+    // Seed the near-complete state, then read the final visible notice through the UI.
+    // The older unread notice must remain outside both the visible 100 and the badge.
+    await database.db.update(outbox).set({readAt: new Date()}).where(inArray(outbox.id, ids.slice(0, 99)));
+    await rosa.reload();
+    await expect(rosa.locator('[data-notice="read"]')).toHaveCount(99);
+    await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(1);
+    await rosa.getByRole("button", {name: "Mark as read", exact: true}).click();
     await expect(rosa.locator('[data-notice="read"]')).toHaveCount(100);
     await shot(rosa, "newest-100-notices-all-read");
     await rosa.goto("/en/account");

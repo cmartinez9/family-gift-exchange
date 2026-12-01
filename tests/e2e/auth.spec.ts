@@ -218,6 +218,8 @@ test("a shared browser asks who is using it before offering an enrolled relative
 });
 
 test("a Spanish member requests a PIN reset and the organizer reads it and shares a family message", async ({page, browser, browserName}) => {
+  // Two devices, repeated sign-ins and two axe scans need more than the single-screen budget on WebKit.
+  test.setTimeout(60_000);
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {value: {
       writeText: async (text: string) => { sessionStorage.setItem("notification-copy", text); },
@@ -276,7 +278,7 @@ test("a Spanish member requests a PIN reset and the organizer reads it and share
     await expect(page.getByText("Pino asked for a PIN reset.")).toBeVisible();
     await page.screenshot({path: test.info().outputPath("pin-reset-inbox.png"), fullPage: true});
     // Notices arrive with a short rise and fade; check contrast once they have settled.
-    await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+    await settled(page);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await page.getByRole("button", {name: "Mark as read"}).click();
     await expect(page.getByRole("button", {name: "Mark as read"})).toHaveCount(0);

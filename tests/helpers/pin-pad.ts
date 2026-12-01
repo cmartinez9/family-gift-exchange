@@ -45,8 +45,10 @@ export async function skipFaceId(page: Page, language: Language = "en") {
 
 /** Lets arrivals and sheets settle, so axe reads final colours. */
 export async function settled(page: Page) {
+  // Scroll-driven effects stay running until the user scrolls; only wait for timed motion.
   await page.waitForFunction(() => document.getAnimations()
-    .every((animation) => animation.playState !== "running" || animation.effect?.getTiming().iterations === Infinity));
+    .every((animation) => animation.timeline !== document.timeline || animation.playState !== "running"
+      || animation.effect?.getTiming().iterations === Infinity));
 }
 
 /** Chooses a name on the family's sign-in screen and types the PIN. */
