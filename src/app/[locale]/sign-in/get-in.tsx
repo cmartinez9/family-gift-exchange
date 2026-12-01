@@ -66,7 +66,6 @@ export function WelcomeSteps({step, done = false, waitingStep, allDone = true, b
   const total = borrowed ? 4 : 5;
   return (
     <>
-      <div aria-hidden="true" className="fge-status-scrim" />
       {back && <BackRow href={back.href} parent={t(back.step)} backLabel={ui("back")} />}
       <StepBar id="welcome" step={step} total={total} done={done} waitingStep={waitingStep}
         progress={done ? (allDone ? t("allDone", {total}) : t("doneForNow")) : t("progress", {step, total})}

@@ -529,21 +529,6 @@ html:has(dialog.fge-sheet-dialog[open]) {
   }
 }
 
-/* ---------------- onboarding: the status bar's strip keeps the ground's colour ---------------- */
-/* A step that scrolls never shows its words under the clock, in Safari or from the home-screen icon. */
-.fge-status-scrim {
-  position: fixed;
-  inset-inline: 0;
-  top: 0;
-  z-index: 30;
-  height: var(--safe-top);
-  pointer-events: none;
-  background: var(--color-sweater-red);
-}
-main[data-ground="pine"] .fge-status-scrim {
-  background: var(--color-pine);
-}
-
 /* ---------------- the home-screen guide: a drawn phone, one tap at a time ---------------- */
 /* Visual and motion contracts: design/DESIGN.md#the-home-screen-guide and #motion. */
 .fge-hs-layer {
