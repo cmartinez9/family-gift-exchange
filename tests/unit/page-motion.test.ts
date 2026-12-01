@@ -60,13 +60,16 @@ afterEach(() => {
 });
 
 it("writes the move on the page until the arriving screen has played it", () => {
+  vi.stubGlobal("CSS", {supports: () => true});
+  const active = vi.spyOn(html, "matches").mockReturnValue(true);
   beginMove("push");
   expect(html.dataset.move).toBe("push");
   expect(pendingMove()).toBe("push");
   settleMove();
-  vi.advanceTimersByTime(300);
+  vi.advanceTimersByTime(1000);
   expect(html.dataset.move).toBe("push");
-  vi.advanceTimersByTime(300);
+  active.mockReturnValue(false);
+  vi.advanceTimersToNextFrame();
   expect(html.dataset.move).toBeUndefined();
   expect(pendingMove()).toBeNull();
 });
@@ -85,9 +88,12 @@ it("keeps a slow form's move until its destination arrives and plays", () => {
 });
 
 it("does not let a completed move clear a newer request", () => {
+  vi.stubGlobal("CSS", {supports: () => true});
+  const active = vi.spyOn(html, "matches").mockReturnValue(true);
   beginMove("push");
   settleMove();
   beginMove("back");
+  active.mockReturnValue(false);
   vi.advanceTimersByTime(30_000);
   expect(pendingMove()).toBe("back");
   expect(html.dataset.move).toBe("back");

@@ -12,11 +12,6 @@ import {DURATION} from "./easing";
  */
 export type PageMove = "push" | "back" | "open" | "close" | "swipe" | "step" | "step-back" | "tab" | "fade" | "none";
 
-/** How long each move plays, for clearing it afterwards; ui.css owns the motion itself. */
-const PLAYS: Readonly<Record<PageMove, number>> = {
-  push: DURATION.page, back: DURATION.page, open: DURATION.page, close: DURATION.page, swipe: DURATION.page,
-  step: DURATION.step, "step-back": DURATION.step, tab: DURATION.fade, fade: DURATION.fade, none: 0,
-};
 const VARS = ["--move-dy", "--move-left", "--move-right", "--move-height", "--move-x", "--move-dim", "--move-ms"] as const;
 const OPENED = "fge-opened:";
 
@@ -60,8 +55,14 @@ export function beginMove(move: PageMove, vars: Partial<Record<(typeof VARS)[num
 export function settleMove() {
   const pending = current;
   if (!pending) return;
-  // reduced motion plays a shorter crossfade, which this also covers
-  window.setTimeout(() => clear(pending.id), PLAYS[pending.move] + 120);
+  const settle = () => {
+    if (current?.id !== pending.id) return;
+    // Playback can outlast its nominal duration. Keep its styles until completion or cancellation.
+    if (typeof CSS !== "undefined" && CSS.supports("selector(:active-view-transition)")
+      && root().matches(":active-view-transition")) window.requestAnimationFrame(settle);
+    else clear(pending.id);
+  };
+  settle();
 }
 
 /**

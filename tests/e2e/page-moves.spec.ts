@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {writeFileSync} from "node:fs";
 import {expect, test, type BrowserContext, type Page} from "@playwright/test";
 import {eq} from "drizzle-orm";
 import en from "../../messages/en.json" with {type: "json"};
@@ -200,6 +201,62 @@ test("a scrolled person page closes onto the pass after the destination scroll r
     expect(alignment.move).toBe("close");
     expect(Math.abs(alignment.snapshotTop + alignment.displacement - alignment.targetTop), JSON.stringify(alignment)).toBeLessThan(1);
   } finally {
+    await fixture.close();
+  }
+});
+
+test("a close keeps its choreography until the browser finishes the animation", async ({page, context, baseURL}, info) => {
+  const fixture = await family();
+  try {
+    await fixture.signIn(context, baseURL!, "Cedar");
+    await page.goto("/en");
+    await expect(page.locator(".fge-tabbar")).toHaveAttribute("data-ready", "true");
+    await page.locator("[data-pass]").click();
+    await expect(backRow(page)).toBeVisible();
+    await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition") && !document.documentElement.dataset.move);
+    await page.evaluate(() => {
+      const start = Document.prototype.startViewTransition;
+      Document.prototype.startViewTransition = function (this: Document, argument: never) {
+        const transition = start.call(this, argument);
+        transition.ready.then(() => {
+          if (document.documentElement.dataset.move !== "close") return;
+          // Hold the real browser animation halfway through, as when rendering falls behind its wall clock.
+          for (const animation of document.getAnimations()) {
+            if (!(animation.effect as KeyframeEffect | null)?.pseudoElement || Number(animation.effect?.getTiming().duration) <= 0) continue;
+            animation.pause();
+            animation.currentTime = 180;
+          }
+          (window as unknown as {__closeHeld: boolean}).__closeHeld = true;
+        }, () => {});
+        return transition;
+      } as typeof start;
+    });
+    await backRow(page).click();
+    await page.waitForFunction(() => (window as unknown as {__closeHeld?: boolean}).__closeHeld);
+    await page.waitForTimeout(650);
+    const observed = await page.evaluate(() => ({
+      move: document.documentElement.dataset.move ?? null,
+      active: document.documentElement.matches(":active-view-transition"),
+      animations: document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect | null)?.pseudoElement)
+        .map((animation) => ({name: (animation as CSSAnimation).animationName, time: animation.currentTime, state: animation.playState})),
+    }));
+    writeFileSync(info.outputPath("held-close-lifecycle.json"), JSON.stringify(observed, null, 2));
+    expect(observed.move, JSON.stringify(observed)).toBe("close");
+    expect(observed.animations.some(({name, state}) => name === "fge-close" && state === "paused")).toBe(true);
+    await page.screenshot({path: info.outputPath("held-close-after-cleanup-deadline.png")});
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        if ((animation.effect as KeyframeEffect | null)?.pseudoElement) animation.finish();
+      }
+    });
+    await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition") && !document.documentElement.dataset.move);
+    await expect(page.locator("[data-pass]")).toBeVisible();
+  } finally {
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        if ((animation.effect as KeyframeEffect | null)?.pseudoElement) animation.finish();
+      }
+    }).catch(() => {});
     await fixture.close();
   }
 });
