@@ -406,7 +406,7 @@ The one pine page for your person, wherever you open them: the end of the reveal
 ### Gift item
 A 72px picture (14px corners, sitting on the felt with a hairline shadow), the item title, the store and price, then one of: a note on a track, a status line ("Someone is getting this"), an action ("I'm getting this", 48px lit ink pill), or a budget measure. On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
 
-A link with missing preview details stays an ordinary yarn-white card on My list. Its missing-picture tile uses tone-on-tone knit with a white camera disc, and its invitation to add details is muted text. See [Wishlists and gifts](../README.md#wishlists-and-gifts) for fallback names, photo actions, edit fields and the view on someone else's list.
+A link with missing preview details stays an ordinary yarn-white card on My list. Its missing-picture tile uses tone-on-tone knit with a raised cream camera disc, and its invitation to add details is muted text. See [Wishlists and gifts](../README.md#wishlists-and-gifts) for fallback names, photo actions, edit fields and the view on someone else's list.
 
 ### Adding a thing
 See [Wishlists and gifts](../README.md#wishlists-and-gifts) for adding to a list and [Join and return](../README.md#join-and-return) for the onboarding choices. Do not read the clipboard automatically; the person initiates the paste.

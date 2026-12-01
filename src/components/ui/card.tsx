@@ -23,7 +23,7 @@ const LARGEST = {card: "max-[299px]:px-3", item: "max-[299px]:px-3"} as const;
 
 type CardProps<T extends ElementType> = {
   tone?: CardTone;
-  /** "item" is a gift on a list: 28px corners and 16px padding. */
+  /** "item" is a gift on a list; dimensions: design/DESIGN.md#the-felted-panel-card. */
   size?: "card" | "item";
   /** Drop the default padding (for grouped rows, which set their own). */
   flush?: boolean;
