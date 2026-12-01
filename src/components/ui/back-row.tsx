@@ -16,6 +16,8 @@ type BackRowProps = {
   right?: ReactNode;
   /** On a light ground (a full-screen yarn-white page). */
   dark?: boolean;
+  /** In a flow with a step bar, back goes to the step before, with the step move instead of back's slide. */
+  step?: boolean;
 };
 
 /**
@@ -32,10 +34,10 @@ function FollowedBackRow(props: BackRowProps) {
   return <BackRowView {...props} href={back.href} parent={back.label} />;
 }
 
-function BackRowView({href, parent, backLabel, right, dark = false}: BackRowProps) {
+function BackRowView({href, parent, backLabel, right, dark = false, step = false}: BackRowProps) {
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-x-2 px-4 pt-2 max-[299px]:px-2", dark ? "text-ink" : "text-snow-white")} data-back-row="">
-      <AppLink href={href} transition="back" className="fge-press inline-flex min-h-12 items-center gap-2.5 rounded-pill pr-2 max-[299px]:gap-2 max-[299px]:pr-0">
+      <AppLink href={href} transition={step ? "step-back" : "back"} className="fge-press inline-flex min-h-12 items-center gap-2.5 rounded-pill pr-2 max-[299px]:gap-2 max-[299px]:pr-0">
         <span aria-hidden="true" className={cn("inline-flex size-12 items-center justify-center rounded-full", dark ? "bg-card-track" : "bg-on-ground")}>
           <Icon name="back" size={24} strokeWidth={2.5} />
         </span>

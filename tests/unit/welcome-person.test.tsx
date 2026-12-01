@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import type {ReactNode} from "react";
+import {act, type ComponentProps, type ReactNode} from "react";
+import {createRoot} from "react-dom/client";
 import {renderToStaticMarkup} from "react-dom/server";
 import {NextIntlClientProvider} from "next-intl";
 import {beforeEach, expect, it, vi} from "vitest";
@@ -7,6 +8,9 @@ import en from "../../messages/en.json";
 import {DrawError} from "../../src/server/draw/access";
 import {InvalidSeal} from "../../src/server/draw/store";
 import {renderServerTree} from "../helpers/render-server";
+import {WelcomeSteps, type WelcomeStep} from "../../src/app/[locale]/sign-in/get-in";
+import {resetTrail} from "../../src/components/ui/back-trail";
+import {pendingMove, settleMove} from "../../src/components/ui/motion/page-motion";
 
 const server = vi.hoisted(() => ({memberDrawStatus: vi.fn(), myPerson: vi.fn(), getListExchangeCard: vi.fn(),
   listFamilyWishlists: vi.fn(), requireWelcomeViewer: vi.fn(), loadWishlist: vi.fn()}));
@@ -38,7 +42,10 @@ vi.mock("../../src/app/[locale]/sign-in/actions", () => ({}));
 vi.mock("../../src/app/[locale]/lists/actions", () => ({saveProfileField: vi.fn()}));
 vi.mock("../../src/app/[locale]/welcome/actions", () => ({addFirstThing: vi.fn()}));
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
+  Link: ({onClick, ...props}: ComponentProps<"a">) => <a {...props} onClick={(event) => {
+    onClick?.(event);
+    event.preventDefault();
+  }} />,
   useRouter: () => ({push: vi.fn()}),
 }));
 
@@ -77,6 +84,35 @@ beforeEach(() => {
   server.memberDrawStatus.mockResolvedValue({status: "waiting"});
   server.myPerson.mockResolvedValue(null);
   server.listFamilyWishlists.mockResolvedValue([]);
+});
+
+it.each([
+  {step: 3, previous: "person", from: "/welcome/sizes", href: "/welcome"},
+  {step: 4, previous: "sizes", from: "/welcome/list", href: "/welcome/sizes"},
+  {step: 5, previous: "list", from: "/welcome/home-screen", href: "/welcome/list"},
+] satisfies {step: number; previous: WelcomeStep; from: string; href: string}[])("uses the reverse step move from welcome step $step", async ({step, previous, from, href}) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  resetTrail();
+  window.history.replaceState(null, "", `/en${from}`);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
+        <WelcomeSteps step={step} back={{href, step: previous}} />
+      </NextIntlClientProvider>,
+    ));
+    const back = container.querySelector<HTMLAnchorElement>("[data-back-row] a")!;
+    expect(back.getAttribute("href")).toBe(href);
+    await act(async () => back.click());
+    expect(pendingMove()).toBe("step-back");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    settleMove();
+    vi.unstubAllGlobals();
+  }
 });
 
 it.each([false, true])("keeps both expanded-size links and their return within onboarding (borrowed: %s)", async (borrowed) => {

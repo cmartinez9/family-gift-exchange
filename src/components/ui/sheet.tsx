@@ -9,7 +9,7 @@ import {prefersReducedMotion} from "./motion/reduced-motion";
 
 /**
  * The one sheet: yarn white, 34px top corners, a 40 by 5px grabber, a 28px title and a 48px close disc,
- * content 20px in, 34px bottom padding, over the red-tinted scrim. It rises in 420ms, follows your finger
+ * content 20px in, 34px bottom padding, over the red-tinted scrim. It rises in 360ms, follows your finger
  * when dragged, and closes past 30% of its height or on a flick; tapping the scrim, the close disc or
  * Escape also closes it. For a short choice or a short form that keeps its context; a full task gets a page.
  *
@@ -52,16 +52,16 @@ export function Sheet({open, onClose, title, closeLabel, children, className}: {
     if (closing.current || !element || !veil) return;
     closing.current = true;
     if (prefersReducedMotion()) {
-      element.animate([{opacity: 1}, {opacity: 0}], {duration: 120, fill: "forwards"}).onfinish = finish;
+      element.animate([{opacity: 1}, {opacity: 0}], {duration: DURATION.reduced, fill: "forwards"}).onfinish = finish;
       return;
     }
     element.getAnimations().forEach((animation) => animation.cancel());
     element.animate([{transform: `translateY(${from}px)`}, {transform: "translateY(105%)"}],
-      {duration: DURATION.sheetClose, easing: EASE.sheetClose, fill: "forwards"}).onfinish = finish;
+      {duration: DURATION.sheetClose, easing: EASE.page, fill: "forwards"}).onfinish = finish;
     veil.animate([{opacity: Number(getComputedStyle(veil).opacity)}, {opacity: 0}], {duration: DURATION.sheetClose, fill: "forwards"});
   }, [finish]);
 
-  // open: rise in 420ms while the scrim fades in over 300ms
+  // open: rise in 360ms on the page curve while the scrim fades in over 300ms; close is its mirror, a little quicker
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -74,7 +74,7 @@ export function Sheet({open, onClose, title, closeLabel, children, className}: {
       if (prefersReducedMotion()) {
         sheet.animate([{opacity: 0}, {opacity: 1}], {duration: DURATION.reduced});
       } else {
-        sheet.animate([{transform: "translateY(100%)"}, {transform: "none"}], {duration: DURATION.sheet, easing: EASE.interface});
+        sheet.animate([{transform: "translateY(100%)"}, {transform: "none"}], {duration: DURATION.sheet, easing: EASE.page});
         veil.animate([{opacity: 0}, {opacity: 1}], {duration: DURATION.sheetScrim});
       }
     } else if (!open && element.open) {
@@ -127,7 +127,7 @@ export function Sheet({open, onClose, title, closeLabel, children, className}: {
     element.style.transform = "";
     veil.style.opacity = "";
     if (dy !== 0) {
-      element.animate([{transform: `translateY(${dy}px)`}, {transform: "none"}], {duration: DURATION.sheetSettle, easing: EASE.interface});
+      element.animate([{transform: `translateY(${dy}px)`}, {transform: "none"}], {duration: DURATION.sheetSettle, easing: EASE.page});
     }
   };
 

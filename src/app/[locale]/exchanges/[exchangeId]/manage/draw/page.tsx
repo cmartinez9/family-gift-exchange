@@ -35,19 +35,19 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
   const taking = state.people.filter(({participating}) => participating);
 
   const sealed = (
-    <Screen back={hub} name={t("setup.sealedTitle")} actions={<ButtonLink href="/family/keys" transition="push" icon="arrow">{t("setup.nextKeys")}</ButtonLink>}>
+    <Screen back={hub} name={t("setup.sealedTitle")} actions={<ButtonLink href="/family/keys" transition="step" icon="arrow">{t("setup.nextKeys")}</ButtonLink>}>
       <PageTitle title={t("setup.sealedTitle")} lead={t("setup.sealedLead")} className="pt-10" />
       <div className="flex justify-center pt-7"><KnitMotif name="lock" cell={12} /></div>
       <KnitIn className="flex flex-col gap-3 px-edge pt-7 pb-6">
         <Card className="flex flex-col gap-0.5 py-[18px]">
           {seal && <p className="text-card-title">{t("seal", {code: seal})}</p>}
           <p className="text-body text-muted-ink">{t("setup.sealHint")}</p>
-          <TextLink href={`${hub}?check=1`} prefetch={false} className="self-start px-0">{t("checkDraw")}</TextLink>
+          <TextLink href={`${hub}?check=1`} prefetch={false} transition="back" className="self-start px-0">{t("checkDraw")}</TextLink>
         </Card>
         {taking.some(({id: personId}) => personId === viewer.personId) && (
           <Card className="flex flex-col gap-1 py-4">
             <Bullet icon="gift">{t("setup.ownPerson")}</Bullet>
-            <TextLink href={`/exchanges/${id}`} prefetch={false} className="self-start px-0">{t("yourPerson")}</TextLink>
+            <TextLink href={`/exchanges/${id}`} prefetch={false} transition="push" className="self-start px-0">{t("yourPerson")}</TextLink>
           </Card>
         )}
       </KnitIn>
@@ -130,7 +130,7 @@ export default async function DrawPage({params}: {params: Promise<{exchangeId: s
                 {failure ?? t(`blockers.${feasibility?.blocker ?? "conflictingRules"}`)}
               </p>
               {feasibility?.blocker && <p className="pb-3 pl-9 text-body text-gold-ink">{t(`setup.blockerHint.${feasibility.blocker}`)}</p>}
-              <ButtonLink href={fix.href} transition="push" variant="card">{fix.label}</ButtonLink>
+              <ButtonLink href={fix.href} transition="step-back" variant="card">{fix.label}</ButtonLink>
             </Card>
           </KnitIn>
         </>

@@ -267,6 +267,8 @@
   background: var(--ground);
   pointer-events: none;
   view-transition-name: fge-status-edge;
+  /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
+  transition: background-color var(--motion-page) var(--ease-page);
 }
 .fge-status-edge::after {
   content: "";
@@ -412,7 +414,13 @@ html:has(dialog.fge-sheet-dialog[open]) {
   }
 }
 
-/* ---------------- page push, back and tab: view transitions ---------------- */
+/*
+ * ---------------- moving between screens: one motion system (design/DESIGN.md#motion) ----------------
+ * Every screen is one view transition: it leaves as .fge-out and arrives as .fge-in (screen.tsx). The move,
+ * written on <html> as data-move when the person asks for it (page-motion.ts), says how. One curve and one
+ * duration scale: 360ms for going deeper and back, 300ms for steps, 200ms for crossfades.
+ * The page in front is drawn in front: the arriving page going deeper, the leaving page coming back.
+ */
 ::view-transition {
   pointer-events: none;
 }
@@ -420,15 +428,125 @@ html:has(dialog.fge-sheet-dialog[open]) {
 ::view-transition-new(root) {
   animation: none;
 }
+::view-transition-group(.fge-in),
+::view-transition-group(.fge-out) {
+  animation: none;
+}
+::view-transition-group(.fge-out) { z-index: 1; }
+::view-transition-group(.fge-in) { z-index: 3; }
+:root:is([data-move="back"], [data-move="close"], [data-move="swipe"])::view-transition-group(.fge-out) { z-index: 3; }
+:root:is([data-move="back"], [data-move="close"], [data-move="swipe"])::view-transition-group(.fge-in) { z-index: 1; }
+
+/* a crossfade, unless the move says otherwise: the new screen fades in over the old one, so the ground never shows through */
+::view-transition-old(.fge-out) {
+  animation: none;
+}
+::view-transition-new(.fge-in) {
+  animation: fge-fade-in var(--motion-tab) var(--ease-page) both;
+}
+/* the browser's own back and forward: Safari has already animated its swipe */
+:root[data-move="none"]::view-transition-new(.fge-in) {
+  animation: none;
+}
+
+/* push: the new page comes in from the right; the parent slides 30% left and dims */
+:root[data-move="push"]::view-transition-new(.fge-in) {
+  animation: fge-from-right var(--motion-page) var(--ease-page) both;
+}
+:root[data-move="push"]::view-transition-old(.fge-out) {
+  animation: fge-to-parent var(--motion-page) var(--ease-page) both;
+}
+/* back: the mirror of push */
+:root[data-move="back"]::view-transition-old(.fge-out) {
+  animation: fge-to-right var(--motion-page) var(--ease-page) both;
+}
+:root[data-move="back"]::view-transition-new(.fge-in) {
+  animation: fge-from-parent var(--motion-page) var(--ease-page) both;
+}
+/* swipe: back, carried on from where the finger let go of the page, in the time the rest of the way takes */
+:root[data-move="swipe"]::view-transition-old(.fge-out) {
+  animation: fge-swipe-out var(--move-ms, var(--motion-page)) var(--ease-page) both;
+}
+:root[data-move="swipe"]::view-transition-new(.fge-in) {
+  animation: fge-swipe-in var(--move-ms, var(--motion-page)) var(--ease-page) both;
+}
+/* open: the card becomes its page, growing from where the card is; the screen it came from stays and dims */
+:root[data-move="open"]::view-transition-new(.fge-in) {
+  animation:
+    fge-open var(--motion-page) var(--ease-page) both,
+    fge-fade-in calc(var(--motion-page) * 0.4) var(--ease-page) both;
+}
+:root[data-move="open"]::view-transition-old(.fge-out) {
+  animation: fge-dim var(--motion-page) var(--ease-page) both;
+}
+/* close: the mirror of open, back into the card it came from */
+:root[data-move="close"]::view-transition-old(.fge-out) {
+  animation:
+    fge-close var(--motion-page) var(--ease-page) both,
+    fge-fade-out calc(var(--motion-page) * 0.4) linear calc(var(--motion-page) * 0.6) both;
+}
+:root[data-move="close"]::view-transition-new(.fge-in) {
+  animation: fge-undim var(--motion-page) var(--ease-page) both;
+}
+/* step and step-back: content choreography; the step bar has its own group below */
+:root[data-move="step"]::view-transition-old(.fge-out) {
+  animation:
+    fge-step-out var(--motion-step) var(--ease-page) both,
+    fge-fade-out calc(var(--motion-step) * 0.6) var(--ease-page) both;
+}
+:root[data-move="step"]::view-transition-new(.fge-in) {
+  animation:
+    fge-step-in var(--motion-step) var(--ease-page) both,
+    fge-fade-in var(--motion-step) var(--ease-page) both;
+}
+:root[data-move="step-back"]::view-transition-old(.fge-out) {
+  animation:
+    fge-step-back-out var(--motion-step) var(--ease-page) both,
+    fge-fade-out calc(var(--motion-step) * 0.6) var(--ease-page) both;
+}
+:root[data-move="step-back"]::view-transition-new(.fge-in) {
+  animation:
+    fge-step-back-in var(--motion-step) var(--ease-page) both,
+    fge-fade-in var(--motion-step) var(--ease-page) both;
+}
+
+/* Extract the step bar so its layout interpolates independently of the content's slide. */
+:root:is([data-move="step"], [data-move="step-back"]) [data-step-bar] {
+  view-transition-name: fge-steps;
+}
+::view-transition-group(fge-steps) {
+  animation-duration: var(--motion-step);
+  animation-timing-function: var(--ease-page);
+  z-index: 4;
+}
+::view-transition-old(fge-steps) {
+  display: none;
+}
+::view-transition-new(fge-steps) {
+  animation: none;
+}
+
+/*
+ * The tab bar stays put between tabs, above both. It belongs to the tab roots, so going deeper it leaves with
+ * its screen, under the page coming in, and coming back it returns with it. It is never taken out of the page
+ * while a move plays (tab-bar.tsx); a screen without tabs hides it from its first frame.
+ */
+body:not(:has(main[data-screen="tab"])) .fge-tabbar {
+  /* over the bar's own display utility, which sits in a later layer */
+  display: none !important;
+}
 ::view-transition-group(fge-tabbar) {
   animation: none;
-  z-index: 100;
+  z-index: 4;
 }
 ::view-transition-old(fge-tabbar) {
   display: none;
 }
 ::view-transition-new(fge-tabbar) {
   animation: none;
+}
+:root:is([data-move="push"], [data-move="open"], [data-move="back"], [data-move="close"], [data-move="swipe"])::view-transition-group(fge-tabbar) {
+  z-index: 2;
 }
 /* the status bar's ground holds still over a page change, as the tab bar does */
 ::view-transition-group(fge-status-edge) {
@@ -441,35 +559,28 @@ html:has(dialog.fge-sheet-dialog[open]) {
 ::view-transition-new(fge-status-edge) {
   animation: none;
 }
-
-/* push: the new page comes in from the right; the parent slides 30% left and dims */
-::view-transition-group(.fge-push-in) { z-index: 2; }
-::view-transition-new(.fge-push-in) {
-  animation: fge-from-right var(--motion-push) var(--ease-interface) both;
+:root:is([data-move="push"], [data-move="open"], [data-move="step"], [data-move="step-back"], [data-move="fade"])::view-transition-old(fge-tabbar):only-child {
+  display: block;
 }
-::view-transition-old(.fge-push-out) {
-  animation: fge-to-parent var(--motion-push) var(--ease-interface) both;
+:root[data-move="push"]::view-transition-old(fge-tabbar):only-child {
+  animation: fge-to-parent var(--motion-page) var(--ease-page) both;
 }
-/* back: the page leaves to the right; the parent returns */
-::view-transition-group(.fge-back-out) { z-index: 2; }
-::view-transition-old(.fge-back-out) {
-  animation: fge-to-right var(--motion-back) var(--ease-back) both;
+:root[data-move="open"]::view-transition-old(fge-tabbar):only-child {
+  animation: fge-dim var(--motion-page) var(--ease-page) both;
 }
-::view-transition-new(.fge-back-in) {
-  animation: fge-from-parent var(--motion-back) var(--ease-back) both;
+:root[data-move="back"]::view-transition-new(fge-tabbar):only-child {
+  animation: fge-from-parent var(--motion-page) var(--ease-page) both;
 }
-/* tabs crossfade; they never slide */
-::view-transition-old(.fge-tab-out) {
-  animation: fge-fade-out var(--motion-tab) ease-out both;
+:root[data-move="swipe"]::view-transition-new(fge-tabbar):only-child {
+  animation: fge-swipe-in var(--move-ms, var(--motion-page)) var(--ease-page) both;
 }
-::view-transition-new(.fge-tab-in) {
-  animation: fge-fade-in var(--motion-tab) ease-out both;
+:root[data-move="close"]::view-transition-new(fge-tabbar):only-child {
+  animation: fge-undim var(--motion-page) var(--ease-page) both;
+}
+:root:is([data-move="step"], [data-move="step-back"], [data-move="fade"])::view-transition-new(fge-tabbar):only-child {
+  animation: fge-fade-in var(--motion-tab) var(--ease-page) both;
 }
 
-/*
- * Each side also clips itself where the other page's edge is, so the page in front is in front in every
- * engine, whatever order the browser stacks the two snapshots in.
- */
 @keyframes fge-from-right {
   from { transform: translateX(100%); }
 }
@@ -477,12 +588,48 @@ html:has(dialog.fge-sheet-dialog[open]) {
   to { transform: translateX(100%); }
 }
 @keyframes fge-to-parent {
-  from { clip-path: inset(0 0 0 0); }
-  to { transform: translateX(var(--motion-push-parent-shift)); filter: brightness(var(--motion-push-parent-dim)); clip-path: inset(0 70% 0 0); }
+  to { transform: translateX(var(--motion-page-parent-shift)); filter: brightness(var(--motion-page-parent-dim)); }
 }
 @keyframes fge-from-parent {
-  from { transform: translateX(var(--motion-push-parent-shift)); filter: brightness(var(--motion-push-parent-dim)); clip-path: inset(0 70% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+  from { transform: translateX(var(--motion-page-parent-shift)); filter: brightness(var(--motion-page-parent-dim)); }
+}
+@keyframes fge-swipe-out {
+  to { transform: translateX(calc(100% - var(--move-x, 0px))); }
+}
+@keyframes fge-swipe-in {
+  from { transform: translateX(calc(var(--motion-page-parent-shift) + var(--move-x, 0px) * 0.3)); filter: brightness(var(--move-dim, var(--motion-page-parent-dim))); }
+}
+@keyframes fge-dim {
+  to { filter: brightness(var(--motion-page-parent-dim)); }
+}
+@keyframes fge-undim {
+  from { filter: brightness(var(--motion-page-parent-dim)); }
+}
+@keyframes fge-open {
+  from {
+    transform: translateY(var(--move-dy, 0px));
+    clip-path: inset(0 var(--move-right, 0px) calc(100% - var(--move-height, 100%)) var(--move-left, 0px) round var(--card-radius));
+  }
+  to { transform: none; clip-path: inset(0 0 0 0 round 0); }
+}
+@keyframes fge-close {
+  from { transform: none; clip-path: inset(0 0 0 0 round 0); }
+  to {
+    transform: translateY(var(--move-dy, 0px));
+    clip-path: inset(0 var(--move-right, 0px) calc(100% - var(--move-height, 100%)) var(--move-left, 0px) round var(--card-radius));
+  }
+}
+@keyframes fge-step-out {
+  to { transform: translateX(calc(-1 * var(--motion-step-shift))); }
+}
+@keyframes fge-step-in {
+  from { transform: translateX(var(--motion-step-shift)); }
+}
+@keyframes fge-step-back-out {
+  to { transform: translateX(var(--motion-step-shift)); }
+}
+@keyframes fge-step-back-in {
+  from { transform: translateX(calc(-1 * var(--motion-step-shift))); }
 }
 @keyframes fge-fade-in {
   from { opacity: 0; }
@@ -491,28 +638,37 @@ html:has(dialog.fge-sheet-dialog[open]) {
   to { opacity: 0; }
 }
 
-/* reduced motion: every page change is a 160ms crossfade */
+/* a screen that came by a move brings its cards and stitched words with it (page-motion.ts holdArrivals) */
+.fge-arrive > [data-arrived],
+.fge-arrive-one[data-arrived],
+.fge-knit .fge-st[data-arrived] {
+  animation: none;
+}
+
+/* reduced motion: every move between screens is a 160ms crossfade, the new screen over the old, and nothing slides */
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-new(.fge-push-in),
-  ::view-transition-new(.fge-back-in),
-  ::view-transition-new(.fge-tab-in) {
+  ::view-transition-group(fge-steps) { animation: none; }
+  :root:not([data-move="none"])::view-transition-group(.fge-in) { z-index: 3; }
+  :root:not([data-move="none"])::view-transition-group(.fge-out) { z-index: 1; }
+  :root:not([data-move="none"])::view-transition-new(.fge-in),
+  :root:not([data-move="none"])::view-transition-new(fge-tabbar):only-child {
     animation: fge-fade-in var(--motion-reduced-motion) ease-out both;
   }
-  ::view-transition-old(.fge-push-out),
-  ::view-transition-old(.fge-back-out),
-  ::view-transition-old(.fge-tab-out) {
-    animation: fge-fade-out var(--motion-reduced-motion) ease-out both;
+  :root:not([data-move="none"])::view-transition-old(.fge-out),
+  :root:not([data-move="none"])::view-transition-old(fge-tabbar):only-child {
+    animation: none;
   }
 }
-:root[data-motion="reduce"]::view-transition-new(.fge-push-in),
-:root[data-motion="reduce"]::view-transition-new(.fge-back-in),
-:root[data-motion="reduce"]::view-transition-new(.fge-tab-in) {
+:root[data-motion="reduce"]::view-transition-group(fge-steps) { animation: none; }
+:root[data-motion="reduce"]:not([data-move="none"])::view-transition-group(.fge-in) { z-index: 3; }
+:root[data-motion="reduce"]:not([data-move="none"])::view-transition-group(.fge-out) { z-index: 1; }
+:root[data-motion="reduce"]:not([data-move="none"])::view-transition-new(.fge-in),
+:root[data-motion="reduce"]:not([data-move="none"])::view-transition-new(fge-tabbar):only-child {
   animation: fge-fade-in var(--motion-reduced-motion) ease-out both;
 }
-:root[data-motion="reduce"]::view-transition-old(.fge-push-out),
-:root[data-motion="reduce"]::view-transition-old(.fge-back-out),
-:root[data-motion="reduce"]::view-transition-old(.fge-tab-out) {
-  animation: fge-fade-out var(--motion-reduced-motion) ease-out both;
+:root[data-motion="reduce"]:not([data-move="none"])::view-transition-old(.fge-out),
+:root[data-motion="reduce"]:not([data-move="none"])::view-transition-old(fge-tabbar):only-child {
+  animation: none;
 }
 
 /* the hint that something can be held */
@@ -539,7 +695,7 @@ html:has(dialog.fge-sheet-dialog[open]) {
   transform: translateY(var(--hs-rise));
 }
 .fge-hs-finger {
-  transition: transform var(--motion-home-screen-guide-move) var(--ease-back), opacity 200ms var(--ease-interface);
+  transition: transform var(--motion-home-screen-guide-move) var(--ease-page), opacity 200ms var(--ease-interface);
 }
 .fge-hs-finger[data-on="false"] {
   opacity: 0;

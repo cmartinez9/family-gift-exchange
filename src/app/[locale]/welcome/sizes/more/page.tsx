@@ -16,7 +16,7 @@ export default async function WelcomeMoreSizesPage(props: WelcomeProps = {}) {
   return (
     <Screen>
       <WelcomeSteps step={3} waitingStep={2} borrowed={Boolean(viewer.borrowed)} />
-      <TextLink href={viewer.borrowed ? `/welcome/sizes?borrowed=${viewer.sessionId}` : "/welcome/sizes"} replace className="self-start px-edge">{ui("back")} {sizes("title")}</TextLink>
+      <TextLink href={viewer.borrowed ? `/welcome/sizes?borrowed=${viewer.sessionId}` : "/welcome/sizes"} replace transition="back" className="self-start px-edge">{ui("back")} {sizes("title")}</TextLink>
       <PageTitle title={t("profile")} lead={t("profileLead")} />
       <ProfileForm ownerId={list.owner.id} initialSizes={Object.fromEntries(list.sizes.map(({kind, value}) => [kind, value]))}
         initialAbout={list.about} initialNoClothes={list.owner.noClothes} />

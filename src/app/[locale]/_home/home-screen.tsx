@@ -104,7 +104,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
       )}
       <KnitIn variant="home" className="flex flex-col gap-card-gap px-edge pt-4 pb-6">
         {exchange && assignment && !recipientId && (
-          <ButtonLink href={`/exchanges/${exchange.id}`} prefetch={false}>{draw("reveal")}</ButtonLink>
+          <ButtonLink href={`/exchanges/${exchange.id}`} prefetch={false} transition="push">{draw("reveal")}</ButtonLink>
         )}
         {exchange && recipient && (
           // your person's one page, opened straight onto them: the pass already shows who they are

@@ -161,6 +161,7 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await expect(page.getByLabel(lists.url)).toBeVisible();
     await shoot(page, "f4-4_2-add-link-first");
     await page.getByRole("link", {name: lists.enterYourself}).click();
+    await expect(page.getByRole("heading", {name: lists.newNote})).toBeVisible();
     await page.getByLabel(lists.photo).setInputFiles({name: "pruners.png", mimeType: "image/png", buffer: await picture("pruners")});
     await page.getByLabel(lists.title).fill("Garden pruners");
     await page.getByLabel(lists.price).fill("24.97");

@@ -28,11 +28,19 @@ export function TabBar({items, active, label}: {items: readonly TabItem[]; activ
   useLayoutEffect(() => {
     const measure = () => {
       const tab = bar.current?.querySelector<HTMLElement>(`[data-tab="${shown}"]`);
+      // hidden on a screen without tabs: keep the pill where it was until the bar is back
+      if (tab && !tab.offsetWidth) return;
       setPill(tab ? {x: tab.offsetLeft, width: tab.offsetWidth} : null);
     };
     measure();
+    // the bar is hidden on screens without tabs (ui.css), so it measures again when it shows
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (bar.current) resize?.observe(bar.current);
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    return () => {
+      resize?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, [shown, items]);
 
   useEffect(() => {
@@ -106,9 +114,16 @@ export function TabRoot({active, hrefs}: {active: TabKey; hrefs?: Partial<Record
   return null;
 }
 
-/** The shared layout's tab bar: hidden until a tab root asks for it. */
+/**
+ * The shared layout's tab bar: hidden until a tab root asks for it. Once shown it stays in the page, hidden by
+ * ui.css on screens without tabs, because taking it out while a move between screens plays would cut the move
+ * short; it keeps the last tab root's state until the next one asks.
+ */
 export function TabBarHost({label, tabs}: {label: string; tabs: Readonly<Record<TabKey, {label: string; href: string}>>}) {
-  const current = useSyncExternalStore(subscribe, () => request, () => null);
+  const asked = useSyncExternalStore(subscribe, () => request, () => null);
+  const [last, setLast] = useState<TabRequest | null>(null);
+  if (asked && asked !== last) setLast(asked);
+  const current = asked ?? last;
   if (!current) return null;
   const items: TabItem[] = (Object.keys(ICONS) as TabKey[]).map((key) => ({
     key, icon: ICONS[key], label: tabs[key].label, href: current.hrefs?.[key] ?? tabs[key].href,
