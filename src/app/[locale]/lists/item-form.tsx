@@ -8,6 +8,7 @@ import {Icon} from "@/components/ui/icon";
 import {TextArea, TextField} from "@/components/ui/inputs";
 import {ItemPicture, NoPicture} from "@/components/ui/item-card";
 import {haptic} from "@/components/ui/motion/haptic";
+import {useFormMove} from "@/components/ui/motion/page-motion";
 import {NOTE_LIMIT, TITLE_LIMIT, type ItemKind} from "@/server/lists/validation";
 import type {Feedback, FormState, PreviewState} from "./action-types";
 import {saveItem} from "./actions";
@@ -97,6 +98,7 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   const [state, dispatch, pending] = useActionState<FormState, FormData>(
     (previous, form) => runListAction(() => saveItem(ownerId, initial?.id ?? null, newItemKind(kind, Boolean(initial), form), sheet, previous, form)), {},
   );
+  const onSubmit = useFormMove(pending);
   const unnamed = Boolean(initial?.unnamed);
   const [title, setTitle] = useState(unnamed ? "" : initial?.title ?? "");
   const [price, setPrice] = useState(initial?.price ?? "");
@@ -249,7 +251,8 @@ export function ItemForm({ownerId, kind, initial, mode = "page", onSaved, onRemo
   );
 
   return (
-    <form action={submit} onReset={(event) => event.preventDefault()} className="flex flex-col gap-4" data-item-form={mode}>
+    <form action={submit} onSubmit={onSubmit} onReset={(event) => event.preventDefault()} className="flex flex-col gap-4" data-item-form={mode}
+      data-move={sheet ? undefined : "back"}>
       {kind === "link" && (
         <>
           <TextArea id={`${ids}-link`} label={t("url")} hint={t("linkHint")} name="link" rows={2} value={link} required maxLength={3000}

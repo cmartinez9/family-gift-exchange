@@ -96,7 +96,8 @@ for (const language of ["en", "es"] as const) {
         await expect(page.getByText("Blue winter scarf", {exact: true})).toBeVisible();
         await expect(page.getByText("Namesake's different gift", {exact: true})).toHaveCount(0);
         await expect(page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Test 2"), exact: true})).toBeVisible();
-        expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(18, 87, 58)");
+        // the ground turns pine with the move onto the page
+        await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(18, 87, 58)");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
       await page.goto(path);
@@ -308,7 +309,7 @@ for (const language of ["en", "es"] as const) {
       const see = page.getByRole("button", {name: t.draw.person.seePage.replace("{name}", "Test 2"), exact: true});
       await expect(page.locator("[data-reveal-next]")).not.toHaveAttribute("inert");
       await expect(page.locator("main")).toHaveAttribute("data-ground", "pine");
-      expect(await screen(), "the opened reveal is one pine screen, without red around or under it")
+      await expect.poll(screen, {message: "the opened reveal is one pine screen, without red around or under it"})
         .toEqual({scrolls: false, html: PINE, body: PINE});
       await expect(details).toHaveCount(0);
       await expect(see).toBeInViewport({ratio: 1});
@@ -325,8 +326,11 @@ for (const language of ["en", "es"] as const) {
         await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Test 2"), exact: true})).toHaveCount(0);
         await expect(page.getByRole("button", {name: t.draw.reveal, exact: true})).toHaveCount(0);
         await expect(details).toBeVisible();
-        const state = await screen();
-        expect({html: state.html, body: state.body}, "pine to the edges, scroll bar included").toEqual({html: PINE, body: PINE});
+        // the ground turns pine with the move onto the page
+        await expect.poll(async () => {
+          const state = await screen();
+          return {html: state.html, body: state.body};
+        }, {message: "pine to the edges, scroll bar included"}).toEqual({html: PINE, body: PINE});
         await page.screenshot({path: info.outputPath(`${shot}-${language}.png`), fullPage: true});
         return page.locator("main").evaluate((main) => {
           const copy = main.cloneNode(true) as HTMLElement;

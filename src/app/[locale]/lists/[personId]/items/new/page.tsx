@@ -23,13 +23,14 @@ export default async function NewItemPage({params, searchParams}: {
   const back = `/lists/${list.owner.id}`;
   const parent = list.owner.id === viewer.personId ? t("myList") : t("namedList", {name: list.owner.name});
   return (
+    // writing it in yourself is the same screen's other form: it switches in place, keeping what was typed
     <Screen back={back} name={kind === "link" ? t(TITLES[kind]) : undefined}>
       <BackRow href={back} parent={parent} backLabel={ui("back")} />
       <PageTitle title={t(TITLES[kind])} lead={t(LEADS[kind])} />
       <div className="px-edge pt-5 pb-8">
         <Card>
           <ItemForm ownerId={list.owner.id} kind={kind} alternative={kind === "link" && (
-            <TextLink transition="push" href={`/lists/${list.owner.id}/items/new?kind=note`} className="-mt-2 -ml-3 self-start text-left">
+            <TextLink href={`/lists/${list.owner.id}/items/new?kind=note`} className="-mt-2 -ml-3 self-start text-left">
               {t("enterYourself")}
             </TextLink>
           )} />

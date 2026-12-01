@@ -65,7 +65,7 @@ export default async function WelcomeDonePage(props: DoneProps = {}) {
     };
   });
   return (
-    <Screen actions={<ButtonLink href="/" icon="arrow">{t("home")}</ButtonLink>}>
+    <Screen actions={<ButtonLink href="/" icon="arrow" transition="fade">{t("home")}</ButtonLink>}>
       <WelcomeSteps step={5} done allDone={sizes && things > 0 && home === "added"} waitingStep={status === "waiting" || (assignment && !assignment.recipientId) ? 2 : undefined} />
       <Greeting heading top={t("top")} bottom={t("bottom")} />
       <div className="px-edge pt-7">

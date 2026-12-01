@@ -3,12 +3,14 @@
 import {useState} from "react";
 import {NextIntlClientProvider, useTimeZone, type AbstractIntlMessages} from "next-intl";
 import {useRouter} from "@/i18n/navigation";
+import {moveView} from "@/components/ui/navigation";
 import {Screen} from "@/components/ui/screen";
 import {lendKey} from "./actions";
 import {AskForHelp} from "./ask-for-help";
 import {WelcomeSteps} from "./get-in";
 import {HelpingKey} from "./helping";
 import {MakePin, pinForm} from "./pin-screens";
+import {tryAuthAction} from "./client-action";
 
 /**
  * A relative's first key opened on a phone signed in as someone else in the family (9.1, 9.2). The phone's
@@ -28,16 +30,18 @@ export function KeyOnBorrowedPhone({familyId, value, personId, name, organizer, 
   if (phase === "pin") {
     const save = lendKey.bind(null, familyId, value);
     return (
-      <Screen>
-        <MakePin top={<WelcomeSteps step={1} borrowed />} save={(pin) => save({}, pinForm(pin))} footer={help} />
+      <Screen key="pin">
+        <MakePin top={<WelcomeSteps step={1} borrowed />}
+          save={(pin) => tryAuthAction(() => save({}, pinForm(pin)), "step")} footer={help} />
       </Screen>
     );
   }
   const helping = (
-    <Screen actions={help}>
+    <Screen key="helper" actions={help} lang={owner?.locale}>
       <WelcomeSteps step={1} borrowed />
       <div className="px-edge pt-8 pb-6">
-        <HelpingKey name={name} typed={false} lend onHandOver={() => setPhase("pin")} onBack={() => router.replace("/", owner && {locale: owner.locale})} />
+        <HelpingKey name={name} typed={false} lend onHandOver={() => moveView("step", () => setPhase("pin"))}
+          onBack={() => router.replace("/", owner && {locale: owner.locale})} />
       </div>
     </Screen>
   );
@@ -45,7 +49,7 @@ export function KeyOnBorrowedPhone({familyId, value, personId, name, organizer, 
   // the PIN after the hand-over is the relative's own, in the key's language
   return (
     <NextIntlClientProvider locale={owner.locale} messages={owner.messages} timeZone={timeZone}>
-      <div lang={owner.locale} className="contents">{helping}</div>
+      {helping}
     </NextIntlClientProvider>
   );
 }

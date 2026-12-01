@@ -6,6 +6,7 @@ import {Button, type ButtonVariant} from "@/components/ui/button";
 import {cn} from "@/components/ui/cn";
 import type {IconName} from "@/components/ui/icon";
 import {haptic} from "@/components/ui/motion/haptic";
+import {useFormMove} from "@/components/ui/motion/page-motion";
 import {Screen} from "@/components/ui/screen";
 import {toast} from "@/components/ui/toast";
 import type {FormState} from "./actions";
@@ -51,7 +52,7 @@ export function DrawForm({action, label, children, variant = "card", icon, feedb
  * A screen that is one form: the fields scroll, and the main action sits at the bottom on the ground
  * (linked to the form), the way every setup step ends in "Next".
  */
-export function FormScreen({action, label, icon = "arrow", top, children, back, name, after, below, feedback = "toast"}: {
+export function FormScreen({action, label, icon = "arrow", top, children, back, name, after, below, feedback = "toast", move}: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   label: string;
   icon?: IconName;
@@ -65,9 +66,12 @@ export function FormScreen({action, label, icon = "arrow", top, children, back, 
   /** Under the form, outside it: rarer tools with forms of their own. */
   below?: ReactNode;
   feedback?: "toast" | "inline";
+  /** How the screen the form opens arrives: "step" for the next step of setup (page-motion.ts). */
+  move?: "step";
 }) {
   const [state, submit, pending] = useActionState(action, {});
   const id = useId();
+  const onSubmit = useFormMove(pending);
   useEffect(() => {
     if (!state.feedback) return;
     haptic("success");
@@ -82,7 +86,7 @@ export function FormScreen({action, label, icon = "arrow", top, children, back, 
       {after}
     </>}>
       {top}
-      <form id={id} action={submit} className="flex flex-col gap-3 px-edge pt-6 pb-6">
+      <form id={id} action={submit} onSubmit={onSubmit} data-move={move} className="flex flex-col gap-3 px-edge pt-6 pb-6">
         {children}
         {state.error && <ErrorBlock title={state.error} />}
         {feedback === "inline" && state.feedback && <p role="status" className="text-body font-semibold">{state.feedback}</p>}

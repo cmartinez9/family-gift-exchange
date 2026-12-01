@@ -125,8 +125,7 @@
 
   /* Easing */
   --ease-interface: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-back: cubic-bezier(0.4, 0, 0.6, 1);
-  --ease-sheet-close: cubic-bezier(0.4, 0, 1, 1);
+  --ease-page: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-pill: cubic-bezier(0.3, 1.25, 0.5, 1);
   --ease-pop: cubic-bezier(0.3, 1.6, 0.5, 1);
   --ease-unravel: cubic-bezier(0.55, 0, 0.8, 0.35);
@@ -161,17 +160,18 @@
 
   /* design.json motion: one token per named motion, with its parts */
   --motion-ease-interface: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --motion-ease-back: cubic-bezier(0.4, 0, 0.6, 1);
-  --motion-push: 380ms;
-  --motion-push-parent-shift: -30%;
-  --motion-push-parent-dim: 0.8;
-  --motion-back: 300ms;
+  --motion-ease-page: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-page: 360ms;
+  --motion-page-parent-shift: -30%;
+  --motion-page-parent-dim: 0.8;
   --motion-back-swipe-distance: 120px;
-  --motion-tab: 220ms;
+  --motion-step: 300ms;
+  --motion-step-shift: 28px;
+  --motion-tab: 200ms;
   --motion-tab-pill: 340ms;
-  --motion-sheet: 420ms;
+  --motion-sheet: 360ms;
   --motion-sheet-scrim: 300ms;
-  --motion-sheet-close: 260ms;
+  --motion-sheet-close: 280ms;
   --motion-sheet-dismiss-fraction: 0.3;
   --motion-press: 120ms;
   --motion-press-scale: 0.97;
@@ -284,6 +284,19 @@
   html:has(main[data-ground="pine"]) body {
     --ground: var(--color-pine);
     background: var(--color-pine);
+  }
+
+  /*
+   * Going to or from a pine screen, the ground around the column (under the status bar and the home
+   * indicator) turns with the move instead of switching before the page has moved (ui.css, moving between
+   * screens).
+   */
+  html,
+  body {
+    transition: background-color var(--motion-page) var(--ease-page);
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: var(--motion-reduced-motion);
+    }
   }
 
   /* A tab root keeps its content clear of the floating tab bar, from the first paint. */

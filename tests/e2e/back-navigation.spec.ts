@@ -265,6 +265,8 @@ for (const language of ["en", "es"] as const) {
       await backRow(page, t, t.lists.newLink).click();
       await expect(page.getByRole("heading", {level: 1, name: t.lists.newLink, exact: true})).toBeVisible();
       await page.getByRole("link", {name: t.lists.enterYourself, exact: true}).click();
+      // Paste a link has a name field too: type into Write it in yourself once it has opened
+      await expect(page.getByRole("heading", {level: 1, name: t.lists.newNote, exact: true})).toBeVisible();
       await page.getByLabel(t.lists.title, {exact: true}).fill("Navigation scarf");
       await page.getByRole("button", {name: t.lists.saveItem, exact: true}).click();
       await expect(page.getByRole("article", {name: "Navigation scarf", exact: true})).toBeVisible();

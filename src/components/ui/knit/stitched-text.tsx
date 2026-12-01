@@ -29,7 +29,10 @@ export type StitchedTextProps = {
   cell: number;
   /** Yarn white on red or pine only. Never ink, never on a yarn-white or gold card. */
   color?: string;
-  /** Knit the word in, one stitch every `stepMs`, bottom row first, alternating direction. */
+  /**
+   * Knit the word in, one stitch every `stepMs`, bottom row first, alternating direction.
+   * See design/DESIGN.md#motion for reduced motion and screen-arrival suppression.
+   */
   knit?: boolean;
   stepMs?: number;
   delayMs?: number;

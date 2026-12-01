@@ -19,7 +19,7 @@ const actions = vi.hoisted(() => ({
 const server = vi.hoisted(() => ({
   getViewer: vi.fn(), requireViewer: vi.fn(), organizerContacts: vi.fn(), peopleOnDevice: vi.fn(), signInFamily: vi.fn(),
   rememberedFamily: vi.fn(), currentDeviceHash: vi.fn(), currentDeviceKind: vi.fn(),
-  inspectKey: vi.fn(), activePerson: vi.fn(), keySender: vi.fn(), peopleWithFaceId: vi.fn(), listExchanges: vi.fn(),
+  inspectKey: vi.fn(), activePerson: vi.fn(), keySender: vi.fn(), peopleWithFaceId: vi.fn(), listExchanges: vi.fn(), welcomeAssignment: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth", () => ({getViewer: server.getViewer, requireViewer: server.requireViewer}));
@@ -42,6 +42,8 @@ vi.mock("next-intl/server", () => ({
     createTranslator({locale: "en", messages: en, namespace}),
 }));
 vi.mock("../../src/app/[locale]/sign-in/actions", () => actions);
+// a new member with no person to open yet: onboarding goes on to its sizes
+vi.mock("../../src/app/[locale]/welcome/assignment", () => ({welcomeAssignment: server.welcomeAssignment}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
   useRouter: () => ({push: vi.fn(), replace: vi.fn()}),
@@ -57,6 +59,7 @@ beforeEach(() => {
   server.getViewer.mockResolvedValue(null);
   server.requireViewer.mockResolvedValue({familyId: routeFamilyId, personId: "rosa", isOrganizer: false});
   server.listExchanges.mockReset().mockResolvedValue([]);
+  server.welcomeAssignment.mockReset().mockResolvedValue({status: "unavailable", assignment: null});
   server.rememberedFamily.mockResolvedValue("family");
   server.currentDeviceHash.mockResolvedValue("phone");
   server.currentDeviceKind.mockResolvedValue("iphone");
@@ -363,6 +366,14 @@ it("retries a failed setup lookup before offering the Face ID destination", asyn
   const notNow = [...container.querySelectorAll("a")].find((element) => element.textContent === en.auth.notNow);
   expect(notNow?.getAttribute("href")).toBe("/exchanges/new-exchange/manage");
   expect(server.listExchanges).toHaveBeenCalledTimes(2);
+});
+
+it("offers the welcome step after Face ID without looking up the assignment", async () => {
+  server.welcomeAssignment.mockRejectedValue(new Error("Assignment unavailable"));
+  await render(await FaceIdPage({searchParams: Promise.resolve({welcome: "1"})}));
+  const notNow = [...container.querySelectorAll("a")].find((element) => element.textContent === en.auth.notNow);
+  expect(notNow?.getAttribute("href")).toBe("/welcome");
+  expect(server.welcomeAssignment).not.toHaveBeenCalled();
 });
 
 it("offers the family destination after a successful lookup finds no unfinished setup", async () => {

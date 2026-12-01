@@ -850,6 +850,10 @@ for (const locale of ["en", "es"] as const) {
         const heading = page.getByRole("heading", {name: messages.draw.setup.sealedTitle, exact: true});
         await expect(heading).toBeInViewport();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        // The heading is observable before the native transition ends. Let WebKit commit its new scroll
+        // position before reloading; disabling screenshot animations does not finish a view transition.
+        await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition"));
+        await expect(heading).toBeInViewport();
         await page.screenshot({path: info.outputPath(`${locale}-${width}px-sealed-viewport.png`), animations: "disabled", scale: "css"});
         await page.reload();
         await expect(heading).toBeInViewport();

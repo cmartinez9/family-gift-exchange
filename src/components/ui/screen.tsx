@@ -3,12 +3,9 @@ import {TrailMark} from "./back-trail";
 import {cn} from "./cn";
 import {FitViewport} from "./fit-viewport";
 import {EdgeSwipeBack} from "./motion/edge-swipe";
+import {MoveSettle} from "./motion/move-settle";
 import {PineTheme} from "./pine-theme";
 import {TabRoot, type TabKey} from "./tab-bar";
-
-// enter and exit classes per navigation type; see ui.css
-const ENTER = {"fge-push": "fge-push-in", "fge-back": "fge-back-in", "fge-tab": "fge-tab-in", default: "none"};
-const EXIT = {"fge-push": "fge-push-out", "fge-back": "fge-back-out", "fge-tab": "fge-tab-out", default: "none"};
 
 /**
  * On a `fit` screen, what steps aside while a field is typed into on a touch phone, where the keyboard takes
@@ -34,9 +31,13 @@ export const hideWhileTyping = "pointer-coarse:[main:has(input:focus)_&]:hidden"
  *   room to fields. See design/DESIGN.md#layout for keyboard viewport handling, action placement and the
  *   remaining real-iPhone verification.
  *
- * Navigations tagged push, back or tab (see AppLink) animate this container as a view transition.
+ * Every move between screens animates this container as a view transition: the screen arriving is .fge-in,
+ * the one leaving .fge-out, and the move the person asked for (AppLink's `transition`, page-motion.ts) says
+ * how ui.css draws them. Two screens rendered in turn by one component need their own `key` to move, and a
+ * Screen must not sit inside another element (a form, a div): React only moves a view transition placed
+ * before any DOM node. A form around the whole screen goes inside it, with its buttons naming it by `form`.
  */
-export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, actions, children, className, label}: {
+export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, actions, children, className, label, lang}: {
   ground?: "red" | "pine";
   tab?: TabKey;
   tabHrefs?: Partial<Record<TabKey, string>>;
@@ -48,14 +49,17 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, 
   className?: string;
   /** The main landmark's name, when the page has no h1. */
   label?: string;
+  /** The screen's language, when it is not the page's (a relative's PIN, made in their key's language). */
+  lang?: string;
 }) {
   const page = (
-    <main aria-label={label} data-ground={ground} data-screen={tab ? "tab" : back ? "push" : "root"} data-fit={fit ? "" : undefined}
+    <main aria-label={label} lang={lang} data-ground={ground} data-screen={tab ? "tab" : back ? "push" : "root"} data-fit={fit ? "" : undefined}
       className={cn("fge-screen relative flex flex-1 flex-col text-snow-white",
         ground === "pine" ? "bg-pine" : "bg-sweater-red", className)}>
       {tab && <TabRoot active={tab} hrefs={tabHrefs} />}
       <Suspense fallback={null}><TrailMark kind={tab ? "tab" : back ? "push" : "root"} name={name} /></Suspense>
       {ground === "pine" && <PineTheme />}
+      <Suspense fallback={null}><MoveSettle /></Suspense>
       {fit && <FitViewport />}
       <div data-screen-body="" className="flex flex-1 flex-col">{children}</div>
       {actions && (
@@ -68,7 +72,7 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, 
     </main>
   );
   return (
-    <ViewTransition enter={ENTER} exit={EXIT} default="none">
+    <ViewTransition enter="fge-in" exit="fge-out" default="none">
       {back ? <EdgeSwipeBack href={back}>{page}</EdgeSwipeBack> : page}
     </ViewTransition>
   );

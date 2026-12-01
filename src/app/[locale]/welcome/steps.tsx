@@ -1,9 +1,9 @@
 "use client";
 
-import {useActionState, useEffect, useRef, useState, useTransition, type ReactNode} from "react";
+import {useActionState, useEffect, useId, useRef, useState, useTransition, type ReactNode} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import {unstable_rethrow} from "next/navigation";
-import {useRouter} from "@/i18n/navigation";
+import {useMoveRouter} from "@/components/ui/navigation";
 import {ErrorBlock} from "@/components/ui/blocks";
 import {Button, ButtonLink, IconButton, TextButton, TextLink} from "@/components/ui/button";
 import {Card, Chevron, IconDisc, Rows, stackRow, stackWords} from "@/components/ui/card";
@@ -57,7 +57,7 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
 }) {
   const t = useTranslations("getIn.sizes");
   const ui = useTranslations("ui");
-  const router = useRouter();
+  const router = useMoveRouter();
   const [noClothes, setNoClothes] = useState(initial.noClothes);
   const [sizes, setSizes] = useState(initial.sizes);
   const [systemOpen, setSystemOpen] = useState(false);
@@ -130,8 +130,8 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
 
   return (
     <Screen back={backHref} actions={<>
-      <Button icon="arrow" onClick={() => (replace ? router.replace(nextHref) : router.push(nextHref))}>{t("next")}</Button>
-      <TextLink href={nextHref} replace={replace} className="self-center">{t("skip")}</TextLink>
+      <Button icon="arrow" onClick={() => (replace ? router.replace(nextHref, "step") : router.push(nextHref, "step"))}>{t("next")}</Button>
+      <TextLink href={nextHref} replace={replace} transition="step" className="self-center">{t("skip")}</TextLink>
     </>}>
       <WelcomeSteps step={3} waitingStep={personOpened ? undefined : 2} borrowed={Boolean(borrowedSessionId)}
         back={backHref ? {href: backHref, step: "person"} : undefined} />
@@ -166,7 +166,7 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
             </div>
             <div className="flex flex-col gap-2">
               <GroupHead id="bottoms" title={t("bottoms")}
-                right={<TextLink href={profileHref} replace={replace} transition={replace ? undefined : "push"} className="min-h-12 px-0 text-ink">{t("waistLength")}</TextLink>} />
+                right={<TextLink href={profileHref} replace={replace} transition="push" className="min-h-12 px-0 text-ink">{t("waistLength")}</TextLink>} />
               <ChoiceChips round legend={t("bottoms")} legendClassName="sr-only" name="bottoms" value={sizes.bottoms ?? null}
                 options={LETTER_SIZES.map(([value, label]) => ({value, label}))} onChange={(value) => save("bottoms", value)} />
             </div>
@@ -193,7 +193,7 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
             </div>
           </Card>
         )}
-        {!noClothes && <TextLink href={profileHref} replace={replace} transition={replace ? undefined : "push"} className="self-center text-center">{t("more")}</TextLink>}
+        {!noClothes && <TextLink href={profileHref} replace={replace} transition="push" className="self-center text-center">{t("more")}</TextLink>}
       </div>
       <Sheet open={systemOpen} onClose={() => setSystemOpen(false)} title={t("systemTitle")} closeLabel={ui("close")}>
         <ChoiceChips legend={t("systemTitle")} legendClassName="sr-only" name="shoeSystem" value={system ?? null}
@@ -228,7 +228,8 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   const steps = <WelcomeSteps step={4} waitingStep={personOpened ? undefined : 2} borrowed={borrowed}
     back={backHref ? {href: backHref, step: "sizes"} : undefined} />;
   const nextLabel = t(borrowed ? "nextAllSet" : "nextHomeScreen");
-  const router = useRouter();
+  const router = useMoveRouter();
+  const formId = useId();
   const [mode, setMode] = useState<Mode>("paste");
   // Only a field someone came back to takes focus; the step itself opens on its title.
   const [focusLink, setFocusLink] = useState(false);
@@ -254,8 +255,8 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
     if (!state.added) return;
     haptic("success");
     toast(state.pictureComing ? lists("pictureComingSub") : t("added"));
-    if (replace) router.replace(nextHref);
-    else router.push(nextHref);
+    if (replace) router.replace(nextHref, "step");
+    else router.push(nextHref, "step");
   }, [state, router, t, lists, replace, nextHref]);
 
   function save(form: FormData) {
@@ -292,20 +293,21 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   if (mode === "paste") {
     return <PasteLink ownerId={ownerId} steps={steps} backHref={backHref} submit={submit} pending={pending} error={error}
       focus={focusLink} onYourself={() => setMode("words")}
-      later={<TextLink href={nextHref} replace={replace} className="self-center">{t("later")}</TextLink>}
-      skip={<ButtonLink href={nextHref} replace={replace} icon="arrow">{nextLabel}</ButtonLink>} />;
+      later={<TextLink href={nextHref} replace={replace} transition="step" className="self-center">{t("later")}</TextLink>}
+      skip={<ButtonLink href={nextHref} replace={replace} transition="step" icon="arrow">{nextLabel}</ButtonLink>} />;
   }
 
+  // the form sits inside the screen, so the screen moves (screen.tsx); its buttons name it
   return (
-    <form action={save} className="contents">
-      <Screen back={backHref} actions={mode === "photo"
+    <Screen back={backHref} actions={mode === "photo"
         ? <>
-          <Button type="submit" icon="plus" disabled={pending || preparing || !photo}>{t("add")}</Button>
+          <Button type="submit" form={formId} icon="plus" disabled={pending || preparing || !photo}>{t("add")}</Button>
           <TextButton className="self-center" disabled={preparing || pending} onClick={() => setMode("words")}>{back("helperBack")}</TextButton>
         </>
         : title.trim()
-          ? <TextLink href={nextHref} replace={replace} className="self-center">{t("later")}</TextLink>
-          : <ButtonLink href={nextHref} replace={replace} icon="arrow">{nextLabel}</ButtonLink>}>
+          ? <TextLink href={nextHref} replace={replace} transition="step" className="self-center">{t("later")}</TextLink>
+          : <ButtonLink href={nextHref} replace={replace} transition="step" icon="arrow">{nextLabel}</ButtonLink>}>
+      <form id={formId} action={save} className="contents">
         {steps}
         <PageTitle title={t("title")} lead={t("lead")} />
         {cameraInput}
@@ -354,8 +356,8 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
             </Card>
           </div>
         )}
-      </Screen>
-    </form>
+      </form>
+    </Screen>
   );
 }
 
@@ -370,6 +372,7 @@ function PasteLink({ownerId, steps, backHref, submit, pending, error, focus, onY
   const t = useTranslations("getIn.paste");
   const add = useTranslations("getIn.add");
   const locale = useLocale();
+  const formId = useId();
   const [link, setLink] = useState("");
   const [card, setCard] = useState<PreviewCard | null>(null);
   const [failed, setFailed] = useState(false);
@@ -439,14 +442,15 @@ function PasteLink({ownerId, steps, backHref, submit, pending, error, focus, onY
   }
 
   const ready = Boolean(parsed);
+  // the form sits inside the screen, so the screen moves (screen.tsx); its button names it
   return (
-    <form action={save} className="contents">
-      <Screen back={backHref} actions={link.trim() ? <>
-        <Button type="submit" icon={ready ? "plus" : undefined} disabled={!ready || pending}>
+    <Screen back={backHref} actions={link.trim() ? <>
+        <Button type="submit" form={formId} icon={ready ? "plus" : undefined} disabled={!ready || pending}>
           {ready ? add("add") : t("waiting", {store: store || "…"})}
         </Button>
         {later}
       </> : skip}>
+      <form id={formId} action={save} className="contents">
         {steps}
         <PageTitle title={add("title")} lead={t("lead")} />
         <input type="hidden" name="kind" value="link" />
@@ -499,7 +503,7 @@ function PasteLink({ownerId, steps, backHref, submit, pending, error, focus, onY
             </Card>
           )}
         </div>
-      </Screen>
-    </form>
+      </form>
+    </Screen>
   );
 }

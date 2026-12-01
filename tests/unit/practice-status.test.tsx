@@ -79,13 +79,10 @@ it.each([
 
   const page = container.querySelector<HTMLDivElement>("[data-edge-swipe]")!;
   page.setPointerCapture = vi.fn();
-  const animation = {onfinish: null as (() => void) | null};
-  page.animate = vi.fn(() => animation as unknown as Animation);
   await act(async () => {
     for (const [type, clientX] of [["pointerdown", 10], ["pointermove", 180], ["pointerup", 180]] as const) {
       page.dispatchEvent(new PointerEvent(type, {pointerId: 1, button: 0, clientX, clientY: 100, bubbles: true}));
     }
-    animation.onfinish?.();
   });
   expect(push).toHaveBeenCalledExactlyOnceWith("/exchanges/practice");
 });

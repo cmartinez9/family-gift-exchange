@@ -31,9 +31,9 @@ export async function DrawRecovery({error, manageId}: {error: DrawError; manageI
       <div className="flex flex-col gap-3 px-edge pt-6">
         <ErrorBlock title={t(`errors.${error.code}`)} />
         <nav className="flex flex-col items-start" aria-label={t("title")}>
-          <TextLink href="/account" className="text-snow-white">{t("account")}</TextLink>
-          {manageId && <TextLink href={`/exchanges/${manageId}/manage`} prefetch={false} className="text-snow-white">{t("backToManage")}</TextLink>}
-          <TextLink href="/exchanges" className="text-snow-white">{t("back")}</TextLink>
+          <TextLink href="/account" transition="push" className="text-snow-white">{t("account")}</TextLink>
+          {manageId && <TextLink href={`/exchanges/${manageId}/manage`} prefetch={false} transition="back" className="text-snow-white">{t("backToManage")}</TextLink>}
+          <TextLink href="/exchanges" transition="back" className="text-snow-white">{t("back")}</TextLink>
         </nav>
       </div>
     </Screen>
@@ -63,7 +63,7 @@ export async function PersonStatusScreen({status, details, back = "/", backLabel
 export async function FixedScreen({href}: {href: string}) {
   const t = await getTranslations("draw");
   return (
-    <Screen actions={<ButtonLink href={href} icon="gift" replace>{t("person.fixedOpen")}</ButtonLink>}>
+    <Screen actions={<ButtonLink href={href} icon="gift" replace transition="push">{t("person.fixedOpen")}</ButtonLink>}>
       <div className="flex justify-center pt-14">
         <KnitMotif name="gift" cell={9.5} />
       </div>

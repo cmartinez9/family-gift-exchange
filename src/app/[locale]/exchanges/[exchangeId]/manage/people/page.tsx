@@ -38,8 +38,8 @@ export default async function PeoplePage({params}: {params: Promise<{exchangeId:
 
   if (!version) {
     return (
-      <FormScreen action={saveRosterAndContinue.bind(null, id)} label={t("setup.nextHouses")} back={hub} top={<>
-        <BackRow href={hub} parent={t("setup.steps.exchange")} backLabel={ui("back")} />
+      <FormScreen action={saveRosterAndContinue.bind(null, id)} label={t("setup.nextHouses")} back={hub} move="step" top={<>
+        <BackRow href={hub} parent={t("setup.steps.exchange")} backLabel={ui("back")} step />
         <SetupSteps step={2} />
         <PageTitle title={t("setup.peopleTitle")} lead={t("setup.peopleLead")} />
         <div className="px-edge pt-6"><AddNames /></div>
