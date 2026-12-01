@@ -5,6 +5,7 @@ import {connectDatabase} from "../../src/server/db/database";
 import {families} from "../../src/server/db/schema";
 import en from "../../messages/en.json" with {type: "json"};
 import {expectHome, signInWithPin, signOut, typePin} from "../helpers/pin-pad";
+import {startFamily} from "../helpers/start-family";
 
 test.use({viewport: {width: 390, height: 844}, reducedMotion: "reduce"});
 
@@ -40,20 +41,14 @@ test("wool materials preserve readable organizer controls and rejected PIN feedb
   try {
     await page.goto("/en/start");
     await capture(page, "create-family-wool");
-    await page.getByLabel(en.auth.organizerInvite).fill(process.env.E2E_ORGANIZER_INVITE_CODE!);
-    await page.getByLabel(en.auth.familyName).fill(`Sweater ${randomUUID().slice(0, 6)}`);
-    await page.getByLabel(en.auth.yourName).fill("Robin");
-    await page.getByLabel(en.auth.pin, {exact: true}).fill("4268");
-    await page.getByLabel(en.auth.confirmPin).fill("4268");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("body")).toHaveCSS("font-family", /familjen/i);
     await expect(page.locator("body")).toHaveCSS("font-weight", "400");
     expect(await page.evaluate(() => Array.from(document.fonts).some(font => /familjen/i.test(font.family) && font.status === "loaded"))).toBe(true);
     await expect(page.locator("h1")).toHaveCSS("font-weight", "700");
-    await page.getByRole("button", {name: en.auth.createFamily, exact: true}).click();
+    familyId = await startFamily(page, {familyName: `Sweater ${randomUUID().slice(0, 6)}`, name: "Robin", pin: "4268"});
     await page.getByRole("link", {name: en.auth.notNow, exact: true}).click();
     await expect(page.getByRole("heading", {name: en.draw.setup.exchangeTitle, exact: true})).toBeVisible();
-    familyId = (await page.context().cookies()).find(({name}) => name === "__Host-fge-session")!.value.split(".")[0];
     const exchangeId = page.url().match(/exchanges\/([^/]+)/)![1];
     await page.getByRole("button", {name: en.draw.setup.nextPeople, exact: true}).click();
     await page.getByLabel(en.draw.setup.addName, {exact: true}).fill("Marta, Beto, Ana");
