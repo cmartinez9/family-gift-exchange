@@ -6,33 +6,38 @@ import {
 import {cn} from "../cn";
 
 /**
- * A static chart (a word or a motif) drawn as crisp V stitches. Yarn-white and gold stitches are each their own
- * path, so each takes its own light; a tone-on-tone colour is one combined path.
+ * A static chart (a word or a motif) drawn as crisp V stitches. Shaded stitches instance one leaf pair:
+ * each keeps its own bounding box and light without parsing and hydrating the same geometry over and over.
+ * A tone-on-tone colour is one combined path.
  */
 export function KnitSvg({bitmap, cell, colors, className, style}: {
   bitmap: Bitmap; cell: number; colors: StitchColors; className?: string; style?: CSSProperties;
 }) {
+  const id = useId();
   const {width, height} = bitmapSize(bitmap, cell);
   const h = stitchHeight(cell);
   const flat = new Map<string, string[]>();
-  const shaded: {d: string; fill: string}[] = [];
+  const paints = [...new Set(Object.values(colors).filter(isShaded))];
+  const shaded: {x: number; y: number; paint: number}[] = [];
   bitmap.forEach((row, rowIndex) => [...row].forEach((character, column) => {
     const fill = colors[character];
     if (!fill) return;
-    const d = leafPair(column * cell, rowIndex * h, cell, h);
     if (isShaded(fill)) {
-      shaded.push({d, fill: yarnPaint(fill)});
+      shaded.push({x: round2(column * cell), y: round2(rowIndex * h), paint: paints.indexOf(fill)});
       return;
     }
     const list = flat.get(fill) ?? [];
-    list.push(d);
+    list.push(leafPair(column * cell, rowIndex * h, cell, h));
     flat.set(fill, list);
   }));
   return (
     <svg aria-hidden="true" focusable="false" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
       className={cn("fge-yarn block shrink-0 overflow-visible", className)} style={style}>
+      <defs>
+        {paints.map((fill, index) => <path key={fill} id={`${id}-${index}`} d={leafPair(0, 0, cell, h)} style={{fill: yarnPaint(fill)}} />)}
+      </defs>
       {[...flat].map(([fill, paths]) => <path key={fill} d={paths.join("")} style={{fill}} />)}
-      {shaded.map((stitch, index) => <path key={index} d={stitch.d} style={{fill: stitch.fill}} />)}
+      {shaded.map(({x, y, paint}, index) => <use key={index} href={`#${id}-${paint}`} x={x} y={y} />)}
     </svg>
   );
 }

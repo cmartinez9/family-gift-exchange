@@ -620,8 +620,10 @@ for (const status of ["setup", "open"] as const) {
       const claimResponse = await claimed;
       expect(claimResponse.ok()).toBe(true);
       await claimResponse.finished();
-      await expect(buyer.getByRole("button", {name: en.lists.claim, exact: true})
-        .or(buyer.getByRole("button", {name: en.lists.undoClaim, exact: true}))).toBeEnabled();
+      const gift = buyer.getByRole("article", {name: "Concurrent winter gift", exact: true});
+      await expect(gift).toHaveAttribute("aria-busy", "false");
+      await expect(gift.getByRole("button", {name: en.lists.claim, exact: true})
+        .or(gift.getByRole("button", {name: en.lists.undoClaim, exact: true}))).toBeEnabled();
       await expect(buyer.getByRole("main").getByRole("alert")).toHaveCount(0);
       await expect(organizer.getByRole("heading", {name: en.season.wrapTitle, exact: true})).toBeVisible();
       const remaining = await database.db.select().from(claims).where(eq(claims.familyId, f.familyId));

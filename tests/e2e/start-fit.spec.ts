@@ -156,6 +156,7 @@ test("keyboard dismissal releases the fit viewport lock after rotation", async (
   await page.setViewportSize({width: 402, height: 790});
   await page.goto("/en/start");
   const field = page.getByLabel(en.auth.organizerInvite, {exact: true});
+  await expect(field).toBeEnabled();
   await field.focus();
   await setVisualViewport(page, 443);
   await expect(page.locator("html")).toHaveAttribute("data-fit-viewport", "");

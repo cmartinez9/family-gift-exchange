@@ -63,7 +63,7 @@ test.describe("the design gallery", () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await expect(reveal.getByRole("heading", {name: "Keep holding"})).toBeVisible();
-    await page.waitForTimeout(600);
+    await expect.poll(() => reveal.locator(".fge-kr[data-gone='true']").count()).toBeGreaterThan(0);
     await page.mouse.up();
     const pulled = await reveal.locator(".fge-kr[data-gone='true']").count();
     expect(pulled).toBeGreaterThan(0);
