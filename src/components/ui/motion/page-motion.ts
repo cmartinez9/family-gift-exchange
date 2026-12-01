@@ -17,6 +17,7 @@ const VARS = ["--move-dy", "--move-left", "--move-right", "--move-height", "--mo
 
 let current: {id: number; move: PageMove; closing?: {to: string; page: DOMRect}} | null = null;
 let opened: (Opened & {arrived: boolean}) | null = null;
+let committedUrl: string | null = null;
 let ids = 0;
 
 function root() {
@@ -82,6 +83,7 @@ export function useFormMove(pending: boolean) {
 }
 
 export function commitMove() {
+  committedUrl = window.location.pathname + window.location.search;
   const url = screenUrl(window.location.href);
   if (opened) {
     if (url === opened.to) opened.arrived = true;
@@ -204,7 +206,11 @@ export function listenForMoves() {
       return transition;
     };
   }
-  window.addEventListener("popstate", () => beginMove("none"));
+  // A cached restore can commit before this listener runs; no later arrival will settle that request.
+  window.addEventListener("popstate", () => {
+    beginMove("none");
+    if (committedUrl === window.location.pathname + window.location.search) settleMove();
+  }, true);
   // capture: React handles a form's action at the document and prevents the browser's own submit
   document.addEventListener("submit", (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
