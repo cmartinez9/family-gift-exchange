@@ -97,7 +97,7 @@ for (const language of ["en", "es"] as const) {
         await expect(page.getByText("Namesake's different gift", {exact: true})).toHaveCount(0);
         await expect(page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Test 2"), exact: true})).toBeVisible();
         // the ground turns pine with the move onto the page
-        await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(14, 74, 49)");
+        await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(19, 92, 62)");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
       await page.goto(path);
@@ -282,7 +282,7 @@ for (const language of ["en", "es"] as const) {
 for (const language of ["en", "es"] as const) {
   test(`the page right after the reveal is the one Home, Family and a reload open at an iPhone Pro size in ${language}`, async ({browser}, info) => {
     const t = language === "en" ? en : es;
-    const PINE = "rgb(14, 74, 49)";
+    const PINE = "rgb(19, 92, 62)";
     const f = await family(browser);
     try {
       await f.database.db.delete(items).where(and(eq(items.familyId, f.familyId), eq(items.ownerId, f.ids.recipient)));

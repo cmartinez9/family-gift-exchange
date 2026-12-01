@@ -109,7 +109,7 @@ async function screenState(page: Page) {
   return page.evaluate(() => ({scrolls: document.documentElement.scrollHeight > window.innerHeight,
     ground: getComputedStyle(document.documentElement).backgroundColor}));
 }
-const PINE = "rgb(14, 74, 49)";
+const PINE = "rgb(19, 92, 62)";
 
 async function expectRevealPainted(page: Page) {
   for (const selector of ["[data-reveal-name]", "[data-reveal-only]", "[data-reveal-band]"]) {

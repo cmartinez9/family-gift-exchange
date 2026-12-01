@@ -5,6 +5,7 @@ import {useRouter} from "@/i18n/navigation";
 import {cn} from "./cn";
 import {TabBarHost, type TabKey} from "./tab-bar";
 import {ToastHost} from "./toast";
+import {StatusWool} from "./status-wool";
 
 /**
  * The parts of the shell that persist across pages: the status bar's edge, the tab bar (shown by tab roots)
@@ -53,6 +54,7 @@ export function StatusEdge({scrollRef, className}: {scrollRef?: RefObject<HTMLEl
   }, [scrollRef]);
   return <div ref={edge} aria-hidden="true" className={cn("fge-status-edge", className)}
     style={scrollRef ? {viewTransitionName: "none"} : undefined}>
-    <div className="fge-status-fade"><div className="fge-wool-paint" /></div>
+    <div className="fge-status-material"><StatusWool /></div>
+    <div className="fge-status-fade"><div className="fge-wool-paint"><StatusWool /></div></div>
   </div>;
 }

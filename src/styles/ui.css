@@ -400,12 +400,47 @@
   z-index: 15;
   height: var(--safe-top);
   background-color: var(--ground-top);
-  background-image: var(--wool);
-  background-size: var(--wool-size);
   pointer-events: none;
   view-transition-name: fge-status-edge;
   /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
   transition: background-color var(--motion-page) var(--ease-page);
+}
+.fge-status-material {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0);
+}
+.fge-status-edge .fge-wool-paint {
+  background-image: none;
+  transition: background-color var(--motion-page) var(--ease-page);
+}
+.fge-status-wool,
+.fge-status-yarn {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: var(--wool-height, 100lvh);
+}
+.fge-status-wool-tail {
+  height: calc(var(--wool-height, 100lvh) - 480px);
+}
+.fge-status-wool-middle { stop-color: rgb(var(--ground-middle-shade)); }
+.fge-status-wool-low { stop-color: rgb(var(--ground-low-shade)); }
+.fge-status-wool-light { stop-color: var(--ground-light); }
+.fge-status-wool stop {
+  transition: stop-color var(--motion-page) var(--ease-page);
+}
+.fge-status-yarn {
+  background-size: 10px 9.2px;
+  transition: opacity var(--motion-page) var(--ease-page);
+}
+.fge-status-yarn-red {
+  background-image: var(--wool-leaf-red);
+  opacity: calc(1 - var(--ground-pine));
+}
+.fge-status-yarn-pine {
+  background-image: var(--wool-leaf-pine);
+  opacity: var(--ground-pine);
 }
 .fge-status-fade {
   position: absolute;

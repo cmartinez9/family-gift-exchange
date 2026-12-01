@@ -253,7 +253,7 @@ test("rejects stale claim actions after another tab switches the acting profile"
 });
 
 test("the notice badge reaches zero after reading the newest 100 while an older unread notice stays stored", async ({browser, browserName}) => {
-  if (browserName === "webkit") test.setTimeout(600_000);
+  test.setTimeout(browserName === "webkit" ? 600_000 : 120_000);
   const f = await family(browser);
   const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
   try {

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import {Actions} from "@/components/ui/actions";
 import {useEffect, useRef, useState, useTransition, type ReactNode, type RefObject} from "react";
 import {useFormatter, useTranslations} from "next-intl";
 import {StatusEdge} from "@/components/ui/app-chrome";
@@ -380,7 +381,7 @@ function Overlay({children, action, onClose, backLabel, opener, printable = fals
           </button>
         </div>
         <div className="flex-1">{children}</div>
-        <div className="fge-actions sticky bottom-0 flex flex-col gap-2 px-edge pt-4 pb-[calc(34px+var(--safe-bottom))] print:hidden">{action}</div>
+        <Actions className="sticky bottom-0 flex flex-col gap-2 px-edge pt-4 pb-[calc(34px+var(--safe-bottom))] print:hidden">{action}</Actions>
       </section>
     </dialog>
   );

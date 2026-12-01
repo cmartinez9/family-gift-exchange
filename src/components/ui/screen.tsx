@@ -6,6 +6,7 @@ import {EdgeSwipeBack} from "./motion/edge-swipe";
 import {MoveSettle} from "./motion/move-settle";
 import {PineTheme} from "./pine-theme";
 import {TabRoot, type TabKey} from "./tab-bar";
+import {Actions} from "./actions";
 
 /**
  * On a `fit` screen, what steps aside while a field is typed into on a touch phone, where the keyboard takes
@@ -63,11 +64,10 @@ export function Screen({ground = "red", tab, tabHrefs, back, name, fit = false, 
       {fit && <FitViewport />}
       <div data-screen-body="" className="flex flex-1 flex-col">{children}</div>
       {actions && (
-        <div data-actions="" className={cn("fge-actions z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px]",
+        <Actions data-actions="" className={cn("z-10 flex flex-col gap-2 px-edge pt-4 pb-[34px]",
           fit ? "relative pointer-coarse:[main:has(input:focus)>&]:pt-3 pointer-coarse:[main:has(input:focus)>&]:pb-4" : "sticky bottom-0 max-[299px]:static")}>
-          <div aria-hidden="true" className="fge-actions-ground"><div className="fge-wool-paint" /></div>
           {actions}
-        </div>
+        </Actions>
       )}
     </main>
   );

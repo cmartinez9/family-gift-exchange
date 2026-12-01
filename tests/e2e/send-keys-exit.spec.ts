@@ -173,7 +173,7 @@ test("key previews protect their own status area when scrolled, reset on reopen,
     const edge = dialog.locator(".fge-status-edge");
     const fadeOpacity = () => dialog.evaluate((element) => {
       const ground = element.querySelector(".fge-status-edge");
-      return ground ? Number(getComputedStyle(ground, "::after").opacity) : 0;
+      return ground ? Number(getComputedStyle(ground.querySelector(".fge-status-fade")!).opacity) : 0;
     });
     const printAll = dialog.getByRole("button", {name: "Print 6 cards", exact: true});
     await expect(printAll).toBeEnabled();
@@ -257,7 +257,7 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
     await page.goto("/en");
     await safeArea(page, 62, 34);
     const edge = page.locator(".fge-status-edge");
-    const fadeOpacity = () => edge.evaluate((element) => Number(getComputedStyle(element, "::after").opacity));
+    const fadeOpacity = () => edge.evaluate((element) => Number(getComputedStyle(element.querySelector(".fge-status-fade")!).opacity));
     const tabs = page.getByRole("navigation", {name: en.ui.tabs.label, exact: true});
     await page.evaluate(() => scrollTo(0, 0));
     await expect.poll(fadeOpacity).toBe(0);
@@ -315,7 +315,7 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
     // A browser with no safe-area inset adds no top obstruction.
     await safeArea(page, 0, 0);
     expect((await edge.boundingBox())!.height).toBe(0);
-    expect(await edge.evaluate((element) => parseFloat(getComputedStyle(element, "::after").height))).toBe(0);
+    expect(await edge.evaluate((element) => parseFloat(getComputedStyle(element.querySelector(".fge-status-fade")!).height))).toBe(0);
 
     // The private person's page dyes both the status ground and the document pine.
     await page.goto(`/en/exchanges/${family.exchangeId}`);
