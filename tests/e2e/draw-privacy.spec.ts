@@ -134,7 +134,11 @@ test("a stale ready screen cannot draw an invalid roster or falsely show a seal;
     await other.getByRole("button", {name: en.draw.setup.nextHouses, exact: true}).click();
     await expect(other).toHaveURL("/en/family");
     await page.reload();
-    await page.getByRole("button", {name: en.draw.drawNames, exact: true}).click();
+    const drawPath = new URL(page.url()).pathname;
+    await Promise.all([
+      page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname === drawPath),
+      page.getByRole("button", {name: en.draw.drawNames, exact: true}).click(),
+    ]);
     await expect(page.getByRole("heading", {name: en.draw.setup.sealedTitle, exact: true})).toBeVisible({timeout: 1500});
     await capture(page, info, "corrected-roster-retry-sealed");
   } finally { await other.close(); await db.close(); await cleanup(family.familyId); }

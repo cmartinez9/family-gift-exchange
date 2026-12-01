@@ -16,7 +16,7 @@ function text(form: FormData, name: string) {
   return typeof value === "string" ? value : undefined;
 }
 
-/** Keep the first item (2.7 to 2.9) in onboarding instead of opening the list, so All set comes next. */
+/** Keep the first item in onboarding; AddStep owns continuation for the current phone. */
 export async function addFirstThing(ownerId: string, _: FirstThingState, form: FormData): Promise<FirstThingState> {
   const viewer = await requireViewer({borrowed: "help"});
   const kind = text(form, "kind");

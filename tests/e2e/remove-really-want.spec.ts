@@ -170,7 +170,7 @@ for (const locale of ["en", "es"] as const) {
       await noItemPreference(page);
       await page.getByLabel(getIn.add.what).fill("Welcome coffee gift");
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
-      await expect(page).toHaveURL(/\/welcome\/done/);
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
       await page.goto(`/${locale}/welcome/list`);
       await page.getByRole("button", {name: getIn.paste.yourself, exact: true}).click();
       await page.getByRole("button", {name: getIn.add.photo, exact: true}).click();
@@ -180,7 +180,7 @@ for (const locale of ["en", "es"] as const) {
       await noItemPreference(page);
       await expect(page.getByRole("button", {name: getIn.add.add, exact: true})).toBeEnabled();
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
-      await expect(page).toHaveURL(/\/welcome\/done/);
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
       await page.goto(`/${locale}/welcome/list`);
       await page.getByLabel(getIn.paste.field).fill("https://gifts.invalid/winter/welcome-scarf");
       await expect(page.getByRole("textbox", {name: getIn.paste.noteField, exact: true})).toBeVisible();
@@ -191,7 +191,7 @@ for (const locale of ["en", "es"] as const) {
       // Older welcome clients also submitted a starred field.
       await stalePreference(page, getIn.paste.field, "on");
       await page.getByRole("button", {name: getIn.add.add, exact: true}).click();
-      await expect(page).toHaveURL(/\/welcome\/done/);
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
       await page.goto(`/${locale}/lists/${f.ownerId}`);
       await expect(page.getByRole("article", {name: "Welcome coffee gift", exact: true})).toBeVisible();
       await expect(page.getByRole("article", {name: "Welcome photo gift", exact: true})).toBeVisible();

@@ -174,7 +174,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
             </Card>
           </AppLink>
         ) : (
-          <InstallCard />
+          <InstallCard familyId={viewer.familyId} />
         )}
         {(getting.length > 0 || helped.length > 0) && (
           <Card flush className="px-[18px] py-1">

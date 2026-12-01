@@ -11,6 +11,7 @@ import {aboutMe, exchanges, families, items, outbox, participants, people, sizes
 import {todayInExchangeCalendar} from "../../src/server/messages/calendar";
 import {practiceFamilies} from "../../src/server/draw/schema";
 import {listNudges} from "../../src/server/messages/schema";
+import {withNotificationCron} from "../helpers/notification-cron";
 import {openPerson} from "../helpers/open-person";
 import {startFamily} from "../helpers/start-family";
 
@@ -179,7 +180,7 @@ test("an organizer nudges Beto from Who's in, once a day, without naming anyone"
   await shot(page, "es-f8-8_3-whos-in");
 });
 
-test("a giver who finds an empty list sees the nudge line, and the daily job sends it later", async ({browser, baseURL, request}) => {
+test("a giver who finds an empty list sees the nudge line, and the daily job sends it later", async ({browser, baseURL, request}) => withNotificationCron(request, async (cron) => {
   // start the day over, so the nudge that goes out is the one from this visit
   await rows((db) => db.delete(outbox).where(and(eq(outbox.familyId, state.familyId!), inArray(outbox.template, nudgeTemplates))));
   await rows((db) => db.delete(listNudges).where(eq(listNudges.familyId, state.familyId!)));
@@ -218,7 +219,7 @@ test("a giver who finds an empty list sees the nudge line, and the daily job sen
   await state.organizer!.goto(`/en/exchanges/${state.exchangeId}/manage/people`);
   await expect(state.organizer!.getByRole("button", {name: "Nudge Beto", exact: true})).toBeVisible();
 
-  expect((await request.get("/api/cron/notifications", {headers: {authorization: `Bearer ${process.env.E2E_CRON_SECRET}`}})).status()).toBe(204);
+  expect((await cron()).status()).toBe(204);
   const sent = await nudgeNotices();
   expect(sent).toMatchObject([{personId: state.ids.Beto, language: "es", requesterName: null}]);
   expect(JSON.stringify(sent)).not.toContain(state.ids[giverName]);
@@ -236,7 +237,7 @@ test("a giver who finds an empty list sees the nudge line, and the daily job sen
   await page.getByText(/We’ll also nudge them\.$/).scrollIntoViewIfNeeded();
   await expect(page.getByText(/We’ll also nudge them\.$/)).toBeVisible();
   await shot(page, "largest-text-f6-6_2-list-is-empty-nudge");
-});
+}));
 
 test("reduced motion and the largest text on Who's in", async ({browser, baseURL}) => {
   await rows((db) => db.delete(listNudges).where(eq(listNudges.familyId, state.familyId!)));

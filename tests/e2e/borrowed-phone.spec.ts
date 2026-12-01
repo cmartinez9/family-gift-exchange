@@ -243,7 +243,7 @@ for (const language of ["en", "es"] as const) {
       await expect(page).toHaveURL(new RegExp(`/${language}/welcome/sizes(?:\\?.*)?$`));
       await page.getByRole("button", {name: t.getIn.sizes.next}).click();
       await expect(page).toHaveURL(new RegExp(`/${language}/welcome/list(?:\\?.*)?$`));
-      await page.getByRole("link", {name: t.getIn.add.later}).click();
+      await page.getByRole("link", {name: t.getIn.add.nextAllSet}).click();
       await expect(page).toHaveURL(new RegExp(`/${language}/welcome/done(?:\\?.*)?$`));
       await expect(page.getByRole("heading", {name: fill(t.borrowed.doneTitle, {name: "Rosa"})})).toBeVisible();
       await expect(page.getByText(fill(t.borrowed.allDone, {total: 4, owner: "Ana"}))).toBeVisible();
@@ -298,7 +298,7 @@ for (const disputedKey of ["unrelated replacement", "borrowed sign-in"] as const
       await lender.getByRole("button", {name: fill(en.borrowed.hide, {person: "Beto"})}).click();
       await lender.getByRole("button", {name: fill(en.borrowed.ownerHas, {owner: "Ana"})}).click();
       await lender.getByRole("button", {name: en.getIn.sizes.next}).click();
-      await lender.getByRole("link", {name: en.getIn.add.later}).click();
+      await lender.getByRole("link", {name: en.getIn.add.nextAllSet}).click();
       await lender.getByRole("button", {name: fill(en.borrowed.signOut, {name: "Rosa"})}).click();
       await expect(lender).toHaveURL(/\/en$/);
       const [borrowed] = await f.sessionsOf("Rosa");
@@ -439,7 +439,7 @@ test("closing the exchange before a borrowed reveal still allows hand-back and s
     expect(session.personHiddenAt).not.toBeNull();
     await page.getByRole("button", {name: "Ana has the phone"}).click();
     await page.getByRole("button", {name: en.getIn.sizes.next}).click();
-    await page.getByRole("link", {name: en.getIn.add.later}).click();
+    await page.getByRole("link", {name: en.getIn.add.nextAllSet}).click();
     await page.getByRole("button", {name: "Sign Rosa out of this phone"}).click();
     await expect(page).toHaveURL(/\/en$/);
     const cookies = await page.context().cookies();

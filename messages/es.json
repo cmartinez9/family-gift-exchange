@@ -17,19 +17,6 @@
     "installButton": "Muéstrame cómo",
     "installDismiss": "Ahora no",
     "installDismissed": "Está bien. Siempre está en Configuración.",
-    "iphoneTitle": "En tu iPhone",
-    "androidTitle": "En tu teléfono Android",
-    "inAppWarning": "¿Lo abriste dentro de WhatsApp? Toca ··· arriba y luego “Abrir en Safari” primero.",
-    "iphoneStep1": "Toca Compartir. En iPhones nuevos está bajo el botón ···.",
-    "iphoneStep2": "Toca “Agregar a inicio”.",
-    "iphoneStep3": "Toca “Agregar”. Busca el suéter rojo.",
-    "androidStep1": "Toca ⋮ arriba a la derecha en Chrome.",
-    "androidStep2": "Toca “Agregar a la pantalla principal” o “Instalar app”.",
-    "androidStep3": "Toca “Instalar”. Busca el suéter rojo.",
-    "installAfter": "El ícono abre directo con Face ID o tu PIN.",
-    "gotIt": "Entendido",
-    "haveAndroid": "Tengo un teléfono Android",
-    "haveIphone": "Tengo un iPhone",
     "youHelp": "Ayudas a {name}",
     "offline": "Sin conexión. Igual puedes mirar.",
     "backOnline": "Ya tienes conexión.",
@@ -43,6 +30,51 @@
     "keysTitle": "{count, plural, one {Falta enviar la llave de {name}} other {Faltan # llaves por enviar}}",
     "keysLead": "Los nombres ya están sorteados. Cada persona abre su propia llave.",
     "keysButton": "Enviar llaves"
+  },
+  "homeScreenGuide": {
+    "iphoneTitle": "En tu iPhone",
+    "androidTitle": "En tu teléfono Android",
+    "steps": "Pasos",
+    "iphoneStep1": "En Safari, toca ··· abajo a la derecha y luego Compartir. Si ves Compartir en la barra, tócalo.",
+    "iphoneStep2": "Baja y toca “Agregar a pantalla de inicio”.",
+    "iphoneStep3": "Deja activado “Abrir como app web” y toca “Agregar”. Luego busca el regalo sobre fondo verde en tu pantalla de inicio.",
+    "androidStep1": "En Chrome, toca ⋮ arriba a la derecha.",
+    "androidStep2": "Toca “Agregar a la pantalla principal”.",
+    "androidStep3": "Toca “Instalar”. Luego busca el regalo sobre fondo verde en tu pantalla de inicio.",
+    "demoIphone": "Un dibujo de un iPhone que muestra los tres pasos, un toque a la vez",
+    "demoAndroid": "Un dibujo de un teléfono Android que muestra los tres pasos, un toque a la vez",
+    "pause": "Pausar el dibujo",
+    "play": "Reproducir el dibujo",
+    "haveAndroid": "Tengo un teléfono Android",
+    "haveIphone": "Tengo un iPhone",
+    "notSafari": "¿No estás en Safari?",
+    "notChrome": "¿No estás en Chrome?",
+    "inAppTitleSafari": "Primero ábrelo en Safari",
+    "inAppTitleChrome": "Primero ábrelo en Chrome",
+    "inAppLeadSafari": "Apps como WhatsApp abren los enlaces en su propio navegador, que no puede agregar nada a la pantalla de inicio. Copia el enlace, pégalo en Safari y entra con tu PIN. Luego sigue estos pasos.",
+    "inAppLeadChrome": "Apps como WhatsApp abren los enlaces en su propio navegador, que no puede agregar nada a la pantalla de inicio. Copia el enlace, pégalo en Chrome y entra con tu PIN. Luego sigue estos pasos.",
+    "copy": "Copiar el enlace",
+    "copiedSafari": "Copiado. Ahora abre Safari y pégalo.",
+    "copiedChrome": "Copiado. Ahora abre Chrome y pégalo.",
+    "copyFailed": "No se pudo copiar. Escribe {address} en tu navegador.",
+    "gotIt": "Entendido",
+    "draw": {
+      "share": "Compartir",
+      "bookmark": "Agregar marcador",
+      "find": "Buscar en la página",
+      "copy": "Copiar",
+      "addHome": "Agregar a pantalla de inicio",
+      "webApp": "Abrir como app web",
+      "add": "Agregar",
+      "cancel": "Cancelar",
+      "newTab": "Nueva pestaña",
+      "bookmarks": "Favoritos",
+      "addHomeAndroid": "Agregar a la pantalla principal",
+      "install": "Instalar",
+      "installTitle": "Instalar app",
+      "appName": "Regalos"
+    },
+    "showStep": "Ver el paso {step}"
   },
   "ui": {
     "tabs": {
@@ -510,22 +542,7 @@
       "body": "Tienes una notificación nueva."
     },
     "install": {
-      "prompt": "¿Quieres poner la aplicación en tu pantalla de inicio? Ver cómo",
-      "iphoneShare": "Toca Compartir. En los iPhone más nuevos está dentro del botón •••.",
-      "iphoneAdd": "Toca “Agregar a pantalla de inicio”.",
-      "androidMenu": "Toca ⋮ arriba a la derecha.",
-      "androidAdd": "Toca “Agregar a pantalla de inicio” o “Instalar aplicación”.",
-      "iphoneTitle": "En tu iPhone",
-      "androidTitle": "En tu teléfono Android",
-      "iphoneInApp": "¿Lo abriste dentro de WhatsApp? Primero toca ••• arriba y luego “Abrir en Safari”.",
-      "androidInApp": "¿Lo abriste dentro de WhatsApp? Primero toca ⋮ arriba y luego “Abrir en Chrome”.",
-      "steps": "Pasos",
-      "iphoneDone": "Toca “Agregar”. Busca el regalo sobre fondo verde.",
-      "androidDone": "Toca “Instalar” o “Agregar”. Busca el regalo sobre fondo verde.",
-      "opens": "El ícono abre directo con Face ID o tu PIN.",
-      "gotIt": "Entendido",
-      "haveAndroid": "Tengo un teléfono Android",
-      "haveIphone": "Tengo un iPhone"
+      "prompt": "¿Quieres poner la aplicación en tu pantalla de inicio? Ver cómo"
     },
     "groupChat": {
       "wishlists": "¡Agrega tu lista de deseos para nuestro intercambio! {address}",
@@ -979,7 +996,8 @@
       "signIn": "Entrar",
       "person": "Tu persona",
       "sizes": "Tus tallas",
-      "list": "Tu lista"
+      "list": "Tu lista",
+      "homeScreen": "Pantalla de inicio"
     },
     "hello": {
       "hi": "¡HOLA,",
@@ -1151,8 +1169,8 @@
       }
     },
     "add": {
-      "title": "Agrega una cosa que te guste",
-      "lead": "Solo una por ahora. Puedes agregar más cuando quieras.",
+      "title": "¿Algo que te gustaría?",
+      "lead": "Unas palabras bastan. Agrega más cuando quieras, o déjalo para después.",
       "what": "¿Qué te gustaría?",
       "placeholder": "Unas palabras bastan",
       "add": "Agregar a mi lista",
@@ -1165,10 +1183,12 @@
       "photoTitle": "¿Qué es?",
       "photoPlaceholder": "Unas palabras sobre la foto",
       "photoChange": "Tomar otra foto",
-      "photoAlt": "Tu foto"
+      "photoAlt": "Tu foto",
+      "nextHomeScreen": "Siguiente: pantalla de inicio",
+      "nextAllSet": "Siguiente: todo listo"
     },
     "paste": {
-      "lead": "Copia el enlace desde la app o la página de una tienda y pégalo aquí. Solo uno por ahora.",
+      "lead": "¿Tienes algo en mente? Pega el enlace de la app o el sitio de una tienda. Sin prisa: puedes agregar cosas cuando quieras.",
       "field": "Enlace al regalo",
       "placeholder": "Pégalo aquí",
       "yourself": "O escríbelo tú",
@@ -1178,7 +1198,6 @@
       "wait": "Tarda unos segundos.",
       "note": "Algunas tiendas no comparten la foto. Entonces puedes agregar una tú.",
       "waiting": "Esperando a {store}…",
-      "first": "Primero pega un enlace",
       "noteField": "Agrega una nota: talla, color",
       "failed": "Ese enlace no abrió",
       "failedSub": "Revísalo o escribe unas palabras."
@@ -1194,7 +1213,9 @@
       "list": "{count, plural, one {# cosa} other {# cosas}} en tu lista",
       "listSub": "Agrega más cuando quieras",
       "listLater": "Tu lista: después, desde Inicio",
-      "home": "Ir a Inicio"
+      "home": "Ir a Inicio",
+      "homeScreen": "Está en tu pantalla de inicio",
+      "homeScreenLater": "Pantalla de inicio: después, desde Tú"
     },
     "you": {
       "home": "Inicio",
@@ -1339,6 +1360,25 @@
       "title": "Idioma",
       "en": "English",
       "es": "Español"
+    },
+    "person": {
+      "next": "Siguiente: tus tallas"
+    },
+    "later": {
+      "title": "Tu persona llega después",
+      "lead": "Todavía no se sortean los nombres.",
+      "leadOrganizer": "{organizer} todavía no sortea los nombres.",
+      "when": "Cuando se sorteen, recibirás un aviso en la app, e Inicio te mostrará a quién le regalas. Solo tú lo verás.",
+      "lockScreen": "Con la app en tu pantalla de inicio, los avisos también pueden llegar a tu pantalla bloqueada. Ese es el último paso."
+    },
+    "homeStep": {
+      "title": "Ponla en tu pantalla de inicio",
+      "lead": "Se abre como una app, a un toque.",
+      "added": "Ya la agregué"
+    },
+    "keyAgain": {
+      "lead": "Esta llave ya se abrió en este teléfono, así que ya entraste. Tu persona, tu lista y lo demás están en Inicio.",
+      "home": "Ir a Inicio"
     }
   },
   "helping": {

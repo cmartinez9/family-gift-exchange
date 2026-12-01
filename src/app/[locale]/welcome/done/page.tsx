@@ -32,9 +32,15 @@ export async function generateMetadata() {
   return screenTitle("done.home");
 }
 
-/** All set (2.10): the step bar knits up, ALL SET! knits in, and what you did is ticked. */
-export default async function WelcomeDonePage(props: WelcomeProps = {}) {
-  const viewer = await requireWelcomeViewer(props);
+type DoneProps = {searchParams?: Promise<{borrowed?: string; home?: string}>};
+
+/**
+ * All set (2.10): the step bar knits up, ALL SET! knits in, and what you did is ticked; what waits says where.
+ * `home` is what the home-screen step chose: added, or later.
+ */
+export default async function WelcomeDonePage(props: DoneProps = {}) {
+  const viewer = await requireWelcomeViewer(props as WelcomeProps);
+  const home = (await props.searchParams)?.home;
   if (viewer.borrowed) {
     // on someone else's phone (9.5): the owner signs the relative out of it
     const names = await withFamily(viewer.familyId, async (tx) => ({
@@ -44,8 +50,8 @@ export default async function WelcomeDonePage(props: WelcomeProps = {}) {
     }));
     return <BorrowedAllSet {...names} />;
   }
-  const [t, lists, assignment] = await Promise.all([
-    getTranslations("getIn.done"), getTranslations("lists"), welcomeAssignment(viewer),
+  const [t, lists, later, {assignment, status}] = await Promise.all([
+    getTranslations("getIn.done"), getTranslations("lists"), getTranslations("getIn.later"), welcomeAssignment(viewer),
   ]);
   const recipient = assignment?.recipientId
     ? (await listFamilyWishlists(viewer)).find(({id}) => id === assignment.recipientId)
@@ -60,15 +66,16 @@ export default async function WelcomeDonePage(props: WelcomeProps = {}) {
   });
   return (
     <Screen actions={<ButtonLink href="/" icon="arrow">{t("home")}</ButtonLink>}>
-      <WelcomeSteps step={4} done allDone={sizes && things > 0} waitingStep={assignment?.recipientId ? undefined : 2} />
+      <WelcomeSteps step={5} done allDone={sizes && things > 0 && home === "added"} waitingStep={status === "waiting" || (assignment && !assignment.recipientId) ? 2 : undefined} />
       <Greeting heading top={t("top")} bottom={t("bottom")} />
       <div className="px-edge pt-7">
         <Card flush className="px-5 py-2">
           <KnitIn as="ul" className="fge-rows flex flex-col">
             <Row done title={t("backIn")} sub={face ? t("backInFace") : t("backInPin")} />
-            {recipient && <Row done title={lists("givingTo", {name: recipient.name})} />}
+            {recipient ? <Row done title={lists("givingTo", {name: recipient.name})} /> : status === "waiting" && <Row done={false} title={later("title")} />}
             <Row done={sizes} title={sizes ? t("sizes") : t("sizesLater")} />
             <Row done={things > 0} title={things > 0 ? t("list", {count: things}) : t("listLater")} sub={things > 0 ? t("listSub") : undefined} />
+            {home && <Row done={home === "added"} title={home === "added" ? t("homeScreen") : t("homeScreenLater")} />}
           </KnitIn>
         </Card>
       </div>

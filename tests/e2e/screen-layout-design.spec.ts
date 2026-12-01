@@ -6,7 +6,11 @@ async function shortScreen(page: Page, helping: boolean, pushed: boolean) {
   await expect(page.getByRole("navigation", {name: "Tabs", exact: true})).toBeVisible();
   const banner = helping ? await page.locator("[data-mode-banner]").evaluate((element) => element.outerHTML) : null;
   if (pushed) {
-    await page.getByRole("link", {name: "Open a pushed page", exact: true}).click();
+    // Warm the route's development compile before using the gallery's client navigation.
+    const link = page.getByRole("link", {name: "Open a pushed page", exact: true});
+    const href = await link.getAttribute("href");
+    await expect(await page.request.get(new URL(href!, page.url()).href)).toBeOK();
+    await link.click();
     await expect(page.getByRole("heading", {name: "A pushed page", exact: true})).toBeVisible();
   }
   await page.evaluate((banner) => {

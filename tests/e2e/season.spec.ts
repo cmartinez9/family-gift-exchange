@@ -107,7 +107,8 @@ for (const language of ["en", "es"] as const) {
           lastKey = keyUrl;
         } else {
           const member = await join(name, keyUrl);
-          await expect(member.getByRole("heading", {name: getIn.sizes.title})).toBeVisible();
+          // before the draw, onboarding's person step says the person comes later
+          await expect(member.getByRole("heading", {name: getIn.later.title})).toBeVisible();
         }
       }
       await notices("keys and joins");
@@ -187,7 +188,7 @@ for (const language of ["en", "es"] as const) {
       }
       const newcomerRecipient = await openPerson(newcomer);
       after.set(lastGuest, newcomerRecipient);
-      await newcomer.getByRole("link", {name: getIn.sizes.title}).click();
+      await newcomer.getByRole("link", {name: getIn.person.next}).click();
       await expect(newcomer.getByRole("heading", {name: getIn.sizes.title})).toBeVisible();
       await newcomer.goto(path("/welcome/done"));
       await expect(newcomer.getByText(lists.givingTo.replace("{name}", newcomerRecipient), {exact: true})).toBeVisible();

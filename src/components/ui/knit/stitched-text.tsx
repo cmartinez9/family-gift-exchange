@@ -13,6 +13,16 @@ export const STITCH_CELL = {
   today: 8.5,
 } as const;
 
+/** The widest a stitched word may be: the 350px column. */
+const COLUMN = 350;
+
+/** The cell size that keeps a stitched word inside the column, never larger than the design's. */
+export function fitCell(text: string, cell: number) {
+  if (!canStitch(text)) return cell;
+  const columns = textBitmap(text)[0]?.length ?? 1;
+  return Math.min(cell, Math.floor((COLUMN / columns) * 10) / 10);
+}
+
 export type StitchedTextProps = {
   /** The word. It is upper-cased for stitching; screen readers get it as written. */
   text: string;

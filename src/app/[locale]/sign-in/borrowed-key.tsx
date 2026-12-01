@@ -29,13 +29,13 @@ export function KeyOnBorrowedPhone({familyId, value, personId, name, organizer, 
     const save = lendKey.bind(null, familyId, value);
     return (
       <Screen>
-        <MakePin top={<WelcomeSteps step={1} />} save={(pin) => save({}, pinForm(pin))} footer={help} />
+        <MakePin top={<WelcomeSteps step={1} borrowed />} save={(pin) => save({}, pinForm(pin))} footer={help} />
       </Screen>
     );
   }
   const helping = (
     <Screen actions={help}>
-      <WelcomeSteps step={1} />
+      <WelcomeSteps step={1} borrowed />
       <div className="px-edge pt-8 pb-6">
         <HelpingKey name={name} typed={false} lend onHandOver={() => setPhase("pin")} onBack={() => router.replace("/", owner && {locale: owner.locale})} />
       </div>

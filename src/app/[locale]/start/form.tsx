@@ -1,7 +1,7 @@
 "use client";
 
 import {useTranslations} from "next-intl";
-import {useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode} from "react";
+import {useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode} from "react";
 import {ErrorBlock} from "@/components/ui/blocks";
 import {Button, TextButton, TextLink} from "@/components/ui/button";
 import {Card} from "@/components/ui/card";
@@ -28,6 +28,8 @@ const NAME_STEP: Readonly<Record<string, Step>> = {inviteInvalid: "invite", othe
 const keepFocus = {onPointerDown: (event: {preventDefault(): void}) => event.preventDefault(),
   onMouseDown: (event: {preventDefault(): void}) => event.preventDefault()};
 
+const subscribeToHydration = () => () => {};
+
 export function StartForm({art}: {art: ReactNode}) {
   const t = useTranslations("auth");
   const setup = useTranslations("draw.setup");
@@ -39,6 +41,8 @@ export function StartForm({art}: {art: ReactNode}) {
   const [madePin, setMadePin] = useState("");
   const [problem, setProblem] = useState<{step: Step; error: string} | null>(null);
   const [pending, start] = useTransition();
+  // Until React can record input, the invite would disappear when the form step changes.
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
 
   // a new step starts at the top, and a screen reader starts at its title. The title takes focus rather than a
   // field: focus that arrives after the server answers is outside the tap, so iOS would focus without a keyboard.
@@ -97,7 +101,7 @@ export function StartForm({art}: {art: ReactNode}) {
   const names = step === "names";
   return (
     <Screen fit actions={<>
-      <Button type="submit" form={id} icon="arrow" disabled={pending} {...keepFocus}>{t("continue")}</Button>
+      <Button type="submit" form={id} icon="arrow" disabled={!hydrated || pending} {...keepFocus}>{t("continue")}</Button>
       {names
         ? <TextButton onClick={() => setStep("invite")} className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextButton>
         : <TextLink href="/" className={cn("self-center text-snow-white", hideWhileTyping)}>{t("back")}</TextLink>}
@@ -116,7 +120,7 @@ export function StartForm({art}: {art: ReactNode}) {
             <TextField label={t("yourName")} name="displayName" value={displayName} onChange={(event) => setDisplayName(event.target.value)}
               maxLength={60} required autoComplete="given-name" enterKeyHint="go" />
           </> : (
-            <TextField label={t("organizerInvite")} name="invite" value={invite} onChange={(event) => setInvite(event.target.value)}
+            <TextField label={t("organizerInvite")} name="invite" value={invite} disabled={!hydrated} onChange={(event) => setInvite(event.target.value)}
               maxLength={128} required autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" />
           )}
         </Card>

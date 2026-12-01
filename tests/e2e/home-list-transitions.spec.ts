@@ -5,6 +5,7 @@ import {Client} from "pg";
 import en from "../../messages/en.json" with {type: "json"};
 import {connectDatabase, runForFamily, type FamilyTransaction} from "../../src/server/db/database";
 import {exchanges, families, items, people} from "../../src/server/db/schema";
+import {settled} from "../helpers/pin-pad";
 import {startFamily} from "../helpers/start-family";
 
 const {auth, lists, ui} = en;
@@ -30,7 +31,10 @@ async function setup(page: Page) {
 
 async function edit(page: Page, title: string) {
   await page.getByRole("link", {name: lists.editNamedItem.replace("{title}", title), exact: true}).click();
-  return page.getByRole("dialog", {name: lists.editItem});
+  const sheet = page.getByRole("dialog", {name: lists.editItem});
+  await expect(sheet).toBeVisible();
+  await settled(page);
+  return sheet;
 }
 
 async function remove(page: Page, title: string) {
@@ -48,6 +52,9 @@ for (const direction of ["up", "down"] as const) {
     const fixture = await setup(page);
     try {
       await page.goto(fixture.path);
+      const now = Date.now();
+      await page.clock.install({time: now});
+      await page.clock.pauseAt(now + 60_000);
       await remove(page, "Winter book");
       const sheet = await edit(page, direction === "up" ? "Snow globe" : "Tea tin");
       await expect(page.getByRole("button", {name: ui.undo, exact: true})).toBeVisible();
@@ -58,6 +65,7 @@ for (const direction of ["up", "down"] as const) {
       const state = await database(fixture.familyId, (tx) => tx.select({title: items.title, archivedAt: items.archivedAt})
         .from(items).where(eq(items.id, fixture.gifts[1].id)));
       expect(state[0].archivedAt).not.toBeNull();
+      await page.clock.resume();
       await test.info().attach("removed-neighbor-state", {body: JSON.stringify(state), contentType: "application/json"});
       await screenshot(page, `pending-removal-move-${direction}`);
       await page.reload();

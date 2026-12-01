@@ -5,7 +5,7 @@ import {useLocale, useTranslations} from "next-intl";
 import {unstable_rethrow} from "next/navigation";
 import {useRouter} from "@/i18n/navigation";
 import {ErrorBlock} from "@/components/ui/blocks";
-import {Button, IconButton, TextButton, TextLink} from "@/components/ui/button";
+import {Button, ButtonLink, IconButton, TextButton, TextLink} from "@/components/ui/button";
 import {Card, Chevron, IconDisc, Rows, stackRow, stackWords} from "@/components/ui/card";
 import {ChoiceChips} from "@/components/ui/chip";
 import {cn} from "@/components/ui/cn";
@@ -47,9 +47,10 @@ function GroupHead({title, id, right}: {title: string; id: string; right?: React
  * Your sizes (2.5, 2.6): tops and bottoms as chips, shoes on a stepper, or "No clothes, please".
  * Each choice saves as it is made; skipping is always fine.
  */
-export function SizesStep({ownerId, initial, profileHref, personOpened = false, replace = false, borrowedSessionId}: {
+export function SizesStep({ownerId, initial, profileHref, personOpened = false, personStepAvailable, replace = false, borrowedSessionId}: {
   ownerId: string; initial: {noClothes: boolean; sizes: Record<string, string>}; profileHref: string;
   personOpened?: boolean;
+  personStepAvailable: boolean;
   /** On a borrowed phone each step replaces the last, so the history keeps nothing of the relative's. */
   replace?: boolean;
   borrowedSessionId?: string;
@@ -68,6 +69,8 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
   const queue = useRef(Promise.resolve());
   const failed = t("failed");
   const nextHref = borrowedSessionId ? `/welcome/list?borrowed=${borrowedSessionId}` : "/welcome/list";
+  // on a borrowed phone there is no way back: each step replaces the last (see `replace`)
+  const backHref = !replace && personStepAvailable ? "/welcome" : undefined;
 
   function show(field: string, value: string, group: "size" | "noClothes") {
     if (group === "noClothes") setNoClothes(value === "true");
@@ -126,11 +129,12 @@ export function SizesStep({ownerId, initial, profileHref, personOpened = false, 
   }
 
   return (
-    <Screen actions={<>
+    <Screen back={backHref} actions={<>
       <Button icon="arrow" onClick={() => (replace ? router.replace(nextHref) : router.push(nextHref))}>{t("next")}</Button>
       <TextLink href={nextHref} replace={replace} className="self-center">{t("skip")}</TextLink>
     </>}>
-      <WelcomeSteps step={3} waitingStep={personOpened ? undefined : 2} />
+      <WelcomeSteps step={3} waitingStep={personOpened ? undefined : 2} borrowed={Boolean(borrowedSessionId)}
+        back={backHref ? {href: backHref, step: "person"} : undefined} />
       <PageTitle title={t("title")} lead={t("lead")} />
       <div className="flex flex-col gap-3 px-edge pt-4">
         <Card className="rounded-item px-[18px] py-3.5">
@@ -217,7 +221,13 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   const t = useTranslations("getIn.add");
   const lists = useTranslations("lists");
   const back = useTranslations("getIn.hello");
-  const doneHref = borrowedSessionId ? `/welcome/done?borrowed=${borrowedSessionId}` : "/welcome/done";
+  const borrowed = Boolean(borrowedSessionId);
+  // on your own phone the home screen comes next; a borrowed phone goes straight to All set
+  const nextHref = borrowed ? `/welcome/done?borrowed=${borrowedSessionId}` : "/welcome/home-screen";
+  const backHref = replace ? undefined : "/welcome/sizes";
+  const steps = <WelcomeSteps step={4} waitingStep={personOpened ? undefined : 2} borrowed={borrowed}
+    back={backHref ? {href: backHref, step: "sizes"} : undefined} />;
+  const nextLabel = t(borrowed ? "nextAllSet" : "nextHomeScreen");
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("paste");
   // Only a field someone came back to takes focus; the step itself opens on its title.
@@ -244,9 +254,9 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
     if (!state.added) return;
     haptic("success");
     toast(state.pictureComing ? lists("pictureComingSub") : t("added"));
-    if (replace) router.replace(doneHref);
-    else router.push(doneHref);
-  }, [state, router, t, lists, replace, doneHref]);
+    if (replace) router.replace(nextHref);
+    else router.push(nextHref);
+  }, [state, router, t, lists, replace, nextHref]);
 
   function save(form: FormData) {
     if (form.get("kind") === "photo") {
@@ -280,19 +290,23 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   );
 
   if (mode === "paste") {
-    return <PasteLink ownerId={ownerId} personOpened={personOpened} submit={submit} pending={pending} error={error}
-      focus={focusLink} onYourself={() => setMode("words")} later={<TextLink href={doneHref} replace={replace} className="self-center">{t("later")}</TextLink>} />;
+    return <PasteLink ownerId={ownerId} steps={steps} backHref={backHref} submit={submit} pending={pending} error={error}
+      focus={focusLink} onYourself={() => setMode("words")}
+      later={<TextLink href={nextHref} replace={replace} className="self-center">{t("later")}</TextLink>}
+      skip={<ButtonLink href={nextHref} replace={replace} icon="arrow">{nextLabel}</ButtonLink>} />;
   }
 
   return (
     <form action={save} className="contents">
-      <Screen actions={mode === "photo"
+      <Screen back={backHref} actions={mode === "photo"
         ? <>
           <Button type="submit" icon="plus" disabled={pending || preparing || !photo}>{t("add")}</Button>
           <TextButton className="self-center" disabled={preparing || pending} onClick={() => setMode("words")}>{back("helperBack")}</TextButton>
         </>
-        : <TextLink href={doneHref} replace={replace} className="self-center">{t("later")}</TextLink>}>
-        <WelcomeSteps step={4} waitingStep={personOpened ? undefined : 2} />
+        : title.trim()
+          ? <TextLink href={nextHref} replace={replace} className="self-center">{t("later")}</TextLink>
+          : <ButtonLink href={nextHref} replace={replace} icon="arrow">{nextLabel}</ButtonLink>}>
+        {steps}
         <PageTitle title={t("title")} lead={t("lead")} />
         {cameraInput}
         {mode === "photo" ? (
@@ -345,9 +359,13 @@ export function AddStep({ownerId, personOpened = false, replace = false, borrowe
   );
 }
 
-function PasteLink({ownerId, personOpened, submit, pending, error, focus, onYourself, later}: {
-  ownerId: string; personOpened: boolean; submit: (data: FormData) => void; pending: boolean;
-  error: ReactNode; focus: boolean; onYourself: () => void; later: ReactNode;
+/**
+ * The list step opens on the paste field. Nothing here is required: until a link is pasted the one button goes
+ * on to the next step; once one is, it adds the thing, with "I'll do it later" under it.
+ */
+function PasteLink({ownerId, steps, backHref, submit, pending, error, focus, onYourself, later, skip}: {
+  ownerId: string; steps: ReactNode; backHref?: string; submit: (data: FormData) => void; pending: boolean;
+  error: ReactNode; focus: boolean; onYourself: () => void; later: ReactNode; skip: ReactNode;
 }) {
   const t = useTranslations("getIn.paste");
   const add = useTranslations("getIn.add");
@@ -423,13 +441,13 @@ function PasteLink({ownerId, personOpened, submit, pending, error, focus, onYour
   const ready = Boolean(parsed);
   return (
     <form action={save} className="contents">
-      <Screen actions={<>
+      <Screen back={backHref} actions={link.trim() ? <>
         <Button type="submit" icon={ready ? "plus" : undefined} disabled={!ready || pending}>
-          {ready ? add("add") : link.trim() ? t("waiting", {store: store || "…"}) : t("first")}
+          {ready ? add("add") : t("waiting", {store: store || "…"})}
         </Button>
         {later}
-      </>}>
-        <WelcomeSteps step={4} waitingStep={personOpened ? undefined : 2} />
+      </> : skip}>
+        {steps}
         <PageTitle title={add("title")} lead={t("lead")} />
         <input type="hidden" name="kind" value="link" />
         {card?.ticket && <input type="hidden" name="draft" value={card.ticket} />}

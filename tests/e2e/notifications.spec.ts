@@ -9,6 +9,7 @@ import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {claims, exchanges, families, items, outbox, people} from "../../src/server/db/schema";
 import {tomorrowInExchangeCalendar} from "../../src/server/messages/calendar";
+import {withNotificationCron} from "../helpers/notification-cron";
 import {openKey, skipFaceId} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
 import {startFamily} from "../helpers/start-family";
@@ -163,16 +164,16 @@ for (const language of ["en", "es"] as const) {
       const budgetRows = (await scoped((tx) => tx.select().from(outbox))).filter(({template}) => template === "budget-changed");
       expect(budgetRows.map(({personId}) => personId).sort()).toEqual([ownerId, buyerId, dependentId].sort());
 
-      await scoped((tx) => tx.update(exchanges).set({
-        listDeadline: tomorrowInExchangeCalendar(new Date()), giftDay: tomorrowInExchangeCalendar(new Date()),
-      }).where(eq(exchanges.id, exchange.id)));
-      const countBeforeCron = (await scoped((tx) => tx.select().from(outbox))).length;
-      expect((await request.get("/api/cron/notifications")).status()).toBe(401);
-      expect((await request.get("/api/cron/notifications", {headers: {authorization: "Bearer invalid"}})).status()).toBe(401);
-      expect((await scoped((tx) => tx.select().from(outbox))).length).toBe(countBeforeCron);
-      for (let index = 0; index < 2; index++) {
-        expect((await request.get("/api/cron/notifications", {headers: {authorization: `Bearer ${process.env.E2E_CRON_SECRET}`}})).status()).toBe(204);
-      }
+      await withNotificationCron(request, async (cron) => {
+        await scoped((tx) => tx.update(exchanges).set({
+          listDeadline: tomorrowInExchangeCalendar(new Date()), giftDay: tomorrowInExchangeCalendar(new Date()),
+        }).where(eq(exchanges.id, exchange.id)));
+        const countBeforeCron = (await scoped((tx) => tx.select().from(outbox))).length;
+        expect((await request.get("/api/cron/notifications")).status()).toBe(401);
+        expect((await request.get("/api/cron/notifications", {headers: {authorization: "Bearer invalid"}})).status()).toBe(401);
+        expect((await scoped((tx) => tx.select().from(outbox))).length).toBe(countBeforeCron);
+        for (let index = 0; index < 2; index++) expect((await cron()).status()).toBe(204);
+      });
       const finalRows = await scoped((tx) => tx.select().from(outbox));
       for (const template of ["list-reminder", "gift-day-reminder"]) {
         expect(finalRows.filter((row) => row.template === template).map(({personId}) => personId).sort())

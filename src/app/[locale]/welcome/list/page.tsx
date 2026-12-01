@@ -9,7 +9,7 @@ export async function generateMetadata() {
 
 export default async function WelcomeListPage(props: WelcomeProps = {}) {
   const viewer = await requireWelcomeViewer(props);
-  const assignment = viewer.borrowed ? null : await welcomeAssignment(viewer);
+  const assignment = viewer.borrowed ? null : (await welcomeAssignment(viewer)).assignment;
   return <AddStep ownerId={viewer.actingAs} personOpened={Boolean(assignment?.recipientId)}
     replace={Boolean(viewer.borrowed)} borrowedSessionId={viewer.borrowed ? viewer.sessionId : undefined} />;
 }

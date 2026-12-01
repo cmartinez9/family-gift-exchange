@@ -174,7 +174,7 @@ test("help works on Face ID, signed-in key branches, forgot PIN and locked PIN",
     await expect(page.getByRole("status").filter({hasText: "Christian"})).toHaveText("Christian has been asked. Watch your chat.");
     await capture(page, "face-id-help-sent");
     await page.goto(f.path(key.token!));
-    await expect(page.getByRole("link", {name: en.auth.openAccount, exact: true})).toBeVisible();
+    await expect(page.getByRole("link", {name: en.getIn.keyAgain.home, exact: true})).toBeVisible();
     await page.getByRole("button", {name: "Ask Christian for help", exact: true}).click();
     await expect(page.getByRole("status").filter({hasText: "Christian"})).toHaveText("Christian has been asked. Watch your chat.");
     const marta = await f.add("Marta");

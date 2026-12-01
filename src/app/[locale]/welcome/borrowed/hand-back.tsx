@@ -67,7 +67,7 @@ export function HandBack({name, owner, shown, sealed, borrowedSessionId}: {name:
   useForgetOnRestore();
   if (!closed) return (
     <Screen label={t("title")}>
-      <WelcomeSteps step={2} />
+      <WelcomeSteps step={2} borrowed />
       {failed && <div className="flex flex-col gap-3 px-edge pt-10">
         <ErrorBlock title={t("hideFailed")} />
         <Button disabled={pending} onClick={seal}>{draw("person.tryAgain")}</Button>
@@ -79,7 +79,7 @@ export function HandBack({name, owner, shown, sealed, borrowedSessionId}: {name:
       haptic("light");
       router.replace(borrowedSessionId ? `/welcome/sizes?borrowed=${borrowedSessionId}` : "/welcome/sizes");
     }}>{t("ownerHas", {owner})}</Button>}>
-      <WelcomeSteps step={3} waitingStep={shown ? undefined : 2} />
+      <WelcomeSteps step={3} waitingStep={shown ? undefined : 2} borrowed />
       <div className="flex flex-col items-center gap-3.5 px-edge pt-10 text-center">
         <h1 className="text-section">{t("backTitle")}<span className="sr-only"> {owner}</span></h1>
         <StitchedName text={owner} cell={10} knit />
