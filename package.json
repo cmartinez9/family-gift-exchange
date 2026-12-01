@@ -19,6 +19,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "pnpm db:migrate && vitest run --project integration",
     "test:e2e": "playwright test",
+    "test:e2e:changed": "tsx scripts/test-e2e-changed.ts",
     "test:all": "pnpm lint && pnpm typecheck && pnpm check:i18n && pnpm test:unit && pnpm test:integration && pnpm test:e2e",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local --import tsx scripts/migrate.ts",
