@@ -115,7 +115,10 @@ test("flushes all pending removals when closing the page before Undo expires", a
   const now = Date.now();
   await page.clock.install({time: now});
   const opened = page.waitForEvent("popup");
-  await page.evaluate((path) => { window.open(path); }, fixture.path);
+  await page.evaluate((path) => {
+    const popup = window.open(path);
+    window.addEventListener("close-removal-popup", () => popup?.close(), {once: true});
+  }, fixture.path);
   const closing = await opened;
   try {
     await closing.waitForLoadState("load");
@@ -129,9 +132,11 @@ test("flushes all pending removals when closing the page before Undo expires", a
       .from(items).where(eq(items.ownerId, fixture.path.split("/").at(-1)!)));
     expect(beforeClose).toHaveLength(2);
     expect(beforeClose.every(({archivedAt}) => archivedAt === null)).toBe(true);
-    const closed = closing.waitForEvent("close");
-    await closing.evaluate(() => window.close());
-    await closed;
+    // Ask the opener to close the popup so the execution context survives the call.
+    await Promise.all([
+      closing.waitForEvent("close"),
+      page.evaluate(() => { window.dispatchEvent(new Event("close-removal-popup")); }),
+    ]);
     try {
       await expect.poll(() => database(fixture.familyId, (tx) => tx.select({archivedAt: items.archivedAt})
         .from(items).where(eq(items.ownerId, fixture.path.split("/").at(-1)!))

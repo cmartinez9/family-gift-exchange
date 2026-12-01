@@ -22,7 +22,22 @@ for (const language of ["en", "es"] as const) {
     let familyId: string | undefined;
     const {db, close} = connectDatabase(process.env.DATABASE_URL!);
     try {
-      await page.goto(`/${language}/start`);
+      let releaseScripts!: () => void;
+      const scriptsReady = new Promise<void>((resolve) => { releaseScripts = resolve; });
+      const scripts = "**/_next/static/**/*.js";
+      await page.route(scripts, async (route) => {
+        await scriptsReady;
+        await route.continue();
+      });
+      try {
+        await page.goto(`/${language}/start`, {waitUntil: "commit"});
+        await expect(page.getByLabel(t.auth.organizerInvite, {exact: true})).toBeDisabled();
+        await expect(page.getByRole("button", {name: t.auth.continue, exact: true})).toBeDisabled();
+      } finally {
+        releaseScripts();
+      }
+      await page.waitForLoadState();
+      await page.unroute(scripts);
       // The invite step advances locally, even for a wrong code; creation validates it at the end.
       await enterInvite(page, "incorrect-organizer-invitation-4268", language);
       const title = page.getByRole("heading", {name: t.auth.familyStepTitle, exact: true});

@@ -12,6 +12,7 @@ import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {listNudges} from "../../src/server/messages/schema";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
+import {withNotificationCron} from "../helpers/notification-cron";
 
 // A previously opened draw, including two relatives with the same display name.
 async function family(browser: Browser) {
@@ -142,21 +143,23 @@ for (const language of ["en", "es"] as const) {
       await page.goto(path);
       await expect(page.getByText("Blue winter scarf", {exact: true})).toBeVisible();
       expect(await f.database.db.select().from(listNudges).where(eq(listNudges.familyId, f.familyId))).toHaveLength(0);
-      await f.database.db.delete(items).where(and(eq(items.familyId, f.familyId), eq(items.ownerId, f.ids.recipient)));
-      await page.goto(`/${language}`);
-      await page.locator("[data-pass]").click();
-      await expect(page.getByRole("heading", {name: t.draw.person.emptyTitle.replace("{name}", "Test 2"), exact: true})).toBeVisible();
-      await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true})).toBeVisible();
-      await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Test 2"), exact: true})).toHaveCount(0);
-      await expect(page.locator("[data-person-about]")).toContainText("Ring size 7");
+      const waiting = await withNotificationCron(page.request, async (cron) => {
+        await f.database.db.delete(items).where(and(eq(items.familyId, f.familyId), eq(items.ownerId, f.ids.recipient)));
+        await page.goto(`/${language}`);
+        await page.locator("[data-pass]").click();
+        await expect(page.getByRole("heading", {name: t.draw.person.emptyTitle.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+        await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+        await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Test 2"), exact: true})).toHaveCount(0);
+        await expect(page.locator("[data-person-about]")).toContainText("Ring size 7");
+        const pending = await f.database.db.select().from(listNudges).where(eq(listNudges.familyId, f.familyId));
+        expect(pending).toMatchObject([{personId: f.ids.recipient, kind: "viewed"}]);
+        expect(pending).toHaveLength(1);
+        expect((await cron()).status()).toBe(204);
+        await page.reload();
+        expect((await cron()).status()).toBe(204);
+        return pending;
+      });
       await page.screenshot({path: info.outputPath("empty-person.png"), fullPage: true});
-      const waiting = await f.database.db.select().from(listNudges).where(eq(listNudges.familyId, f.familyId));
-      expect(waiting).toMatchObject([{personId: f.ids.recipient, kind: "viewed"}]);
-      expect(waiting).toHaveLength(1);
-      const cron = () => page.request.get("/api/cron/notifications", {headers: {authorization: `Bearer ${process.env.E2E_CRON_SECRET}`}});
-      expect((await cron()).status()).toBe(204);
-      await page.reload();
-      expect((await cron()).status()).toBe(204);
       const notices = await f.database.db.select().from(outbox).where(eq(outbox.familyId, f.familyId));
       const nudges = notices.filter(({template}) => ["list-nudge", "list-sizes-nudge", "sizes-nudge"].includes(template));
       expect(nudges).toHaveLength(1);
@@ -244,6 +247,7 @@ for (const language of ["en", "es"] as const) {
         await page.goto(`/${language}/exchanges/practice`);
         await page.getByRole("button", {name: t.draw.practiceStart, exact: true}).click();
         await page.getByRole("button", {name: t.draw.drawNames, exact: true}).click();
+        await expect(page.getByRole("heading", {name: t.draw.practicePairs, exact: true})).toBeVisible();
         await page.locator('a[href*="/exchanges/practice?as="]').first().click();
         await page.waitForURL((url) => url.searchParams.has("as"));
         await expect(page.locator("[data-mode-banner]")).toHaveCount(1);

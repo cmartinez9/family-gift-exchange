@@ -265,10 +265,14 @@ test("organizer cannot infer a repaired recipient from their match, question ret
     await expect(organizer.getByRole("heading", {name: "The sealed draw passes all the rules."})).toBeVisible();
     const seenText = await organizer.getByText(/^\d of 6 have opened their person\.$/).innerText();
     const seen = Number(seenText.split(" ")[0]);
-    const oneLoop = await organizer.getByText("The draw forms one loop.", {exact: true}).count() === 1;
+    const singleLoop = organizer.getByText(en.draw.oneLoop, {exact: true});
+    await expect(singleLoop.or(organizer.getByText(en.draw.multipleLoops, {exact: true}))).toBeVisible();
+    const oneLoop = await singleLoop.isVisible();
     await capture(organizer, info, "organizer-public-proof");
     await organizer.goto(`${f.member}?answer=1`);
-    const questionRetained = await organizer.getByText("Recognizable question from D", {exact: true}).count() === 1;
+    const question = organizer.getByRole("heading", {name: "Recognizable question from D", exact: true});
+    await expect(question.or(organizer.getByText(en.draw.noIncoming, {exact: true}))).toBeVisible();
+    const questionRetained = await question.isVisible();
     const actual = new Map<string, string>();
     for (let index = 0; index < 6; index++) {
       const recipient = await open(index === 1 ? owner.page : f.devices[index].page, f.member);

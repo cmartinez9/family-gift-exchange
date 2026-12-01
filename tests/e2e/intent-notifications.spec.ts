@@ -3,6 +3,7 @@ import {expect, test, type Browser, type Page, type TestInfo} from "@playwright/
 import {and, eq, sql} from "drizzle-orm";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
+import {DURATION} from "../../src/components/ui/motion/easing";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
 import {exchanges, families, keepApart, outbox, participants, people} from "../../src/server/db/schema";
 import {createSession, digest, secret} from "../../src/server/auth/session";
@@ -11,6 +12,7 @@ import {authEvents, pinCredentials, sessionDisputes, sessions} from "../../src/s
 import {assignments, drawOpenings, drawRuleSnapshots} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {openPerson} from "../helpers/open-person";
+import {settled} from "../helpers/pin-pad";
 
 test.setTimeout(90_000);
 
@@ -257,11 +259,18 @@ test("a failed required claimer notice rolls back edits and removals with a gene
     await page.goto(`/en/lists/${f.ids[1]}`);
     await expect(card).toBeVisible();
     await expect(page.getByText(en.lists.someone, {exact: true})).toHaveCount(0);
+    const now = Date.now();
+    await page.clock.install({time: now});
+    await page.clock.pauseAt(now + 60_000);
     await card.getByRole("link", {name: en.lists.editNamedItem.replace("{title}", "Secret winter puzzle"), exact: true}).click();
+    await expect(page.getByRole("dialog", {name: en.lists.editItem})).toBeVisible();
+    await settled(page);
     const removing = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/remove"));
     await page.getByRole("button", {name: en.lists.deleteItem, exact: true}).click();
     await expect(card).toHaveCount(0);
-    await removing;
+    // End the Undo window only after the optimistic removal has been observed.
+    await Promise.all([removing, page.clock.fastForward(DURATION.toastStayUndo + 300)]);
+    await page.clock.resume();
     await expect(page.getByRole("status").filter({hasText: en.lists.feedback["could-not-save"]})).toBeVisible();
     await page.reload();
     await expect(card).toBeVisible();
