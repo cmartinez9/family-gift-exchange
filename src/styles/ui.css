@@ -402,8 +402,9 @@
   /* going to or from a pine screen, the ground here turns with the move (moving between screens, below) */
   transition: background-color var(--motion-page) var(--ease-page);
 }
-/* Share the ground's transparent light and texture. Only opacity changes inside the named
- * surface, so WebKit can composite it while the opaque base keeps its original colour transition. */
+/* Rasterize the light and leaves over the inherited, interpolating base, as the screen does.
+ * An intermediate transparent raster rounds pine's faint leaf alpha again when composited.
+ * The material opacities and the base keep their original transitions. */
 .fge-status-edge::before,
 .fge-status-edge::after,
 .fge-status-fade::before,
@@ -411,6 +412,7 @@
   content: "";
   position: absolute;
   inset: 0;
+  background-color: inherit;
   background-size: var(--wool-size);
   transition: opacity var(--motion-page) var(--ease-page);
   pointer-events: none;
