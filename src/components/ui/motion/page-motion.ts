@@ -8,8 +8,8 @@ import {DURATION} from "./easing";
  * Screen moves: choreography and reduced-motion policy live in design/DESIGN.md#motion.
  *
  * The move is written on <html> as data-move when the person asks for it (a tap, a submit, a gesture), so
- * it survives however long the server takes; ui.css draws each move from it. It is cleared once the new
- * screen has arrived and its motion has played.
+ * it survives however long the server takes; ui.css draws each move from it. Form integration lives in
+ * docs/architecture.md#design-system.
  */
 export type PageMove = "push" | "back" | "open" | "close" | "swipe" | "step" | "step-back" | "tab" | "fade" | "none";
 
