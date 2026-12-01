@@ -214,10 +214,10 @@ test.describe("the design gallery", () => {
     await expect(page.getByRole("heading", {level: 1, name: "The design system"})).toBeVisible();
   });
 
-  test("long recipient names fit the pass and its open control still works on narrow phones", async ({page}, info) => {
-    test.setTimeout(60_000);
-    await page.emulateMedia({reducedMotion: "reduce"});
-    for (const width of [195, 300, 320, 390, 412]) {
+  // Each width gets a fresh page: never resize while the previous navigation is still painting.
+  for (const width of [195, 300, 320, 390, 412]) {
+    test(`long recipient names fit the pass and its open control works at ${width}px`, async ({page}, info) => {
+      await page.emulateMedia({reducedMotion: "reduce"});
       await page.setViewportSize({width, height: 844});
       await open(page);
       await page.evaluate(() => document.fonts.ready);
@@ -244,11 +244,10 @@ test.describe("the design gallery", () => {
       else expect(layout.name.bottom).toBeLessThanOrEqual(layout.disc.top);
       // Use the visible chevron, rather than forcing a click through an overlapping name.
       await pass.locator(".size-12").tap();
-      await expect(page).toHaveURL(/\/dev\/design\/push$/);
+      await page.waitForURL(/\/dev\/design\/push$/);
       await expect(page.getByRole("heading", {name: "A pushed page"})).toBeVisible();
-      await page.goto("about:blank");
-    }
-  });
+    });
+  }
 
   for (const width of [320, 390]) {
     test(`keeps the gallery within a ${width}px phone viewport`, async ({page}) => {

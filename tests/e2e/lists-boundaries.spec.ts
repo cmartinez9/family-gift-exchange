@@ -195,6 +195,7 @@ test("saves the 301st wishlist item and restricts the single budget to the organ
 });
 
 test("lets a switched helper edit a relative's list while other members can only view and claim", async ({page, browser}) => {
+  test.slow(); // Create two families and exercise helper, member, and outsider devices.
   const familyId = await createFamily(page);
   const contexts: BrowserContext[] = [];
   let otherFamilyId: string | undefined;

@@ -39,6 +39,7 @@ function disclosure(page: Page, name: string) {
 }
 
 test("runs a private practice season through the browser", async ({page, browser}, info) => {
+  test.slow(); // A complete season includes setup, two-way questions, a roster repair, and closing.
   await page.emulateMedia({reducedMotion: "reduce"});
   const family = await newOrganizer(page);
   const visitor = await browser.newContext({ignoreHTTPSErrors: true});

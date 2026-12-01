@@ -40,6 +40,8 @@ export async function startFamily(page: Page, {familyName, name, pin, language =
   await typePin(page, pin);
   await expect(page.getByRole("heading", {name: t.getIn.pin.againTitle, exact: true})).toBeVisible();
   await typePin(page, pin);
+  // Creating the family includes a server action and a redirect, which can outlast an assertion on CI WebKit.
+  await page.waitForURL(`/${language}/face-id?setup=1`);
   await expect(page.getByRole("heading", {name: t.getIn.face.title, exact: true})).toBeVisible();
   const session = (await page.context().cookies()).find(({name: cookie}) => cookie === "__Host-fge-session");
   expect(session, "creating the family signs the organizer in").toBeTruthy();

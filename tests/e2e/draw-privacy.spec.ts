@@ -42,6 +42,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
 
 for (const locale of ["en", "es"] as const) {
   test(`${locale}: draw goes directly to a private seal and remains private on revisit and member preview`, async ({page}, info) => {
+    test.slow(); // Setup, the 6.5-second privacy observation, and revisits run in one browser flow.
     const messages = locale === "en" ? en : es;
     // Exercise the ordinary-motion path that previously played the ceremony,
     // as well as the reduced-motion path and an organizer who is sitting out.

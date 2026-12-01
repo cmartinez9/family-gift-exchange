@@ -198,6 +198,7 @@ for (const language of ["en", "es"] as const) {
     });
 
     test("exchange rooms name the hub and roster and unwind through Exchanges to You", async ({context, baseURL}) => {
+      test.slow(); // The full round trip includes screenshots and repeated page transitions.
       await fixture.signIn(context, baseURL!, "Holly");
       const hub = `/exchanges/${fixture.exchangeId}/manage`;
       await page.goto(path());

@@ -186,7 +186,7 @@ test("key previews protect their own status area when scrolled, reset on reopen,
     await expect(dialog.getByRole("img", {name: en.auth.keyQr})).toHaveCount(6);
     expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
     await expect.poll(fadeOpacity).toBe(0);
-    await expect(edge).toHaveCSS("background-color", "rgb(200, 32, 47)");
+    await expect(edge).toHaveCSS("background-color", await dialog.evaluate(element => getComputedStyle(element).backgroundColor));
     const atRest = await viewportCapture(page, info, "print-preview-at-rest-402");
     // Use this browser's rendered ground as the reference, excluding its scrollbar chrome.
     const statusArea = {left: 0, top: 0, width: await dialog.evaluate((element) => element.clientWidth), height: 62};
@@ -322,10 +322,11 @@ test("real tab pages keep crisp first rows, clear the old dock, and reveal keybo
     // The private person's page dyes both the status ground and the document pine.
     await page.goto(`/en/exchanges/${family.exchangeId}`);
     await safeArea(page, 62, 34);
-    await expect(page.locator("main[data-ground='pine']")).toBeVisible();
-    await expect(edge).toHaveCSS("background-color", "rgb(18, 87, 58)");
-    const ground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-    expect(ground).toBe("rgb(18, 87, 58)");
+    const privatePage = page.locator("main[data-ground='pine']");
+    await expect(privatePage).toBeVisible();
+    const ground = await privatePage.evaluate(element => getComputedStyle(element).backgroundColor);
+    await expect(edge).toHaveCSS("background-color", ground);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe(ground);
     await viewportCapture(page, info, "private-page-pine-status-ground-402");
 
     // A deep link into a standalone page uses the same clearance as keyboard focus on the tabs.

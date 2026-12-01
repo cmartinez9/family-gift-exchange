@@ -252,6 +252,7 @@ test("an opening on your own phone before a sign-out stays yours; another phone'
 });
 
 test("organizer cannot infer a repaired recipient from their match, question retention, opened count, and loop proof", async ({browser}, info) => {
+  test.slow(); // Open and revisit six people's private reveals across separate devices.
   const f = await fixture(browser, 6, 4);
   try {
     for (const device of f.devices) await open(device.page, f.member);
@@ -734,6 +735,7 @@ test(`${locale}: says so before a late join whose only change would let someone 
 }
 
 test("Elena adds Pablo to the QA family without losing Marco or violating the house and helper rules", async ({browser}, info) => {
+  test.slow(); // Reveal all eight matches, including the helper handoff, in the same flow.
   const f = await fixture(browser, 7);
   try {
     const names = ["Elena", "Marco", "Sofia", "Lucia", "Diego", "Tomás", "Rosa"];
