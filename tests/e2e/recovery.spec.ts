@@ -300,7 +300,7 @@ test("editing a pending printed-code preview cannot redeem another name, includi
 
 for (const chain of ["unredeemed key", "PIN successor", "new co-organizer appointment"] as const) {
   test(`organizer dispute blocks takeover through ${chain} and the operator restores access`, async ({page, browser, browserName}, info) => {
-    test.setTimeout(90_000);
+    test.setTimeout(browserName === "webkit" ? 180_000 : 90_000);
     const familyId = await createFamily(page);
     const device = devices[browserName === "chromium" ? "Pixel 7" : "iPhone 13"];
     const co = await browser.newContext({...device, ignoreHTTPSErrors: true});

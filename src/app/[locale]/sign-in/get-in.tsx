@@ -519,7 +519,8 @@ export function CodeEntry({familyId, backHref, sender, organizer, names}: {
       <PageTitle title={t("title")} lead={t("lead")} />
       <form className="flex flex-col gap-3 px-edge pt-6" onSubmit={(event) => {
         event.preventDefault();
-        const submitted = code;
+        // A person can type into the server-rendered field before React hydrates it.
+        const submitted = String(new FormData(event.currentTarget).get("code")).trim().toUpperCase();
         const request = ++version.current;
         start(async () => {
           const response = await tryAuthAction(() => previewCode(familyId, submitted));

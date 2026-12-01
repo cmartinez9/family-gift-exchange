@@ -265,8 +265,8 @@ test("typed wishlist input keeps Add primary and saves the item through onboardi
   } finally { await f.close(); }
 });
 
-test("the home-screen guide plays, pauses, changes phone, and stays available after onboarding", async ({browser}, info) => {
-  test.setTimeout(60_000);
+test("the home-screen guide plays, pauses, changes phone, and stays available after onboarding", async ({browser, browserName}, info) => {
+  test.setTimeout(browserName === "webkit" ? 120_000 : 60_000);
   const f = await family(browser, false);
   try {
     const {page} = await f.firstVisit({

@@ -26,6 +26,8 @@
   background-color: var(--ground-top);
   background-image: var(--wool);
   background-size: var(--wool-size);
+  /* Reuse the viewport paint when a captured screen moves or changes opacity. */
+  will-change: transform;
 }
 :is(main, dialog).fge-ground::before { content: ""; }
 @media print {
@@ -94,7 +96,6 @@
   position: absolute;
   inset: -24px 0 0;
   z-index: -1;
-  clip-path: inset(0);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 24px);
   pointer-events: none;
@@ -103,6 +104,7 @@
 @media (max-width: 299px) {
   .fge-actions-ground {
     inset: 0;
+    clip-path: inset(0);
     -webkit-mask-image: none;
     mask-image: none;
   }
@@ -127,6 +129,7 @@
   background-color: var(--ground-top);
   background-image: var(--wool);
   background-size: var(--wool-size);
+  will-change: transform;
   pointer-events: none;
 }
 .fge-home-header[data-scroll-away]::before {
@@ -410,6 +413,7 @@
   inset: 0;
   background-size: var(--wool-size);
   transition: opacity var(--motion-page) var(--ease-page);
+  pointer-events: none;
 }
 .fge-status-edge::before,
 .fge-status-fade::before {
@@ -421,17 +425,20 @@
   background-image: var(--wool-pine);
   opacity: var(--ground-pine);
 }
-/* Keep the tile's origin at y=0 rather than shifting a fractional-height repeat. */
+/* Paint from the viewport origin, including while the small viewport resizes. The mask
+ * supplies the fade's clipping; an extra clip-path would create another captured surface. */
 .fge-status-fade::before,
 .fge-status-fade::after {
-  top: calc(-1 * var(--safe-top));
+  position: fixed;
+  top: 0;
+  bottom: auto;
+  height: calc(var(--safe-top) + var(--status-fade));
 }
 .fge-status-fade {
   background-color: var(--ground-top);
   position: absolute;
   inset: 100% 0 auto;
   height: var(--status-fade);
-  clip-path: inset(0);
   -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
   mask-image: linear-gradient(to bottom, #000, transparent);
   opacity: 0;
