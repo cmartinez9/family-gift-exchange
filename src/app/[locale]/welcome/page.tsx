@@ -11,9 +11,8 @@ import {welcomeAssignment} from "./assignment";
 import {PersonLater, WelcomePerson} from "./person-step";
 
 /**
- * Step 2, Your person. With names drawn it is the reveal, and once the name is knitted the one button goes on
- * to Your sizes; coming back after opening shows the name again. Before the draw it says the person comes later
- * and how you will hear. Every way leads on to Your sizes; the person's own page waits on Home.
+ * Keep the reveal inside onboarding instead of opening the person's page.
+ * See README.md#join-and-return for person-step availability and continuation.
  */
 export default async function WelcomePage() {
   const viewer = await requireViewer();

@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 import {expect, test, type Browser, type BrowserContextOptions, type Page} from "@playwright/test";
 import {eq} from "drizzle-orm";
 import en from "../../messages/en.json" with {type: "json"};
+import es from "../../messages/es.json" with {type: "json"};
 import {issueKey} from "../../src/server/auth/access";
 import {hashPin} from "../../src/server/auth/pin";
 import {pinCredentials} from "../../src/server/auth/schema";
@@ -319,3 +320,58 @@ test("the home-screen guide plays, pauses, changes phone, and stays available af
     }
   } finally { await f.close(); }
 });
+
+for (const language of ["en", "es"] as const) {
+  test(`extra sizes return to the guided flow and reach the home-screen step in ${language}`, async ({browser}, info) => {
+    const f = await family(browser, false);
+    const words = language === "en" ? en : es;
+    try {
+      const {page} = await f.firstVisit({viewport: {width: 320, height: 568}, reducedMotion: "reduce"});
+      await page.goto(`/${language}/welcome/sizes`);
+      for (const label of [words.getIn.sizes.more, words.getIn.sizes.waistLength]) {
+        await page.getByRole("link", {name: label, exact: true}).click();
+        await expect(page).toHaveURL(new RegExp(`/${language}/welcome/sizes/more$`));
+        await expect(page.getByRole("heading", {name: words.lists.profile, exact: true})).toBeVisible();
+        const back = page.getByRole("link", {name: `${words.ui.back} ${words.getIn.sizes.title}`, exact: true});
+        await expect(back).toBeVisible();
+        if (label === words.getIn.sizes.more) {
+          await page.getByRole("button", {name: words.lists.waistAndLength, exact: true}).click();
+          await page.getByLabel(words.lists.size.waist, {exact: true}).fill("32");
+          await page.getByLabel(words.lists.size.waist, {exact: true}).blur();
+          await expect(page.getByRole("status").filter({hasText: words.lists.saved})).toBeVisible();
+        } else {
+          await expect(page.getByLabel(words.lists.size.waist, {exact: true})).toHaveValue("32");
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settled(page);
+        await page.screenshot({path: info.outputPath(`extra-sizes-${label === words.getIn.sizes.more ? "more" : "waist"}.png`)});
+        await back.click();
+        await expect(page).toHaveURL(new RegExp(`/${language}/welcome/sizes$`));
+        await expect(page.getByRole("heading", {name: words.getIn.sizes.title, exact: true})).toBeVisible();
+      }
+      await page.getByRole("button", {name: words.getIn.sizes.next, exact: true}).click();
+      await expect(page.getByRole("heading", {name: words.getIn.add.title, exact: true})).toBeVisible();
+      await page.getByRole("link", {name: words.getIn.add.nextHomeScreen, exact: true}).click();
+      await expect(page.getByRole("heading", {name: words.getIn.homeStep.title, exact: true})).toBeVisible();
+      await settled(page);
+      await page.screenshot({path: info.outputPath("home-screen-after-extra-sizes.png"), fullPage: true});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.getByRole("button", {name: words.homeScreenGuide.pause, exact: true}).click();
+      for (const step of [1, 2, 3]) {
+        const button = page.getByRole("button", {name: words.homeScreenGuide.showStep.replace("{step}", String(step)), exact: true});
+        await button.click();
+        await expect(page.getByRole("list", {name: words.homeScreenGuide.steps}).locator('[aria-current="step"]')).toHaveCount(1);
+      }
+      await settled(page);
+      await page.screenshot({path: info.outputPath("small-phone-guide-controls.png")});
+      await page.getByRole("link", {name: words.getIn.sizes.skip, exact: true}).click();
+      await expect(page.getByText(words.getIn.done.sizes, {exact: true})).toBeVisible();
+      await expect(page.getByText(words.getIn.done.listLater, {exact: true})).toBeVisible();
+      await page.getByRole("link", {name: words.getIn.done.home, exact: true}).click();
+      await page.getByRole("link", {name: words.ui.tabs.list, exact: true}).click();
+      await page.locator('a[href$="/profile"]').click();
+      await expect(page).toHaveURL(new RegExp(`/${language}/lists/[^/]+/profile$`));
+      await expect(page.getByLabel(words.lists.size.waist, {exact: true})).toHaveValue("32");
+    } finally { await f.close(); }
+  });
+}
