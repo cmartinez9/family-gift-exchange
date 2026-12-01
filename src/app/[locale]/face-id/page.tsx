@@ -22,6 +22,6 @@ export default async function FaceIdPage({searchParams}: {searchParams: Promise<
   // the organizer goes on to set up the family; a new member goes on to onboarding, straight to its sizes when
   // there is no person to open yet, so the next step arrives without an empty screen between
   const next = search.setup === "1" && viewer.isOrganizer ? await setupStart(viewer)
-    : welcome ? (await welcomeAssignment(viewer) ? "/welcome" : "/welcome/sizes") : "/account";
+    : welcome ? ((await welcomeAssignment(viewer)).assignment ? "/welcome" : "/welcome/sizes") : "/account";
   return <FaceIdOffer next={next} steps={welcome} help={<SignInHelp familyId={viewer.familyId} personId={viewer.personId} />} />;
 }

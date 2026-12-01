@@ -695,7 +695,7 @@ body:not(:has(main[data-screen="tab"])) .fge-tabbar {
   transform: translateY(var(--hs-rise));
 }
 .fge-hs-finger {
-  transition: transform var(--motion-home-screen-guide-move) var(--ease-back), opacity 200ms var(--ease-interface);
+  transition: transform var(--motion-home-screen-guide-move) var(--ease-page), opacity 200ms var(--ease-interface);
 }
 .fge-hs-finger[data-on="false"] {
   opacity: 0;

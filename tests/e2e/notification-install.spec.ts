@@ -18,6 +18,10 @@ for (const locale of ["en", "es"] as const) {
     await expect(own).toBeVisible();
     const demo = page.getByRole("dialog").getByRole("img", {name: browserName === "chromium" ? guide.demoAndroid : guide.demoIphone, exact: true});
     await expect(demo).toBeVisible();
+    const finger = demo.locator(".fge-hs-finger");
+    await expect(finger).toHaveCSS("transition-property", "transform, opacity");
+    await expect(finger).toHaveCSS("transition-duration", "0.56s, 0.2s");
+    await expect(finger).toHaveCSS("transition-timing-function", "cubic-bezier(0.32, 0.72, 0, 1), cubic-bezier(0.2, 0.8, 0.2, 1)");
     await page.getByRole("button", {name: guide.pause, exact: true}).click();
     const steps = browserName === "chromium"
       ? [guide.androidStep1, guide.androidStep2, guide.androidStep3]
