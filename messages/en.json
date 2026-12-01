@@ -17,19 +17,6 @@
     "installButton": "Show me how",
     "installDismiss": "Not now",
     "installDismissed": "Okay. It’s in Settings any time.",
-    "iphoneTitle": "On your iPhone",
-    "androidTitle": "On your Android phone",
-    "inAppWarning": "Opened inside WhatsApp? Tap ··· at the top, then “Open in Safari” first.",
-    "iphoneStep1": "Tap Share. On newer iPhones it is under the ··· button.",
-    "iphoneStep2": "Tap “Add to Home Screen”.",
-    "iphoneStep3": "Tap “Add”. Look for the red sweater.",
-    "androidStep1": "Tap ⋮ at the top right of Chrome.",
-    "androidStep2": "Tap “Add to Home screen” or “Install app”.",
-    "androidStep3": "Tap “Install”. Look for the red sweater.",
-    "installAfter": "The icon opens straight to Face ID or your PIN.",
-    "gotIt": "Got it",
-    "haveAndroid": "I have an Android phone",
-    "haveIphone": "I have an iPhone",
     "youHelp": "You help {name}",
     "offline": "No connection. You can still look around.",
     "backOnline": "You’re back online.",
@@ -43,6 +30,51 @@
     "keysTitle": "{count, plural, one {{name}’s key isn’t sent yet} other {# keys aren’t sent yet}}",
     "keysLead": "Names are drawn. Each person opens their own key.",
     "keysButton": "Send keys"
+  },
+  "homeScreenGuide": {
+    "iphoneTitle": "On your iPhone",
+    "androidTitle": "On your Android phone",
+    "steps": "Steps",
+    "iphoneStep1": "In Safari, tap ··· at the bottom right, then Share. If you see Share in the bar, tap it.",
+    "iphoneStep2": "Scroll down and tap “Add to Home Screen”.",
+    "iphoneStep3": "Leave “Open as Web App” on, and tap “Add”. Then look for the gift on green on your home screen.",
+    "androidStep1": "In Chrome, tap ⋮ at the top right.",
+    "androidStep2": "Tap “Add to home screen”.",
+    "androidStep3": "Tap “Install”. Then look for the gift on green on your home screen.",
+    "demoIphone": "A drawing of an iPhone showing the three steps, one tap at a time",
+    "demoAndroid": "A drawing of an Android phone showing the three steps, one tap at a time",
+    "pause": "Pause the drawing",
+    "play": "Play the drawing",
+    "haveAndroid": "I have an Android phone",
+    "haveIphone": "I have an iPhone",
+    "notSafari": "Not in Safari?",
+    "notChrome": "Not in Chrome?",
+    "inAppTitleSafari": "Open it in Safari first",
+    "inAppTitleChrome": "Open it in Chrome first",
+    "inAppLeadSafari": "Apps like WhatsApp open links in their own browser, which can't add to the home screen. Copy the link, paste it in Safari, and sign in with your PIN. Then follow these steps.",
+    "inAppLeadChrome": "Apps like WhatsApp open links in their own browser, which can't add to the home screen. Copy the link, paste it in Chrome, and sign in with your PIN. Then follow these steps.",
+    "copy": "Copy the link",
+    "copiedSafari": "Copied. Now open Safari and paste it.",
+    "copiedChrome": "Copied. Now open Chrome and paste it.",
+    "copyFailed": "Couldn't copy. Type {address} in your browser.",
+    "gotIt": "Got it",
+    "draw": {
+      "share": "Share",
+      "bookmark": "Add Bookmark",
+      "find": "Find on Page",
+      "copy": "Copy",
+      "addHome": "Add to Home Screen",
+      "webApp": "Open as Web App",
+      "add": "Add",
+      "cancel": "Cancel",
+      "newTab": "New tab",
+      "bookmarks": "Bookmarks",
+      "addHomeAndroid": "Add to home screen",
+      "install": "Install",
+      "installTitle": "Install app",
+      "appName": "Gift Exchange"
+    },
+    "showStep": "Show step {step}"
   },
   "ui": {
     "tabs": {
@@ -510,22 +542,7 @@
       "body": "You have a new notification."
     },
     "install": {
-      "prompt": "Put this on your home screen? Show me how",
-      "iphoneShare": "Tap Share. On newer iPhones it is under the ••• button.",
-      "iphoneAdd": "Tap “Add to Home Screen”.",
-      "androidMenu": "Tap ⋮ at the top right.",
-      "androidAdd": "Tap “Add to home screen” or “Install app”.",
-      "iphoneTitle": "On your iPhone",
-      "androidTitle": "On your Android phone",
-      "iphoneInApp": "Opened inside WhatsApp? Tap ••• at the top, then “Open in Safari” first.",
-      "androidInApp": "Opened inside WhatsApp? Tap ⋮ at the top, then “Open in Chrome” first.",
-      "steps": "Steps",
-      "iphoneDone": "Tap “Add”. Look for the gift on a green background.",
-      "androidDone": "Tap “Install” or “Add”. Look for the gift on a green background.",
-      "opens": "The icon opens straight to Face ID or your PIN.",
-      "gotIt": "Got it",
-      "haveAndroid": "I have an Android phone",
-      "haveIphone": "I have an iPhone"
+      "prompt": "Put this on your home screen? Show me how"
     },
     "groupChat": {
       "wishlists": "Come add your wishlist for our gift exchange! {address}",
@@ -979,7 +996,8 @@
       "signIn": "Sign in",
       "person": "Your person",
       "sizes": "Your sizes",
-      "list": "Your list"
+      "list": "Your list",
+      "homeScreen": "Home screen"
     },
     "hello": {
       "hi": "HI",
@@ -1151,8 +1169,8 @@
       }
     },
     "add": {
-      "title": "Add one thing you'd like",
-      "lead": "Just one for now. You can add more any time.",
+      "title": "Something you’d like?",
+      "lead": "A few words is enough. Add more any time, or skip this for now.",
       "what": "What would you like?",
       "placeholder": "A few words is fine",
       "add": "Add to my list",
@@ -1165,10 +1183,12 @@
       "photoTitle": "What is it?",
       "photoPlaceholder": "A few words about the photo",
       "photoChange": "Take another photo",
-      "photoAlt": "Your photo"
+      "photoAlt": "Your photo",
+      "nextHomeScreen": "Next: home screen",
+      "nextAllSet": "Next: all set"
     },
     "paste": {
-      "lead": "Copy the link from a store app or website, then paste it here. Just one for now.",
+      "lead": "Got something in mind? Paste a link from a store’s app or website. No rush: you can add things any time.",
       "field": "Link to the gift",
       "placeholder": "Paste it here",
       "yourself": "Or write it in yourself",
@@ -1178,7 +1198,6 @@
       "wait": "This takes a few seconds.",
       "note": "Some stores won't share a picture. Then you can add a photo yourself.",
       "waiting": "Waiting for {store}…",
-      "first": "Paste a link first",
       "noteField": "Add a note: size, color",
       "failed": "That link didn't open",
       "failedSub": "Check it, or write a few words instead."
@@ -1194,7 +1213,9 @@
       "list": "{count, plural, one {# thing} other {# things}} on your list",
       "listSub": "Add more any time",
       "listLater": "Your list: later, from Home",
-      "home": "Go to Home"
+      "home": "Go to Home",
+      "homeScreen": "It’s on your home screen",
+      "homeScreenLater": "Home screen: later, from You"
     },
     "you": {
       "home": "Home",
@@ -1339,6 +1360,25 @@
       "title": "Language",
       "en": "English",
       "es": "Español"
+    },
+    "person": {
+      "next": "Next: your sizes"
+    },
+    "later": {
+      "title": "Your person comes later",
+      "lead": "Names aren't drawn yet.",
+      "leadOrganizer": "{organizer} hasn't drawn names yet.",
+      "when": "When names are drawn, you'll get a notice in the app, and Home will show who you're giving to. Only you will see it.",
+      "lockScreen": "With the app on your home screen, notices can reach your lock screen too. That's the last step."
+    },
+    "homeStep": {
+      "title": "Put it on your home screen",
+      "lead": "It opens like an app, one tap away.",
+      "added": "I added it"
+    },
+    "keyAgain": {
+      "lead": "This key was already opened on this phone, so you are signed in. Your person, your list and the rest are on Home.",
+      "home": "Go to Home"
     }
   },
   "helping": {

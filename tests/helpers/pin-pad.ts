@@ -27,11 +27,19 @@ export async function openKey(page: Page, url: string, pin: string, language: La
   await expect(page.getByRole("heading", {name: t.face.title})).toBeVisible();
 }
 
-/** "Not now" on the Face ID offer, waiting for the next screen so a following navigation is not cut short. */
+/**
+ * "Not now" on the Face ID offer, then on past onboarding's person step before names are drawn ("Your person
+ * comes later"), landing on Your sizes, so a following navigation is not cut short.
+ */
 export async function skipFaceId(page: Page, language: Language = "en") {
-  await page.getByRole("link", {name: (language === "en" ? en : es).auth.notNow}).click();
-  // onboarding's /welcome redirects on to its first step: wait for where the person lands
-  await page.waitForURL((url) => !/\/(face-id|welcome)$/.test(url.pathname));
+  const t = language === "en" ? en : es;
+  await page.getByRole("link", {name: t.auth.notNow}).click();
+  await page.waitForURL((url) => !/\/face-id$/.test(url.pathname));
+  if (/\/welcome$/.test(new URL(page.url()).pathname)) {
+    await expect(page.getByRole("heading", {name: t.getIn.later.title, exact: true})).toBeVisible();
+    await page.getByRole("link", {name: t.getIn.person.next, exact: true}).click();
+    await page.waitForURL((url) => /\/welcome\/sizes$/.test(url.pathname));
+  }
   await page.waitForLoadState();
 }
 

@@ -98,7 +98,7 @@ for (const locale of ["en", "es"] as const) {
       await member.page.goto(`/${locale}/welcome`);
       expect(await openPerson(member.page)).toBe("Person C");
       await capture(member.page, info, `${locale}-onboarding-person`);
-      await member.page.getByRole("link", {name: messages.getIn.sizes.title, exact: true}).click();
+      await member.page.getByRole("link", {name: messages.getIn.person.next, exact: true}).click();
       await expect(member.page).toHaveURL(new RegExp(`/${locale}/welcome/sizes$`));
       await expect(member.page.getByRole("heading", {name: messages.getIn.sizes.title, exact: true})).toBeVisible();
     } finally { await f.close(); }

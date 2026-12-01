@@ -128,7 +128,7 @@ it.each([
 ] as const)("retains the ordinary viewer's opened match status on the %s step", async (_name, page) => {
   server.borrowedCookie = undefined;
   server.findViewer.mockResolvedValue(owner);
-  server.welcomeAssignment.mockResolvedValue({recipientId: "beto", version: 1});
+  server.welcomeAssignment.mockResolvedValue({status: "ready", assignment: {recipientId: "beto", version: 1}});
   const screen = await page();
   expect(screen.props).toMatchObject({ownerId: owner.personId, personOpened: true,
     replace: false, borrowedSessionId: undefined});

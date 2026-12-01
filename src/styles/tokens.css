@@ -198,6 +198,8 @@
   --motion-tag-drop: 70px;
   --motion-tag-lift: 320ms;
   --motion-reduced-motion: 160ms;
+  /* the home-screen guide: the finger's glide to each tap; each scene's hold lives with the drawing (home-screen-demo.tsx) */
+  --motion-home-screen-guide-move: 560ms;
 
   /* Safe areas, used by the shell */
   --safe-top: env(safe-area-inset-top, 0px);

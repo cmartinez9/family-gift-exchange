@@ -162,9 +162,7 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
             ))}
           </ul>
         </Card>
-        <Card flush className="px-[18px] py-0.5">
-          <HomeScreenHelp className="ml-0 text-ink" />
-        </Card>
+        <HomeScreenHelp className="ml-0 text-ink" familyId={viewer.familyId} card />
       </KnitIn>
     </Screen>
   );

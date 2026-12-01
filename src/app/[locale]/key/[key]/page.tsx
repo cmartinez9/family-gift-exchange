@@ -119,13 +119,14 @@ export default async function KeyPage({params}: {params: Promise<{key: string}>}
 
   const view = {...entry, usedAt: entry.usedAt?.toISOString() ?? null};
   if (entry.usedAt && viewer) {
-    // already yours, on this phone
+    // already yours, on this phone: reopening the key mid-onboarding or later, everything waits on Home
+    const again = await getTranslations("getIn.keyAgain");
     return (
       <Screen actions={<>
-        <ButtonLink href="/account" transition="push">{auth("openAccount")}</ButtonLink>
+        <ButtonLink href="/" icon="home">{again("home")}</ButtonLink>
         {help}
       </>}>
-        <PageTitle title={auth("yourKey")} lead={auth("feedback.usedKey")} className="pt-10" />
+        <PageTitle title={auth("yourKey")} lead={again("lead")} className="pt-10" />
       </Screen>
     );
   }

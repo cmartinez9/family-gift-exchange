@@ -99,7 +99,9 @@ it("hands the phone back with nothing of the person on screen, then goes on to t
 });
 
 it("keeps every onboarding step out of the history on a borrowed phone", async () => {
-  await render(<SizesStep ownerId="rosa" initial={{noClothes: false, sizes: {}}} profileHref="/profile" replace />);
+  await render(<SizesStep personStepAvailable ownerId="rosa" initial={{noClothes: false, sizes: {}}} profileHref="/profile" replace />);
+  expect(container.querySelector("[data-back-row]")).toBeNull();
+  expect(container.querySelector("[data-edge-swipe]")).toBeNull();
   await click(en.getIn.sizes.next);
   expect(router.replace).toHaveBeenCalledWith("/welcome/list");
   expect(router.push).not.toHaveBeenCalled();
@@ -156,7 +158,7 @@ it("clears the displayed person once an expired borrowed session is safely close
 });
 
 it("keeps More sizes in the borrowed onboarding flow", async () => {
-  await render(<SizesStep ownerId="rosa" initial={{noClothes: false, sizes: {}}} profileHref="/welcome/sizes/more" replace />);
+  await render(<SizesStep personStepAvailable ownerId="rosa" initial={{noClothes: false, sizes: {}}} profileHref="/welcome/sizes/more" replace />);
   const links = [...container.querySelectorAll("a")];
   const more = links.find((link) => link.textContent === en.getIn.sizes.more);
   expect(more?.getAttribute("href")).toBe("/welcome/sizes/more");
@@ -192,7 +194,7 @@ it("preserves the borrowed session identity in onboarding links", async () => {
   await render(<HandBack name="Rosa" owner="Ana" shown sealed borrowedSessionId="borrowed-rosa" />);
   await click("Ana has the phone");
   expect(router.replace).toHaveBeenCalledWith("/welcome/sizes?borrowed=borrowed-rosa");
-  await render(<SizesStep ownerId="rosa" initial={{noClothes: false, sizes: {}}}
+  await render(<SizesStep personStepAvailable ownerId="rosa" initial={{noClothes: false, sizes: {}}}
     profileHref="/welcome/sizes/more?borrowed=borrowed-rosa" replace borrowedSessionId="borrowed-rosa" />);
   await click(en.getIn.sizes.next);
   expect(router.replace).toHaveBeenCalledWith("/welcome/list?borrowed=borrowed-rosa");

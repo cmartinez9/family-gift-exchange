@@ -2,13 +2,13 @@
 
 import {useState, useSyncExternalStore} from "react";
 import {useTranslations} from "next-intl";
-import {Button, IconButton, TextButton} from "@/components/ui/button";
+import {HomeScreenSheet} from "@/components/home-screen/home-screen-sheet";
+import {isStandalone} from "@/components/home-screen/install-state";
+import {Button, IconButton} from "@/components/ui/button";
 import {Card, stackRow, stackWords} from "@/components/ui/card";
 import {cn} from "@/components/ui/cn";
-import {Icon} from "@/components/ui/icon";
 import {KnitMotif} from "@/components/ui/knit/knit-motif";
 import {haptic} from "@/components/ui/motion/haptic";
-import {Sheet} from "@/components/ui/sheet";
 import {toast} from "@/components/ui/toast";
 
 const DISMISSED = "fge-install-dismissed";
@@ -49,31 +49,18 @@ function setDismissed(on: boolean) {
 
 /** Hidden once the app is on the home screen, or once you said "not now". */
 function hidden() {
-  const standalone = window.matchMedia("(display-mode: standalone)").matches
-    || (navigator as Navigator & {standalone?: boolean}).standalone === true;
-  return standalone || readDismissed();
+  return isStandalone() || readDismissed();
 }
-
-type Phone = "iphone" | "android";
 
 /**
  * "Put it on your home screen": the gold next step on Home until the app is installed. "Show me how"
- * opens the steps for this phone; the cross puts the card away with Undo ("It's in Settings any time").
+ * opens the animated guide for this phone; the cross puts the card away with Undo ("It's in Settings any time").
  */
-export function InstallCard() {
+export function InstallCard({familyId}: {familyId?: string}) {
   const t = useTranslations("homeScreen");
-  const ui = useTranslations("ui");
   const isHidden = useSyncExternalStore(subscribe, hidden, () => true);
   const [open, setOpen] = useState(false);
-  const [phone, setPhone] = useState<Phone | null>(null);
   if (isHidden) return null;
-
-  const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
-  const shown: Phone = phone ?? (/Android/i.test(agent) ? "android" : "iphone");
-  const inApp = /WhatsApp|FBAN|FBAV|Instagram/i.test(agent);
-  const steps = shown === "iphone"
-    ? [["iphoneStep1", "share"], ["iphoneStep2", "plussq"], ["iphoneStep3", null]] as const
-    : [["androidStep1", "dots"], ["androidStep2", "plussq"], ["androidStep3", null]] as const;
 
   return (
     <>
@@ -97,36 +84,7 @@ export function InstallCard() {
           setOpen(true);
         }}>{t("installButton")}</Button>
       </Card>
-      <Sheet open={open} onClose={() => setOpen(false)} title={shown === "iphone" ? t("iphoneTitle") : t("androidTitle")} closeLabel={ui("close")}>
-        {inApp && shown === "iphone" && (
-          <p className={cn("flex items-start gap-3 rounded-[28px] bg-gold px-5 py-4 text-body font-semibold max-[299px]:px-3", stackRow)}>
-            <Icon name="alert" size={24} strokeWidth={2.4} className="mt-0.5" />
-            <span className={stackWords}>{t("inAppWarning")}</span>
-          </p>
-        )}
-        <ol className="flex flex-col gap-3.5">
-          {steps.map(([key, icon], index) => (
-            <li key={key} className={cn("flex min-h-12 items-center gap-4", stackRow)}>
-              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sweater-red text-body-strong text-snow-white">
-                {index + 1}
-              </span>
-              <p className={cn("min-w-0 flex-1 text-body", stackWords)}>{t(key)}</p>
-              {icon
-                ? <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-card-track text-[#0A6CDB]"><Icon name={icon} size={24} /></span>
-                : (
-                  <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-app-icon bg-sweater-red">
-                    <KnitMotif name="flake" cell={3.6} colors={{"#": "var(--color-yarn-white)"}} />
-                  </span>
-                )}
-            </li>
-          ))}
-        </ol>
-        <p className="text-body text-muted-ink">{t("installAfter")}</p>
-        <Button variant="card" onClick={() => setOpen(false)}>{t("gotIt")}</Button>
-        <TextButton className="self-center" onClick={() => setPhone(shown === "iphone" ? "android" : "iphone")}>
-          {shown === "iphone" ? t("haveAndroid") : t("haveIphone")}
-        </TextButton>
-      </Sheet>
+      <HomeScreenSheet open={open} onClose={() => setOpen(false)} familyId={familyId} />
     </>
   );
 }

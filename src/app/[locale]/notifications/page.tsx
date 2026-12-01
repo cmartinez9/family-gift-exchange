@@ -90,7 +90,7 @@ export default async function NotificationsPage() {
           </KnitIn>
         )}
         <DeviceNotifications publicKey={pushConfig()?.publicKey ?? null} initiallyEnabled={enabled} />
-        <HomeScreenHelp className="text-snow-white" />
+        <HomeScreenHelp className="text-snow-white" familyId={viewer.familyId} />
       </div>
     </Screen>
   );

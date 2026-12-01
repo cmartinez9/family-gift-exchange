@@ -11,7 +11,7 @@ export default function BorrowedPhoneError() {
   const draw = useTranslations("draw");
   return (
     <Screen label={t("title")}>
-      <WelcomeSteps step={2} />
+      <WelcomeSteps step={2} borrowed />
       <div className="flex flex-col gap-3 px-edge pt-10">
         <h1 className="text-section">{t("title")}</h1>
         <ErrorBlock title={t("revealFailed")} />

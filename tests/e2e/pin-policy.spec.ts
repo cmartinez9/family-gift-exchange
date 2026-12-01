@@ -155,8 +155,8 @@ for (const language of ["en", "es"] as const) {
   test(`replacement key shows no onboarding steps, saves a date PIN and signs back in in ${language}`, async ({page, baseURL}) => {
     const f = await fixture(new URL(baseURL!).origin, true);
     const t = words(language).getIn;
-    // Marta joined long ago: her new key only replaces the PIN, so there is no "Step 1 of 4" to show her
-    const progress = page.getByText(t.steps.progress.replace("{step}", "1").replace("{total}", "4"));
+    // Marta joined long ago: her new key only replaces the PIN, so there is no onboarding progress to show her
+    const progress = page.locator('[data-step-bar="welcome"]');
     try {
       await page.goto(f.key.replace("/en/key/", `/${language}/key/`));
       await expect(page.getByRole("heading", {name: t.hello.title, exact: true})).toBeVisible();
@@ -174,7 +174,7 @@ test("a first key still shows onboarding's first step", async ({page, baseURL}) 
   const f = await fixture(new URL(baseURL!).origin);
   try {
     await begin(page, f.key, "en");
-    await expect(page.getByText(en.getIn.steps.progress.replace("{step}", "1").replace("{total}", "4"))).toBeVisible();
+    await expect(page.getByText(en.getIn.steps.progress.replace("{step}", "1").replace("{total}", "5"))).toBeVisible();
   } finally { await remove(f.familyId); }
 });
 
@@ -182,7 +182,7 @@ for (const language of ["en", "es"] as const) {
   test(`a typed replacement code keeps onboarding hidden through helping and PIN confirmation in ${language}`, async ({page, baseURL}) => {
     const f = await fixture(new URL(baseURL!).origin, true);
     const t = words(language);
-    const progress = page.getByText(t.getIn.steps.progress.replace("{step}", "1").replace("{total}", "4"));
+    const progress = page.locator('[data-step-bar="welcome"]');
     try {
       await page.goto(`/${language}/sign-in?family=${f.familyId}&join=1`);
       await page.getByLabel(t.auth.keyCode).fill(f.code);

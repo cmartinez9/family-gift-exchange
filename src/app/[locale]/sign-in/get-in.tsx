@@ -13,8 +13,7 @@ import {Icon, type IconName} from "@/components/ui/icon";
 import {TextField} from "@/components/ui/inputs";
 import {FairIsleBand} from "@/components/ui/knit/knit-svg";
 import {KnitMotif} from "@/components/ui/knit/knit-motif";
-import {canStitch, textBitmap} from "@/components/ui/knit/knit";
-import {STITCH_CELL, StitchedText} from "@/components/ui/knit/stitched-text";
+import {fitCell, STITCH_CELL, StitchedText} from "@/components/ui/knit/stitched-text";
 import {haptic} from "@/components/ui/motion/haptic";
 import {BackRow, PageTitle} from "@/components/ui/page-header";
 import {Screen} from "@/components/ui/screen";
@@ -31,16 +30,6 @@ import {AskForHelp, OrganizerRecovery, useHelpContact} from "./ask-for-help";
 import {useUsedKeyOpening} from "./used-key-opening";
 import type {KeyOpening} from "@/server/auth/access";
 
-/** The widest a stitched word may be: the 350px column. */
-const COLUMN = 350;
-
-/** The cell size that keeps a stitched word inside the column, never larger than the design's. */
-export function fitCell(text: string, cell: number) {
-  if (!canStitch(text)) return cell;
-  const columns = textBitmap(text)[0]?.length ?? 1;
-  return Math.min(cell, Math.floor((COLUMN / columns) * 10) / 10);
-}
-
 /** At the largest text size the column is narrower than the fitted cell allows: the stitches scale down with it. */
 const GREETING_FIT = "block max-[299px]:max-w-full max-[299px]:[&>svg]:h-auto max-[299px]:[&>svg]:max-w-full";
 
@@ -56,16 +45,31 @@ export function Greeting({top, bottom, heading = false}: {top: string; bottom: s
   );
 }
 
-/** Onboarding's knitted step bar: Sign in, Your person, Your sizes, Your list. */
-export function WelcomeSteps({step, done = false, waitingStep, allDone = true}: {
+/** The welcome steps a phone goes through, by their message keys. */
+const WELCOME_STEPS = ["signIn", "person", "sizes", "list", "homeScreen"] as const;
+export type WelcomeStep = (typeof WELCOME_STEPS)[number];
+
+/**
+ * Onboarding's knitted step bar; see README.md#join-and-return for step order and back availability.
+ * AppChrome owns status-bar protection; see design/DESIGN.md#layout.
+ */
+export function WelcomeSteps({step, done = false, waitingStep, allDone = true, borrowed = false, back}: {
   step: number; done?: boolean; waitingStep?: number; allDone?: boolean;
+  /** A relative's own onboarding on someone else's phone: no home-screen step. */
+  borrowed?: boolean;
+  /** The step before this one, with a back row naming it. */
+  back?: {href: string; step: WelcomeStep};
 }) {
   const t = useTranslations("getIn.steps");
-  const names = [t("signIn"), t("person"), t("sizes"), t("list")];
+  const ui = useTranslations("ui");
+  const total = borrowed ? 4 : 5;
   return (
-    <StepBar id="welcome" step={step} total={4} done={done} waitingStep={waitingStep}
-      progress={done ? (allDone ? t("allDone", {total: 4}) : t("doneForNow")) : t("progress", {step, total: 4})}
-      name={names[step - 1]} />
+    <>
+      {back && <BackRow href={back.href} parent={t(back.step)} backLabel={ui("back")} />}
+      <StepBar id="welcome" step={step} total={total} done={done} waitingStep={waitingStep}
+        progress={done ? (allDone ? t("allDone", {total}) : t("doneForNow")) : t("progress", {step, total})}
+        name={t(WELCOME_STEPS[step - 1])} />
+    </>
   );
 }
 
@@ -160,10 +164,11 @@ export function FaceIdOffer({next, steps, help}: {next: string; steps: boolean; 
   return (
     <Screen actions={help}>
       {steps && <WelcomeSteps step={1} />}
-      <div aria-hidden="true" className="flex flex-1 items-center justify-center py-8">
+      {/* the flake gives way on a short screen, so the card and its buttons fit above "Ask for help" without scrolling */}
+      <div aria-hidden="true" className="flex flex-1 items-center justify-center py-2 [@media(max-height:700px)]:hidden">
         <StitchedFlake />
       </div>
-      <div className="px-edge pb-[34px]">
+      <div className="px-edge pt-2">
         <Card tone="next" className="px-6 pt-[26px] pb-3">
           <span aria-hidden="true" className="flex size-20 items-center justify-center rounded-full bg-ink text-snow-white">
             <Icon name="faceid" size={44} strokeWidth={1.8} />
@@ -173,7 +178,8 @@ export function FaceIdOffer({next, steps, help}: {next: string; steps: boolean; 
           <div className="flex flex-col items-center gap-1 pt-[22px]">
             <Button variant="card" icon="faceid" onClick={begin} disabled={pending}>{t("yes")}</Button>
             {failed && <p role="alert" className="pt-2 text-body font-semibold">{auth("faceUnavailable")}</p>}
-            <TextLink href={next}>{auth("notNow")}</TextLink>
+            {/* replace: back from the next step skips this offer, as it does once Face ID is set up */}
+            <TextLink href={next} replace>{auth("notNow")}</TextLink>
           </div>
         </Card>
       </div>

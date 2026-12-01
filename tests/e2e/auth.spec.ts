@@ -73,7 +73,7 @@ test("sets up the family, joins by key, switches devices, disputes a session and
     await typePin(memberPage, pin);
     await expect(memberPage.getByRole("heading", {name: "Use Face ID next time?"})).toBeVisible();
     await memberPage.getByRole("link", {name: "Not now"}).click();
-    await expect(memberPage.getByRole("heading", {name: "Your sizes"})).toBeVisible();
+    await expect(memberPage.getByRole("heading", {name: "Your person comes later"})).toBeVisible();
     await memberPage.goto("/en/account/notices");
     await expect(memberPage.getByText(/^Your key was opened on/)).toBeVisible();
     await expect(memberPage).toHaveTitle(/Family Gift Exchange$/);
@@ -258,7 +258,7 @@ test("a Spanish member requests a PIN reset and the organizer reads it and share
     await expect(guestPage.getByRole("heading", {name: "Escríbelo otra vez"})).toBeVisible();
     await typePin(guestPage, pin);
     await guestPage.getByRole("link", {name: "Ahora no"}).click();
-    await expect(guestPage.getByRole("heading", {name: "Tus tallas"})).toBeVisible();
+    await expect(guestPage.getByRole("heading", {name: "Tu persona llega después"})).toBeVisible();
     expect((await guestPage.goto("/es/family/group-chat"))?.status()).toBe(404);
     await guestPage.goto("/es/account");
     await expect(guestPage.getByRole("heading", {name: "Pino", exact: true})).toBeVisible();

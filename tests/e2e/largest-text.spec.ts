@@ -182,9 +182,9 @@ async function undoRemoval(page: Page, t: Messages, title: string) {
 
 async function openInstall(page: Page, t: Messages, phone: "iphone" | "android") {
   await page.getByRole("button", {name: t.homeScreen.installButton, exact: true}).click();
-  const title = phone === "iphone" ? t.homeScreen.iphoneTitle : t.homeScreen.androidTitle;
+  const title = phone === "iphone" ? t.homeScreenGuide.iphoneTitle : t.homeScreenGuide.androidTitle;
   if (!await page.getByRole("dialog", {name: title, exact: true}).count()) {
-    await page.getByRole("button", {name: phone === "iphone" ? t.homeScreen.haveIphone : t.homeScreen.haveAndroid, exact: true}).click();
+    await page.getByRole("button", {name: phone === "iphone" ? t.homeScreenGuide.haveIphone : t.homeScreenGuide.haveAndroid, exact: true}).click();
   }
   await expect(page.getByRole("dialog", {name: title, exact: true})).toBeVisible();
 }
@@ -235,7 +235,7 @@ const screens: Screen[] = [
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 WhatsApp/2.26.0",
   }, then: async (page, t) => {
     await openInstall(page, t, "iphone");
-    await expect(page.getByText(t.homeScreen.inAppWarning, {exact: true})).toBeVisible();
+    await expect(page.getByRole("heading", {name: t.homeScreenGuide.inAppTitleSafari, exact: true})).toBeVisible();
   }},
   {name: "my-list", who: "Christian", path: (f) => `/lists/${f.ids.Christian}`},
   {name: "empty-wishlist", who: "Beto", path: (f) => `/lists/${f.ids.Beto}`, then: async (page, t) => {
@@ -409,6 +409,10 @@ const screens: Screen[] = [
     await expect(field).toHaveValue("EU 43");
   }},
   {name: "welcome-list", who: "Christian", path: () => "/welcome/list"},
+  {name: "welcome-home-screen", who: "Christian", path: () => "/welcome/home-screen", then: async (page, t) => {
+    await expect(page.getByRole("heading", {name: t.getIn.homeStep.title, exact: true})).toBeVisible();
+    await expect(page.locator("[data-home-screen-guide]")).toBeVisible();
+  }},
   {name: "welcome-write-it-in", who: "Christian", path: () => "/welcome/list", then: async (page, t) => {
     await page.getByRole("button", {name: t.getIn.paste.yourself, exact: true}).click();
     await expect(page.getByLabel(t.getIn.add.what, {exact: true})).toBeVisible();
@@ -535,9 +539,9 @@ for (const locale of ["en", "es"] as const) {
         const page = await drawn.open("Christian", {...largest, viewport: {width, height: width === 195 ? 422 : 844},
           reducedMotion: "reduce", locale: locale === "en" ? "en-US" : "es-US"});
         try {
-          const t = messages[locale].notify.install;
+          const t = messages[locale].homeScreenGuide;
           await page.goto(`/${locale}/notifications`);
-          await page.getByRole("button", {name: t.prompt, exact: true}).click();
+          await page.getByRole("button", {name: messages[locale].notify.install.prompt, exact: true}).click();
           for (const phone of ["iphone", "android"] as const) {
             const title = phone === "iphone" ? t.iphoneTitle : t.androidTitle;
             if (!await page.getByRole("dialog", {name: title, exact: true}).count()) {
@@ -545,29 +549,26 @@ for (const locale of ["en", "es"] as const) {
             }
             await expect(page.getByRole("dialog", {name: title, exact: true})).toBeVisible();
             await settle(page);
-            const steps = await page.getByRole("list", {name: t.steps, exact: true}).locator("li").evaluateAll((elements) =>
-              elements.map((element) => {
-                const row = element.getBoundingClientRect(), words = element.querySelector("p")!.getBoundingClientRect();
-                const number = element.firstElementChild!.getBoundingClientRect(), picture = element.lastElementChild!.getBoundingClientRect();
-                return {width: row.width, wordsWidth: words.width, wordsLeft: words.left, wordsTop: words.top,
-                  rowLeft: row.left, numberRight: number.right, numberBottom: number.bottom,
-                  pictureLeft: picture.left, pictureBottom: picture.bottom, wordsRight: words.right};
-              }));
-            expect(steps).toHaveLength(3);
-            for (const step of steps) {
-              if (width === 195) {
-                expect(step.wordsWidth).toBeCloseTo(step.width, 0);
-                expect(step.wordsLeft).toBeCloseTo(step.rowLeft, 0);
-                expect(step.wordsTop).toBeGreaterThanOrEqual(Math.max(step.numberBottom, step.pictureBottom));
-              } else {
-                expect(step.wordsLeft).toBeGreaterThan(step.numberRight);
-                expect(step.wordsRight).toBeLessThan(step.pictureLeft);
-              }
+            // all three steps are in the list; the one being drawn is shown, and its words use the card's whole width
+            await expect(page.getByRole("list", {name: t.steps, exact: true}).locator("li")).toHaveCount(3);
+            const shown = await page.locator("[data-step-now]").evaluate((element) => {
+              const words = element.getBoundingClientRect(), card = element.closest("ol")!.getBoundingClientRect();
+              return {left: words.left, right: words.right, cardLeft: card.left, cardRight: card.right};
+            });
+            expect(shown.left).toBeCloseTo(shown.cardLeft, 0);
+            expect(shown.right).toBeLessThanOrEqual(shown.cardRight + 0.5);
+            // each step can be shown on its own, from a 48px disc
+            for (const step of [1, 2, 3]) {
+              const disc = page.getByRole("button", {name: t.showStep.replace("{step}", String(step)), exact: true});
+              expect((await disc.boundingBox())!.width).toBeGreaterThanOrEqual(48);
             }
+            // the drawn phone scales down with the column rather than running off it
+            const demo = (await page.getByRole("img", {name: phone === "iphone" ? t.demoIphone : t.demoAndroid}).boundingBox())!;
+            expect(demo.x).toBeGreaterThanOrEqual(0);
+            expect(demo.x + demo.width).toBeLessThanOrEqual(width);
             expect(await layoutProblems(page)).toEqual([]);
             expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
-            await page.getByRole("list", {name: t.steps, exact: true}).locator("li").first()
-              .screenshot({path: test.info().outputPath(`${phone}-${width}px.png`)});
+            await page.locator("[data-home-screen-guide]").screenshot({path: test.info().outputPath(`${phone}-${width}px.png`)});
           }
         } finally {
           await page.context().close();
