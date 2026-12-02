@@ -5,6 +5,7 @@ import {NextIntlClientProvider} from "next-intl";
 import {redirect} from "next/navigation";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import en from "../../messages/en.json";
+import es from "../../messages/es.json";
 import {QuestionBoardScreen} from "../../src/app/[locale]/lists/questions/board";
 import {answerQuestion, checkQuestion, postQuestion, removeQuestion, restoreQuestion} from "../../src/app/[locale]/lists/questions/actions";
 import {runQuestionAction} from "../../src/app/[locale]/lists/questions/client-action";
@@ -55,13 +56,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function render(board = empty, askFor?: string) {
-  await renderNode(<QuestionBoardScreen board={board} askFor={askFor} />);
+async function render(board = empty, askFor?: string, locale: "en" | "es" = "en") {
+  await renderNode(<QuestionBoardScreen board={board} askFor={askFor} />, locale);
 }
 
-async function renderNode(node: ReactNode) {
+async function renderNode(node: ReactNode, locale: "en" | "es" = "en") {
   await act(async () => root.render(
-    <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
+    <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es} timeZone="America/Chicago">
       {node}<ToastHost undoLabel="Undo" />
     </NextIntlClientProvider>,
   ));
@@ -188,6 +189,27 @@ it.each([false, true])("keeps an answer after a rejected request and allows retr
   expect(button(en.questions.send).disabled).toBe(false);
   await click(en.questions.send);
   expect(answerQuestion).toHaveBeenNthCalledWith(2, "question", "Coffee, black.");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it.each([
+  ["en", false], ["es", false], ["en", true], ["es", true],
+] as const)("shows answer conflict guidance in %s and retains text for retry (editing=%s)", async (locale, editing) => {
+  const messages = locale === "en" ? en : es;
+  const text = locale === "en" ? "Coffee, black." : "Café, negro.";
+  const question = {id: "question", text: checked.text, answer: editing ? "Tea" : null, waitingAnswer: false, answeredToday: false};
+  const board = {...empty, own: {...empty.own, waiting: editing ? [] : [question], answered: editing ? [question] : []}};
+  vi.mocked(answerQuestion).mockResolvedValueOnce({error: "conflict"}).mockResolvedValueOnce({pending: false});
+  await render(board, undefined, locale);
+  if (editing) await click(messages.questions.changeAnswer);
+  await type(text);
+  await click(messages.questions.send);
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(messages.questions.errors.conflict);
+  expect(container.querySelector('[role="alert"]')?.textContent).not.toBe(messages.questions.errors.answered);
+  expect(container.querySelector("textarea")?.value).toBe(text);
+  expect(button(messages.questions.send).disabled).toBe(false);
+  await click(messages.questions.send);
+  expect(answerQuestion).toHaveBeenNthCalledWith(2, "question", text);
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 

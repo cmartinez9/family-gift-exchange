@@ -69,7 +69,7 @@ export async function answerListQuestion(
   }
   return withFamily(viewer.familyId, async (tx) => {
     const {row} = await ownQuestion(tx, viewer, questionId);
-    if (row.xmin !== initial.xmin) throw new QuestionError("answered");
+    if (row.xmin !== initial.xmin) throw new QuestionError("conflict");
     if (answer) {
       await storeAnswer(tx, row, answer);
       return {pending: false};

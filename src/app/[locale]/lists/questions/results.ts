@@ -4,7 +4,7 @@ import {getLocale} from "next-intl/server";
 import {ListError} from "@/server/lists/access";
 import {QuestionError} from "@/server/lists/questions";
 
-export type QuestionErrorKey = "limit" | "expired" | "notFound" | "ownList" | "pickPerson" | "answered" | "invalid" | "unavailable";
+export type QuestionErrorKey = "limit" | "expired" | "notFound" | "ownList" | "pickPerson" | "answered" | "conflict" | "invalid" | "unavailable";
 export type CheckResult = {checked: {text: string; draft: string}} | {failed: true} | {error: QuestionErrorKey};
 export type PostResult = {posted: true} | {error: QuestionErrorKey};
 export type AnswerResult = {pending: boolean} | {error: QuestionErrorKey};
@@ -17,6 +17,7 @@ export function errorKey(error: unknown): QuestionErrorKey {
       case "expired": return "expired";
       case "own-list": return "ownList";
       case "answered": return "answered";
+      case "conflict": return "conflict";
       case "invalid": return "invalid";
       case "not-found": return "notFound";
       default: return "unavailable";

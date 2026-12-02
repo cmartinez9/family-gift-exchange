@@ -20,7 +20,7 @@ export const dailyQuestionLimit = 10;
 export const draftLifetime = 15 * 60 * 1000;
 
 export class QuestionError extends Error {
-  constructor(readonly code: "not-found" | "forbidden" | "own-list" | "invalid" | "limit" | "untranslatable" | "answered" | "expired") {
+  constructor(readonly code: "not-found" | "forbidden" | "own-list" | "invalid" | "limit" | "untranslatable" | "answered" | "conflict" | "expired") {
     super(code);
   }
 }

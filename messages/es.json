@@ -1538,6 +1538,7 @@
       "ownList": "No puedes preguntar en una lista que puedes editar. Ahí respondes las preguntas.",
       "pickPerson": "Primero elige en qué lista.",
       "answered": "Ya tiene respuesta, así que no se puede retirar.",
+      "conflict": "La pregunta se actualizó mientras se preparaba tu respuesta. Tu texto sigue aquí. Revísalo y vuelve a enviarlo si quieres reemplazar la respuesta guardada.",
       "invalid": "Escribe hasta 500 caracteres.",
       "unavailable": "No funcionó. Inténtalo de nuevo."
     }

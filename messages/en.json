@@ -1538,6 +1538,7 @@
       "ownList": "You can’t ask on a list you can edit. Answer questions there instead.",
       "pickPerson": "Pick whose list first.",
       "answered": "It’s already answered, so it can’t be taken back.",
+      "conflict": "This question was updated while your answer was being prepared. Your text is still here. Review it and send again if you want to replace the saved answer.",
       "invalid": "Write up to 500 characters.",
       "unavailable": "That didn’t work. Try again."
     }

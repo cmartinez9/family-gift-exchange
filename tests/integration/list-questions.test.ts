@@ -368,7 +368,7 @@ it.each([
     const saved = await rows();
     const recordedNotices = await notices();
     finish.resolve();
-    await expect(earlier).rejects.toMatchObject({code: "answered"});
+    await expect(earlier).rejects.toMatchObject({code: "conflict"});
     expect(await rows()).toEqual(saved);
     expect(await notices()).toEqual(recordedNotices);
     if (newer === "pending") {
@@ -400,7 +400,7 @@ it.each(["success", "failure", "timeout"] as const)("rejects a stale translation
     expect(await answerListQuestion(viewers.elena, asked.id, "Coffee, black.", "en", fakeTranslate)).toEqual({pending: false});
     expect(await rows()).toEqual(original);
     finish.resolve();
-    await expect(earlier).rejects.toMatchObject({code: "answered"});
+    await expect(earlier).rejects.toMatchObject({code: "conflict"});
     expect(await rows()).toEqual(original);
     expect(await notices()).toEqual(recordedNotices);
   } finally {
