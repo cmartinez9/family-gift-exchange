@@ -45,14 +45,12 @@ export async function listFamilyWishlists(viewer: ListViewer) {
 
 type ItemView = ReturnType<typeof projectItem> & {claim?: ClaimMark; onMyList?: true; myCopyId?: string};
 
-/**
- * Which of someone else's things the person you act for already has: a copy of it, or a thing with the
- * same store link. Read only from that person's own list, so nothing on the other list changes.
- */
+/** Matches only against the acting profile's list to keep their saved status private. */
 async function alreadyOnList(tx: FamilyTransaction, familyId: string, actingAs: string, entries: {id: string; url: string | null}[]) {
   const urls = [...new Set(entries.flatMap(({url}) => {
     if (!url) return [];
     try {
+      // Unrelated gifts can share a store's homepage.
       return new URL(url).pathname !== "/" ? [url] : [];
     } catch {
       return [];

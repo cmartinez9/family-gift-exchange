@@ -8,11 +8,6 @@ import {AppLink} from "@/components/ui/navigation";
 /** Whose list "Add to my list too" adds to: yours, or (while helping) the helped person's, by name. */
 export type AddsTo = {id: string; name: string | null};
 
-/**
- * "Add to my list too", 12px under the thing's other action, on every card: it opens the thing in a form
- * on its own page to check before it lands. Once the list you act for has it (a copy, or the same store
- * link), the card says so instead, with the way to it.
- */
 export function CopyLine({ownerId, item, addsTo, exchangeId}: {
   ownerId: string; item: {id: string; onMyList?: boolean}; addsTo: AddsTo; exchangeId?: string;
 }) {

@@ -30,11 +30,6 @@ type CopySource = {
 
 const limit = (value: string, length: number) => [...value].slice(0, length).join("");
 
-/**
- * Someone else's thing, filled in to check before it lands on the list you act for: its picture (tap it to
- * choose another), the store's link, then Name, Price and their Note, all yours to change. It saves as your
- * own copy and goes back to their list (copyItem).
- */
 export function CopyForm({actingAs, itemId, initial, submitLabel, exchangeId}: {
   actingAs: string;
   itemId: string;

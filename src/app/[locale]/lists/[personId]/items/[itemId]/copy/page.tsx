@@ -9,11 +9,7 @@ import {loadWishlist} from "../../../../data";
 import {photoPath} from "../../../../item-view";
 import {CopyForm} from "./copy-form";
 
-/**
- * "Add to my list too", checked first: a thing on someone else's list, filled in on a page like Paste a link,
- * to change anything before it lands at the end of the list you act for. Back on their list, its card says
- * it is on your list too. A borrowed sign-in never gets here (requireViewer).
- */
+/** A borrowed sign-in must stay in onboarding; requireViewer keeps it out of this page. */
 export default async function CopyItemPage({params, searchParams}: {
   params: Promise<{personId: string; itemId: string}>; searchParams: Promise<{exchange?: string}>;
 }) {

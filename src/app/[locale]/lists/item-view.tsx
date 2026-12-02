@@ -18,7 +18,7 @@ export type ListItemView = {
   pictureComing?: boolean;
   /** A link whose store gave no product name, so its title is the store's name alone ("Amazon"). */
   unnamed?: boolean;
-  /** On someone else's list: the list you act for already has it, as a copy or the same store link. */
+  /** Viewer-specific saved status from getWishlist. */
   onMyList?: boolean;
 };
 

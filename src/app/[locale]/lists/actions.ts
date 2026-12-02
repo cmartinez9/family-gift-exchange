@@ -89,11 +89,7 @@ export async function saveItem(
   return returnToList(ownerId, itemId ? "saved" : "added");
 }
 
-/**
- * "Add to my list too", once checked in its form: a copy of someone else's thing on the list you act for.
- * Back on their list the card says it is on your list too, and the toast offers Undo, which takes the new
- * copy off. An earlier copy of the same thing is kept as it is, with no toast.
- */
+/** An earlier copy is kept as it is, with no added toast or Undo on a retry. */
 export async function copyItem(actingAs: string, itemId: string, _previous: FormState, form: FormData): Promise<FormState> {
   const viewer = await requireViewer();
   let copied: Awaited<ReturnType<typeof copyListItem>>;
