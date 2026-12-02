@@ -124,7 +124,7 @@ it("lets anyone ask on anyone else's list, all year, and never shows who asked",
     {id: asked.id, text: "¿Te gusta más el chocolate oscuro o el de leche?", answer: null, waitingAnswer: false, answeredToday: false},
   ]);
   expect(await listAskedQuestions(viewers.tomas, "en")).toEqual([
-    {id: asked.id, ownerName: names.elena, text: asked.text, answer: null},
+    {id: asked.id, ownerName: names.elena, text: asked.text, answer: null, canTakeBack: true},
   ]);
   for (const viewer of [viewers.rosa, viewers.elena, viewers.rosaAsBeto]) expect(await listAskedQuestions(viewer, "en")).toEqual([]);
   expect(await questionSummary(viewers.elena)).toMatchObject({total: 1, waitingForYou: 1, newAnswers: 0});
@@ -329,6 +329,7 @@ it("rolls back a stalled queue publish and releases the family lock before the p
 
 it("keeps an answer that cannot be translated yet sealed, shows it as waiting, and posts it on retry", async () => {
   const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  expect(await listAskedQuestions(viewers.tomas, "en")).toMatchObject([{id: asked.id, answer: null, canTakeBack: true}]);
   expect(await answerListQuestion(viewers.elena, asked.id, "Café, negro.", "es", broken)).toEqual({pending: true});
   const [row] = await rows();
   expect(row).toMatchObject({answerEn: null, answerEs: null, answerState: "translating"});
@@ -339,9 +340,11 @@ it("keeps an answer that cannot be translated yet sealed, shows it as waiting, a
   // still waiting while the model is down; the asker can no longer take it back
   expect(await retryWaitingAnswers(familyId, broken)).toBe(0);
   await expect(takeBackListQuestion(viewers.tomas, asked.id)).rejects.toMatchObject({code: "answered"});
+  expect(await listAskedQuestions(viewers.tomas, "en")).toMatchObject([{id: asked.id, answer: null, canTakeBack: false}]);
 
   expect(await retryWaitingAnswers(familyId, fakeTranslate)).toBe(1);
   expect(await tomasSees()).toMatchObject({answer: "Coffee, black", answeredToday: true});
+  expect(await listAskedQuestions(viewers.tomas, "en")).toMatchObject([{id: asked.id, answer: "Coffee, black", canTakeBack: false}]);
   expect((await rows())[0]).toMatchObject({answerPending: null, answerState: "ready", answerEs: "Café, negro"});
   expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.tomas}]);
 });

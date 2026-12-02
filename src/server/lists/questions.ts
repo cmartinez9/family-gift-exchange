@@ -152,6 +152,10 @@ export async function postListQuestion(viewer: ListViewer, ownerId: string, tick
   });
 }
 
+function canTakeBackQuestion(row: Pick<typeof listQuestions.$inferSelect, "answerEn" | "answerState">) {
+  return row.answerEn === null && row.answerState === "none";
+}
+
 /** The asker takes back their own question, until it is answered. */
 export async function takeBackListQuestion(viewer: ListViewer, questionId: string) {
   await withFamily(viewer.familyId, async (tx) => {
@@ -159,7 +163,7 @@ export async function takeBackListQuestion(viewer: ListViewer, questionId: strin
     const scope = questionScope(viewer.familyId, questionId);
     const [row] = await tx.select().from(listQuestions).where(scope).for("update");
     if (!row || row.removedAt || !askedBy(row, current.actingAs)) throw new QuestionError("not-found");
-    if (row.answerEn !== null || row.answerState !== "none") throw new QuestionError("answered");
+    if (!canTakeBackQuestion(row)) throw new QuestionError("answered");
     await tx.delete(listQuestions).where(scope);
   });
 }
@@ -316,7 +320,7 @@ export async function waitingOnHelpedLists(viewer: ListViewer, helped: readonly 
   });
 }
 
-export type AskedQuestion = {id: string; ownerName: string; text: string; answer: string | null};
+export type AskedQuestion = {id: string; ownerName: string; text: string; answer: string | null; canTakeBack: boolean};
 
 /** Questions you asked, for your private page only: opened here and never shown on a shared screen. */
 export async function listAskedQuestions(viewer: ListViewer, language: QuestionLanguage): Promise<AskedQuestion[]> {
@@ -325,12 +329,14 @@ export async function listAskedQuestions(viewer: ListViewer, language: QuestionL
     const rows = await tx.select({
       id: listQuestions.id, familyId: listQuestions.familyId, askerSealed: listQuestions.askerSealed, ownerName: people.displayName,
       textEn: listQuestions.textEn, textEs: listQuestions.textEs, answerEn: listQuestions.answerEn, answerEs: listQuestions.answerEs,
+      answerState: listQuestions.answerState,
     }).from(listQuestions)
       .innerJoin(people, and(eq(people.familyId, listQuestions.familyId), eq(people.id, listQuestions.ownerId)))
       .where(visible(viewer.familyId))
       .orderBy(desc(listQuestions.createdAt), desc(listQuestions.id));
     return rows.filter((row) => askedBy(row, current.actingAs)).map((row) => ({
       id: row.id, ownerName: row.ownerName, text: inLanguage(row, language), answer: answerIn(row, language),
+      canTakeBack: canTakeBackQuestion(row),
     }));
   });
 }

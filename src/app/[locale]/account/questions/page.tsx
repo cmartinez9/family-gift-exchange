@@ -37,7 +37,7 @@ export default async function AskedQuestionsPage() {
                   {question.answer === null ? (
                     <>
                       <p className="text-body text-[var(--fg-muted)]">{t("waitingFor", {name: question.ownerName})}</p>
-                      <TakeBack questionId={question.id} label={t("takeBack")} name={t("takeBackNamed", {name: question.ownerName})} />
+                      {question.canTakeBack && <TakeBack questionId={question.id} label={t("takeBack")} name={t("takeBackNamed", {name: question.ownerName})} />}
                     </>
                   ) : (
                     <p className="text-body break-words text-[var(--fg-muted)]">
