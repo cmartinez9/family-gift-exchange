@@ -35,10 +35,11 @@ const limit = (value: string, length: number) => [...value].slice(0, length).joi
  * choose another), the store's link, then Name, Price and their Note, all yours to change. It saves as your
  * own copy and goes back to their list (copyItem).
  */
-export function CopyForm({actingAs, itemId, initial, submitLabel}: {
+export function CopyForm({actingAs, itemId, initial, submitLabel, exchangeId}: {
   actingAs: string;
   itemId: string;
   initial: CopySource;
+  exchangeId?: string;
   /** "Add to my list", or "Add to Tito’s list" while helping. */
   submitLabel: string;
 }) {
@@ -101,6 +102,7 @@ export function CopyForm({actingAs, itemId, initial, submitLabel}: {
   return (
     <form action={submit} onSubmit={onSubmit} onReset={(event) => event.preventDefault()} className="flex flex-col gap-4"
       data-item-form="copy" data-move="back">
+      {exchangeId && <input type="hidden" name="exchangeId" value={exchangeId} />}
       <div className="flex flex-col gap-2">
         {/* at the largest text size the link and photo actions drop under the picture */}
         <div className="flex items-start gap-4 max-[299px]:flex-col max-[299px]:gap-3">

@@ -92,7 +92,7 @@ describe("what a copy takes", () => {
 });
 
 describe("copying a picture", () => {
-  it("stores the family's picture again under a new key, and nothing for a missing or foreign one", async () => {
+  it("stores the family's picture independently and rejects a missing or foreign one", async () => {
     const root = await mkdtemp(join(tmpdir(), "fge-copy-photo-"));
     try {
       const store = localListPhotoStorage(root);
@@ -104,8 +104,8 @@ describe("copying a picture", () => {
       expect(Buffer.from((await store.get(copy!)) as Uint8Array)).toEqual(bytes);
       await store.remove(key);
       expect(Buffer.from((await store.get(copy!)) as Uint8Array)).toEqual(bytes);
-      expect(await copyListPhoto(store, familyId, key)).toBeUndefined();
-      expect(await copyListPhoto(store, randomUUID(), copy!)).toBeUndefined();
+      await expect(copyListPhoto(store, familyId, key)).rejects.toMatchObject({code: "storage-unavailable"});
+      await expect(copyListPhoto(store, randomUUID(), copy!)).rejects.toMatchObject({code: "storage-unavailable"});
     } finally {
       await rm(root, {recursive: true, force: true});
     }
@@ -145,6 +145,21 @@ describe("the add-to-my-list action", () => {
     server.copyListItem.mockResolvedValue({item: {id: "copy"}, sourceOwnerId: "hazel", created: false});
     await copyItem("clover", "item", {}, form({}));
     expect(server.redirect).toHaveBeenLastCalledWith("/es/lists/hazel");
+  });
+
+  it("returns to Your person when the copy started there, including an existing copy", async () => {
+    const exchangeId = randomUUID();
+    for (const created of [true, false]) {
+      server.copyListItem.mockResolvedValue({item: {id: "copy"}, sourceOwnerId: "hazel", created});
+      await copyItem("clover", "item", {}, form({exchangeId}));
+      expect(server.redirect).toHaveBeenLastCalledWith(`/es/exchanges/${exchangeId}${created ? "?done=copied&copy=copy" : ""}`);
+    }
+  });
+
+  it.each(["https://other.example.com/", "../../other", "bad-id"])("ignores an invalid return destination (%s)", async (exchangeId) => {
+    server.copyListItem.mockResolvedValue({item: {id: "copy"}, sourceOwnerId: "hazel", created: true});
+    await copyItem("clover", "item", {}, form({exchangeId}));
+    expect(server.redirect).toHaveBeenLastCalledWith("/es/lists/hazel?done=copied&copy=copy");
   });
 
   it("reports a refusal in words", async () => {

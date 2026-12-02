@@ -5,9 +5,8 @@ import {KnitIn} from "@/components/ui/motion/knit-in";
 import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
 import {getListExchangeCard} from "@/server/lists";
-import {isListId} from "@/server/lists/access";
 import {getListRecipient} from "@/server/lists/my-person";
-import {FlashToast} from "../controls";
+import {CopyFlashToast, FlashToast} from "../controls";
 import {loadWishlist} from "../data";
 import {toItemView} from "../item-view";
 import {sizeLine} from "../size-line";
@@ -42,12 +41,9 @@ export default async function PersonListPage({params, searchParams}: {
   const recipientId = await getListRecipient(viewer, exchange?.id);
   const budget = recipientId === list.owner.id ? exchange?.budgetAmount ?? null : null;
   const addsTo = list.addsTo ?? {id: viewer.actingAs, name: null};
-  // Back from "Add to my list too": the toast says where it went, and Undo takes the new copy off again.
-  const copied = done === "copied" && copy && isListId(copy);
   return (
     <Screen back="/lists" name={t("namedList", {name: list.owner.name})}>
-      <FlashToast message={copied ? addsTo.name ? t("copy.addedFor", {name: addsTo.name}) : t("added") : null}
-        undo={copied ? {ownerId: addsTo.id, itemId: copy} : undefined} />
+      <CopyFlashToast done={done} copy={copy} items={list.items} addsTo={addsTo} />
       <BackRow href="/lists" parent={t("familyLists")} backLabel={ui("back")} />
       <div className="flex items-center gap-4 px-edge pt-4 text-snow-white max-[299px]:flex-col max-[299px]:items-start max-[299px]:gap-3">
         <Avatar name={list.owner.name} on="ground" size={56} />

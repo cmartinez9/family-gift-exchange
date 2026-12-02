@@ -2,47 +2,15 @@
 
 import {useState, useTransition, type ReactNode} from "react";
 import {useFormatter, useTranslations} from "next-intl";
-import {Button, TextButton, TextLink} from "@/components/ui/button";
+import {Button, TextButton} from "@/components/ui/button";
 import {Track} from "@/components/ui/card";
-import {Icon} from "@/components/ui/icon";
-import {AppLink} from "@/components/ui/navigation";
 import {BudgetMeasure, ItemCard, MineLine, StatusLine} from "@/components/ui/item-card";
 import {ClaimCard} from "@/components/ui/motion/claim";
 import {toast} from "@/components/ui/toast";
 import {claimCommand} from "../actions";
+import {CopyLine, type AddsTo} from "../copy-line";
 import {runListAction} from "../client-action";
 import {ItemThumb, type ListItemView} from "../item-view";
-
-/** Whose list "Add to my list too" adds to: yours, or (while helping) the helped person's, by name. */
-export type AddsTo = {id: string; name: string | null};
-
-/**
- * "Add to my list too", 12px under the thing's other action, on every card: it opens the thing in a form
- * on its own page to check before it lands. Once the list you act for has it (a copy, or the same store
- * link), the card says so instead, with the way to it.
- */
-function CopyLine({ownerId, item, addsTo}: {ownerId: string; item: ListItemView; addsTo: AddsTo}) {
-  const t = useTranslations("lists");
-  const name = addsTo.name;
-  if (item.onMyList) {
-    return (
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3" data-copy="on-list">
-        <p className="flex min-h-12 items-center gap-2 text-body font-semibold text-[var(--fg-muted)]">
-          <Icon name="check" size={20} strokeWidth={2.6} className="shrink-0" />
-          <span>{name ? t("copy.onListFor", {name}) : t("copy.onList")}</span>
-        </p>
-        <TextLink href={`/lists/${addsTo.id}`} transition="tab" className="-mr-3 text-[var(--fg)]">{t("copy.seeIt")}</TextLink>
-      </div>
-    );
-  }
-  return (
-    <AppLink href={`/lists/${ownerId}/items/${item.id}/copy`} transition="push" data-copy="add"
-      className="mt-3 -ml-3 inline-flex min-h-12 cursor-pointer items-center gap-2.5 self-start px-3 text-left text-body font-semibold text-[var(--fg)]">
-      <Icon name="plus" size={22} strokeWidth={2.4} className="shrink-0" />
-      <span className="underline underline-offset-4">{name ? t("copy.addFor", {name}) : t("copy.add")}</span>
-    </AppLink>
-  );
-}
 
 /**
  * One gift on someone else's list. Rose when someone else is getting it, with no name. "I'm getting this"

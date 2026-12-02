@@ -9,9 +9,9 @@ import {clearStaleBorrowedSession} from "@/server/auth/request";
 import {withFamily} from "@/server/db/client";
 import {
   addListItem, copyListItem, editListItem, ListError, moveListItem, refreshListItem, removeListItem, saveAboutField,
-  saveListSize, saveNoClothes, setExchangeBudget,
+  saveListSize, saveNoClothes, setExchangeBudget, undoListCopy,
 } from "@/server/lists";
-import {requireListEditor} from "@/server/lists/access";
+import {isListId, requireListEditor} from "@/server/lists/access";
 import {acknowledgeItemChange, claimItem, setClaimTick, undoClaim} from "@/server/lists/claims";
 import {LinkError, resolveLinkPreview} from "@/server/lists/link-preview";
 import {readLinkDraft, signLinkDraft} from "@/server/lists/link-preview/draft";
@@ -92,7 +92,7 @@ export async function saveItem(
 /**
  * "Add to my list too", once checked in its form: a copy of someone else's thing on the list you act for.
  * Back on their list the card says it is on your list too, and the toast offers Undo, which takes the new
- * copy off (removeItem). An earlier copy of the same thing is kept as it is, with no toast.
+ * copy off. An earlier copy of the same thing is kept as it is, with no toast.
  */
 export async function copyItem(actingAs: string, itemId: string, _previous: FormState, form: FormData): Promise<FormState> {
   const viewer = await requireViewer();
@@ -108,7 +108,10 @@ export async function copyItem(actingAs: string, itemId: string, _previous: Form
   }
   const locale = await getLocale();
   await refreshLists();
-  const list = `/${locale}/lists/${copied.sourceOwnerId.toLowerCase()}`;
+  const exchangeId = stringField(form, "exchangeId");
+  const list = exchangeId && isListId(exchangeId)
+    ? `/${locale}/exchanges/${exchangeId.toLowerCase()}`
+    : `/${locale}/lists/${copied.sourceOwnerId.toLowerCase()}`;
   redirect(copied.created ? `${list}?done=copied&copy=${copied.item.id}` : list);
 }
 
@@ -130,6 +133,17 @@ export async function removeItem(ownerId: string, itemId: string): Promise<FormS
   const viewer = await requireViewer();
   try {
     await removeListItem(viewer, ownerId, itemId);
+  } catch (error) {
+    return {error: feedback(error)};
+  }
+  await refreshLists();
+  return {status: "saved"};
+}
+
+export async function undoCopyItem(ownerId: string, itemId: string, sourceItemId: string): Promise<FormState> {
+  const viewer = await requireViewer();
+  try {
+    await undoListCopy(viewer, ownerId, itemId, sourceItemId);
   } catch (error) {
     return {error: feedback(error)};
   }

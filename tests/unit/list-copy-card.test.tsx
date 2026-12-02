@@ -7,13 +7,13 @@ import en from "../../messages/en.json";
 import es from "../../messages/es.json";
 import {ClaimItem} from "../../src/app/[locale]/lists/[personId]/claim-item";
 import {CopyForm} from "../../src/app/[locale]/lists/[personId]/items/[itemId]/copy/copy-form";
-import {copyItem, removeItem} from "../../src/app/[locale]/lists/actions";
-import {FlashToast} from "../../src/app/[locale]/lists/controls";
+import {copyItem, undoCopyItem} from "../../src/app/[locale]/lists/actions";
+import {CopyFlashToast} from "../../src/app/[locale]/lists/controls";
 import type {ListItemView} from "../../src/app/[locale]/lists/item-view";
 import {dismissToast, ToastHost} from "../../src/components/ui/toast";
 
 vi.mock("../../src/app/[locale]/lists/actions", () => ({
-  claimCommand: vi.fn(), copyItem: vi.fn(), removeItem: vi.fn(), saveItem: vi.fn(),
+  claimCommand: vi.fn(), copyItem: vi.fn(), undoCopyItem: vi.fn(), saveItem: vi.fn(),
 }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({refresh: vi.fn()}),
@@ -128,12 +128,32 @@ it("asks a store-name-only thing's name above an empty Name field", async () => 
 });
 
 it("toasts where it went, and Undo takes the new copy off", async () => {
-  vi.mocked(removeItem).mockResolvedValue({status: "saved"});
+  vi.mocked(undoCopyItem).mockResolvedValue({status: "saved"});
   window.history.replaceState(null, "", "/en/lists/hazel?done=copied&copy=new-copy");
-  await render(<FlashToast message={en.lists.added} undo={{ownerId: "clover", itemId: "new-copy"}} />);
+  await render(<CopyFlashToast done="copied" copy="new-copy" items={[{id: "teapot", myCopyId: "new-copy"}]} addsTo={me} />);
   const toast = container.querySelector(".fge-toast")!;
   expect(toast.textContent).toContain(en.lists.added);
   expect(window.location.search).toBe("");
   await act(async () => [...toast.querySelectorAll("button")].find((button) => button.textContent === en.ui.undo)!.click());
-  expect(removeItem).toHaveBeenCalledExactlyOnceWith("clover", "new-copy");
+  expect(undoCopyItem).toHaveBeenCalledExactlyOnceWith("clover", "new-copy", "teapot");
+});
+
+it.each([
+  {items: [{id: "teapot"}]},
+  {items: [{id: "teapot", myCopyId: "real-copy"}]},
+  {items: []},
+])("does not offer a toast or Undo for an unrelated URL item (%j)", async ({items}) => {
+  window.history.replaceState(null, "", "/en/lists/hazel?done=copied&copy=victim-item");
+  await render(<CopyFlashToast done="copied" copy="victim-item" items={items} addsTo={me} />);
+  expect(container.querySelector('.fge-toast[data-show="true"]')).toBeNull();
+  expect(undoCopyItem).not.toHaveBeenCalled();
+});
+
+it("carries the Your person destination through the checked form", async () => {
+  vi.mocked(copyItem).mockResolvedValue({});
+  await render(<CopyForm actingAs="clover" itemId="teapot" exchangeId="exchange" submitLabel={en.lists.copy.title} initial={{
+    kind: "link", title: thing.title, note: thing.note, price: thing.price, url: thing.url, store: thing.store,
+  }} />);
+  await act(async () => container.querySelector<HTMLButtonElement>("button[type=submit]")!.click());
+  expect((vi.mocked(copyItem).mock.calls[0][3] as FormData).get("exchangeId")).toBe("exchange");
 });

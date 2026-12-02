@@ -3,7 +3,7 @@ import {and, asc, desc, eq, inArray, sql} from "drizzle-orm";
 import {withFamily} from "../db/client";
 import type {FamilyTransaction} from "../db/database";
 import {items} from "../db/schema";
-import {ListError, requireListActor, requireListEditor, requireListPerson, type ListViewer} from "./access";
+import {isListId, ListError, requireListActor, requireListEditor, requireListPerson, type ListViewer} from "./access";
 import {clearItemClaim, getClaimDestination} from "./claims";
 import {listItemsScope, requireListItem, unnamedLink} from "./item-records";
 import {listEvents, type ListEvents} from "./list-events";
@@ -128,15 +128,14 @@ class ItemPhotos {
     }
   }
 
-  /** A picture of the family's stored again as a file of its own; nothing when it is gone or storage is down. */
   async copy(key: string | null | undefined) {
     if (!key) return undefined;
     try {
       const copied = await copyListPhoto(this.getStore(), this.familyId, key);
-      if (copied) this.created.push(copied);
+      this.created.push(copied);
       return copied;
     } catch {
-      console.warn("Could not copy a wishlist photo");
+      throw new ListError("storage-unavailable");
     }
   }
 
@@ -464,11 +463,22 @@ export async function fillLinkPreview(
   }
 }
 
-export async function removeListItem(viewer: ListViewer, ownerId: string, itemId: string, services: ItemServices = {}) {
+export function removeListItem(viewer: ListViewer, ownerId: string, itemId: string, services: ItemServices = {}) {
+  return deleteListItem(viewer, ownerId, itemId, services);
+}
+
+export async function undoListCopy(viewer: ListViewer, ownerId: string, itemId: string, sourceItemId: string, services: ItemServices = {}) {
+  if (!isListId(sourceItemId)) throw new ListError("not-found");
+  return deleteListItem(viewer, ownerId, itemId, services, sourceItemId);
+}
+
+async function deleteListItem(viewer: ListViewer, ownerId: string, itemId: string, services: ItemServices, sourceItemId?: string) {
   const keys = await withFamily(viewer.familyId, async (tx) => {
     await requireListEditor(tx, viewer, ownerId, true);
     const item = await requireListItem(tx, viewer.familyId, itemId, true);
-    if (item.ownerId !== ownerId) throw new ListError("not-found");
+    if (item.ownerId !== ownerId || (sourceItemId !== undefined && item.copiedFromItemId !== sourceItemId)) {
+      throw new ListError("not-found");
+    }
     await notifyClaimChange(tx, item, services.events ?? listEvents, "deleted");
     await tx.update(items).set({archivedAt: new Date(), imageKey: null, preview: null}).where(and(
       eq(items.familyId, viewer.familyId), eq(items.id, itemId),

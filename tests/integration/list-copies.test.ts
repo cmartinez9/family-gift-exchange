@@ -8,7 +8,7 @@ import {digest, secret} from "../../src/server/auth/session";
 import {withFamily} from "../../src/server/db/client";
 import {claims, families, items, outbox, people} from "../../src/server/db/schema";
 import {
-  addListItem, copyListItem, editListItem, getWishlist, removeListItem, type ListEvents,
+  addListItem, copyListItem, editListItem, getWishlist, removeListItem, undoListCopy, type ListEvents,
 } from "../../src/server/lists";
 import {claimItem} from "../../src/server/lists/claims";
 import type {ListPhotoStorage} from "../../src/server/lists/photo-storage";
@@ -184,6 +184,56 @@ describe("add to my list too", () => {
     expect(await onList(cloverForPip, ids.hazel, source.id)).toBe(true);
     // Pip's list is the one Clover acts for: nothing on it can be added to it again.
     await expect(copyListItem(cloverForPip, forPip.item.id, {}, services)).rejects.toMatchObject({code: "forbidden"});
+  });
+
+  it("only undoes a copy on the acting person's list from the specified source", async () => {
+    const source = await storeLink("Undo scarf", "https://gift.example.com/undo-scarf");
+    const unrelated = await addListItem(clover, ids.clover, {kind: "note", title: "Keep this"});
+    const copied = await copyListItem(clover, source.id, {}, services);
+    const before = await getWishlist(clover, ids.clover);
+    await expect(undoListCopy(clover, ids.clover, unrelated.id, source.id, services)).rejects.toMatchObject({code: "not-found"});
+    await expect(undoListCopy(clover, ids.clover, copied.item.id, randomUUID(), services)).rejects.toMatchObject({code: "not-found"});
+    await expect(undoListCopy(bramble, ids.clover, copied.item.id, source.id, services)).rejects.toMatchObject({code: "forbidden"});
+    await expect(undoListCopy(clover, ids.clover, unrelated.id, undefined as unknown as string, services)).rejects.toMatchObject({code: "not-found"});
+    expect(await getWishlist(clover, ids.clover)).toEqual(before);
+    expect((await getWishlist(clover, ids.hazel)).items.find(({id}) => id === source.id)?.myCopyId).toBe(copied.item.id);
+    await undoListCopy(clover, ids.clover, copied.item.id, source.id, services);
+    expect((await getWishlist(clover, ids.clover)).items.some(({id}) => id === copied.item.id)).toBe(false);
+    expect(await onList(clover, ids.hazel, source.id)).toBe(false);
+  });
+
+  it.each(["read", "write", "missing", "empty"])("adds nothing when the picture copy fails (%s), allowing a retry", async (failure) => {
+    const source = await addListItem(hazel, ids.hazel, {kind: "photo", title: `Photo ${failure}`, upload: image}, services);
+    const before = await getWishlist(clover, ids.clover);
+    const broken: ListPhotoStorage = {
+      ...storage,
+      async get(key) {
+        if (failure === "read") throw new Error("offline");
+        if (failure === "missing") return null;
+        if (failure === "empty") return new Uint8Array();
+        return storage.get(key);
+      },
+      async put(key, bytes) {
+        if (failure === "write") throw new Error("offline");
+        return storage.put(key, bytes);
+      },
+    };
+    await expect(copyListItem(clover, source.id, {}, {...services, storage: broken})).rejects.toMatchObject({code: "storage-unavailable"});
+    expect(await getWishlist(clover, ids.clover)).toEqual(before);
+    expect(await onList(clover, ids.hazel, source.id)).toBe(false);
+    expect(await copyListItem(clover, source.id, {}, services)).toMatchObject({created: true, item: {hasPhoto: true}});
+  });
+
+  it.each(["https://homepage.example.com", "https://homepage.example.com/", "https://homepage.example.com/?sale=1"])("does not match a bare homepage (%s), even after another homepage item is copied", async (url) => {
+    const resolve = async () => ({url, title: "Shop gift", price: null, store: "homepage.example.com", icon: "store"});
+    const first = await addListItem(hazel, ids.hazel, {kind: "link", link: url}, {...services, resolve});
+    const second = await addListItem(hazel, ids.hazel, {kind: "link", link: url}, {...services, resolve});
+    await addListItem(clover, ids.clover, {kind: "link", link: url}, {...services, resolve});
+    expect(await onList(clover, ids.hazel, first.id)).toBe(false);
+    const copied = await copyListItem(clover, first.id, {}, services);
+    expect(await onList(clover, ids.hazel, first.id)).toBe(true);
+    expect(await onList(clover, ids.hazel, second.id)).toBe(false);
+    await removeListItem(clover, ids.clover, copied.item.id, services);
   });
 
   it("refuses your own list, another family's things, missing things and bad input", async () => {

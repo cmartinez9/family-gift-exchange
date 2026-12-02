@@ -11,7 +11,7 @@ import {isListReady, isSizeKind} from "./validation";
 
 export {ListError} from "./access";
 export {getClosedSeason, getListExchangeCard, setExchangeBudget} from "./budget";
-export {addListItem, copyListItem, editListItem, fillLinkPreview, getListPhoto, moveListItem, refreshListItem, removeListItem} from "./items";
+export {addListItem, copyListItem, editListItem, fillLinkPreview, getListPhoto, moveListItem, refreshListItem, removeListItem, undoListCopy} from "./items";
 export type {ListEvents} from "./list-events";
 export {saveAboutField, saveListSize, saveNoClothes} from "./profile";
 
@@ -43,22 +43,29 @@ export async function listFamilyWishlists(viewer: ListViewer) {
   });
 }
 
-type ItemView = ReturnType<typeof projectItem> & {claim?: ClaimMark; onMyList?: true};
+type ItemView = ReturnType<typeof projectItem> & {claim?: ClaimMark; onMyList?: true; myCopyId?: string};
 
 /**
  * Which of someone else's things the person you act for already has: a copy of it, or a thing with the
  * same store link. Read only from that person's own list, so nothing on the other list changes.
  */
 async function alreadyOnList(tx: FamilyTransaction, familyId: string, actingAs: string, entries: {id: string; url: string | null}[]) {
-  const urls = [...new Set(entries.flatMap(({url}) => url ? [url] : []))];
-  if (!entries.length) return {ids: new Set<string>(), urls: new Set<string>()};
-  const rows = await tx.select({copiedFrom: items.copiedFromItemId, url: items.url}).from(items).where(and(
+  const urls = [...new Set(entries.flatMap(({url}) => {
+    if (!url) return [];
+    try {
+      return new URL(url).pathname !== "/" ? [url] : [];
+    } catch {
+      return [];
+    }
+  }))];
+  if (!entries.length) return {copies: new Map<string, string>(), urls: new Set<string>()};
+  const rows = await tx.select({id: items.id, copiedFrom: items.copiedFromItemId, url: items.url}).from(items).where(and(
     listItemsScope(familyId, actingAs),
     or(inArray(items.copiedFromItemId, entries.map(({id}) => id)), ...(urls.length ? [inArray(items.url, urls)] : [])),
   ));
   return {
-    ids: new Set(rows.flatMap(({copiedFrom}) => copiedFrom ? [copiedFrom] : [])),
-    urls: new Set(rows.flatMap(({url}) => url ? [url] : [])),
+    copies: new Map(rows.flatMap(({id, copiedFrom}) => copiedFrom ? [[copiedFrom, id]] : [])),
+    urls: new Set(rows.flatMap(({url}) => url && urls.includes(url) ? [url] : [])),
   };
 }
 
@@ -95,8 +102,9 @@ export async function getWishlist(viewer: ListViewer, ownerId: string) {
       items: entries.map((item): ItemView => {
         const claim = marks?.get(item.id);
         const projection = projectItem(item);
-        const onMyList = mine && (mine.ids.has(item.id) || (item.url !== null && mine.urls.has(item.url)));
-        return {...projection, ...(claim && {claim}), ...(onMyList && {onMyList: true as const})};
+        const myCopyId = mine?.copies.get(item.id);
+        const onMyList = myCopyId || (item.url !== null && mine?.urls.has(item.url));
+        return {...projection, ...(claim && {claim}), ...(onMyList && {onMyList: true as const}), ...(myCopyId && {myCopyId})};
       }),
     };
   });
