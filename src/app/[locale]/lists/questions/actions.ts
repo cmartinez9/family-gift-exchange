@@ -50,4 +50,3 @@ export async function restoreQuestion(questionId: string) {
   const viewer = await requireViewer();
   return done(() => restoreListQuestion(viewer, questionId));
 }
-
