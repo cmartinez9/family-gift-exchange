@@ -87,14 +87,14 @@ function notifyPerson(event: PersonEvent, template: PersonTemplate, tx: FamilyTr
   });
 }
 
-/** Between 10 and 60 minutes, so when a notice arrives says nothing about who was using the app just then. */
+/** A random 10–60 minute hold before a notice is due, so its timing obscures who was using the app. */
 export function questionNoticeDelay() {
   return randomInt(10, 61) * 60_000;
 }
 
 /** Questions on lists. Neither notice names anyone or quotes the question. */
 export const questionEvents = {
-  /** To the list's owner, held back for questionNoticeDelay: inbox and push both wait until it is due. */
+  /** Once due, the in-app notice shows; phone delivery follows at the next family activity or daily run, whichever comes first. */
   asked: (event: PersonEvent, tx: FamilyTransaction, delay = questionNoticeDelay()) =>
     notifyPerson(event, "list-question-asked", tx, new Date(Date.now() + delay)),
   /** To the asker, once the answer can be read in both languages. */

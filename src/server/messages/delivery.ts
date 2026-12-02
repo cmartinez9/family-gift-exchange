@@ -43,7 +43,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
         .innerJoin(people, and(eq(people.familyId, outbox.familyId), eq(people.id, outbox.personId)))
         .where(and(
           eq(outbox.familyId, familyId), eq(outbox.channel, "push"), eq(outbox.status, "pending"),
-          // a notice held back for later waits until it is due; the next delivery after that sends it
+          // Once due, phone notices go out at the next family activity or daily run, whichever comes first.
           or(isNull(outbox.deliverAfter), lte(outbox.deliverAfter, sql`now()`)),
           cursor ? sql`(${outbox.createdAt}, ${outbox.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)` : undefined,
         ))

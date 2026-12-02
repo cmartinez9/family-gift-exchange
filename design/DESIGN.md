@@ -408,6 +408,8 @@ The family board, reached from **Questions in the family** (a yarn-white row on 
 
 **Ask a question** (in the bottom actions) opens a sheet: "On whose list?" as choice chips (already picked when it came from a person's page), the lead naming whose answer everyone will see, the anonymity sentence in bold, question-idea chips, the field, and **Check how it reads**. The check replaces the sheet's content with "Check your question": the rewritten question on a track, the anonymity sentence again, **Post my question** and **Change it**; screen readers hear that nothing is posted yet. A failed check says nothing was posted and keeps the words. **Questions you asked**, from the account page, is the private list: a pine card per question ("On {name}'s list", the question, then "Waiting for {name}" with **Take it back**, or the answer), headed "Only you can see these".
 
+A new question's notice names nobody and waits a random 10 to 60 minutes before it is due. The in-app notice shows once due; the phone notice goes out at the next family activity or the daily run after it is due, whichever comes first.
+
 ### Gift item
 A 72px picture (14px corners, sitting on the felt with a hairline shadow), the item title, the store and price, then one of: a note on a track, a status line ("Someone is getting this"), an action ("I'm getting this", 48px lit ink pill), or a budget measure. On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
 

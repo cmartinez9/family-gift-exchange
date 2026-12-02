@@ -101,7 +101,7 @@ export async function retryWaitingAnswers(familyId: string, translator?: Transla
     try {
       answer = await rewrite(typed.text, typed.language, "answer", {translator});
     } catch (error) {
-      if (error instanceof TranslationUnavailable) break;
+      if (error instanceof TranslationUnavailable) continue;
       throw error;
     }
     await withFamily(familyId, async (tx) => {

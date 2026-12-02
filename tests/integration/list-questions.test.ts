@@ -9,7 +9,7 @@ import {withFamily} from "../../src/server/db/client";
 import {connectDatabase} from "../../src/server/db/database";
 import {families, listQuestions, outbox, people} from "../../src/server/db/schema";
 import {listNotifications} from "../../src/server/messages/inbox";
-import {answerListQuestion, checkListQuestion, retryWaitingAnswers} from "../../src/server/lists/question-rewrites";
+import {answerListQuestion, checkListQuestion, retryAllWaitingAnswers, retryWaitingAnswers} from "../../src/server/lists/question-rewrites";
 import {
   dailyQuestionLimit, getQuestionBoard, listAskedQuestions, postListQuestion, questionSummary, removeListQuestion,
   restoreListQuestion, takeBackListQuestion, waitingOnHelpedLists,
@@ -249,6 +249,39 @@ it("keeps an answer that cannot be translated yet sealed, shows it as waiting, a
   expect(await tomasSees()).toMatchObject({answer: "Coffee, black", answeredToday: true});
   expect((await rows())[0]).toMatchObject({answerPending: null, answerState: "ready", answerEs: "Café, negro"});
   expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.tomas}]);
+});
+
+it.each([
+  ["board", "unusable"], ["daily", "unusable"], ["board", "failed"], ["daily", "failed"],
+] as const)("continues the %s retry past an answer with %s translation", async (path, failure) => {
+  const first = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  const later = await ask(viewers.rosa, ids.elena, "Is the scarf wool?");
+  await withFamily(familyId, (tx) => tx.update(listQuestions).set({createdAt: sql`now() - interval '1 day'`})
+    .where(eq(listQuestions.id, first.id)));
+  await answerListQuestion(viewers.elena, first.id, "Dark, always. Nothing with nuts.", "en", broken);
+  await answerListQuestion(viewers.elena, later.id, "Coffee, black.", "en", broken);
+  const pending = (await rows()).find(({id}) => id === first.id)!.answerPending;
+  const translator: Translator = async (text, from, to) => {
+    if (text.startsWith("Dark")) {
+      if (failure === "failed") throw new Error("model unavailable for this answer");
+      return "la la la la";
+    }
+    return fakeTranslate(text, from, to);
+  };
+
+  if (path === "board") expect(await retryWaitingAnswers(familyId, translator)).toBe(1);
+  else await retryAllWaitingAnswers(translator);
+
+  const stored = new Map((await rows()).map((row) => [row.id, row]));
+  expect(stored.get(first.id)).toMatchObject({answerPending: pending, answerState: "translating", answerEn: null, answerEs: null});
+  expect(stored.get(later.id)).toMatchObject({answerPending: null, answerState: "ready", answerEn: "Coffee, black", answerEs: "Café, negro"});
+  const board = await getQuestionBoard(viewers.elena, "es");
+  expect(board.own.waiting).toMatchObject([{id: first.id, waitingAnswer: true, answer: null}]);
+  expect(board.own.answered).toMatchObject([{id: later.id, answer: "Café, negro"}]);
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.rosa}]);
+
+  expect(await retryWaitingAnswers(familyId, fakeTranslate)).toBe(1);
+  expect((await rows()).find(({id}) => id === first.id)).toMatchObject({answerPending: null, answerState: "ready"});
 });
 
 it("lets the asker take back an unanswered question and the owner take one off with undo", async () => {
