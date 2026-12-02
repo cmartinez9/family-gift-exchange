@@ -381,6 +381,34 @@ it.each([
   }
 });
 
+it.each(["success", "failure", "timeout"] as const)("rejects a stale translation %s after the owner saves the same published answer again", async (outcome) => {
+  const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  await answerListQuestion(viewers.elena, asked.id, "Coffee, black.", "en", fakeTranslate);
+  const original = await rows();
+  const recordedNotices = await notices();
+  const translating = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const earlier = answerListQuestion(viewers.elena, asked.id, "Tea, please.", "en", async (text, from, to) => {
+    translating.resolve();
+    await finish.promise;
+    if (outcome === "failure") throw new Error("model unavailable");
+    if (outcome === "timeout") throw new TranslationUnavailable("timeout");
+    return fakeTranslate(text, from, to);
+  });
+  try {
+    await translating.promise;
+    expect(await answerListQuestion(viewers.elena, asked.id, "Coffee, black.", "en", fakeTranslate)).toEqual({pending: false});
+    expect(await rows()).toEqual(original);
+    finish.resolve();
+    await expect(earlier).rejects.toMatchObject({code: "answered"});
+    expect(await rows()).toEqual(original);
+    expect(await notices()).toEqual(recordedNotices);
+  } finally {
+    finish.resolve();
+    await earlier.catch(() => {});
+  }
+});
+
 it.each([
   ["board", "unusable"], ["daily", "unusable"], ["board", "failed"], ["daily", "failed"],
 ] as const)("continues the %s retry past an answer with %s translation", async (path, failure) => {

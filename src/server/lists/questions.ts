@@ -1,6 +1,6 @@
 import "server-only";
 import {createCipheriv, createDecipheriv, randomBytes} from "node:crypto";
-import {and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql} from "drizzle-orm";
+import {and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, sql} from "drizzle-orm";
 import en from "../../../messages/en.json";
 import es from "../../../messages/es.json";
 import {encryptionKey} from "../draw";
@@ -168,7 +168,8 @@ export async function takeBackListQuestion(viewer: ListViewer, questionId: strin
 
 export async function ownQuestion(tx: FamilyTransaction, viewer: ListViewer, questionId: string, removed = false) {
   const current = await actor(tx, viewer);
-  const [row] = await tx.select().from(listQuestions).where(questionScope(viewer.familyId, questionId)).for("update");
+  const [row] = await tx.select({...getTableColumns(listQuestions), xmin: sql<string>`${listQuestions}.xmin::text`})
+    .from(listQuestions).where(questionScope(viewer.familyId, questionId)).for("update");
   if (!row || row.ownerId !== current.actingAs || Boolean(row.removedAt) !== removed) throw new QuestionError("not-found");
   return {current, row};
 }
