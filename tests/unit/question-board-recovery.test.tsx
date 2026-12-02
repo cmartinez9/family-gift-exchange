@@ -103,6 +103,43 @@ it("keeps the typed question after a rejected check and lets the check be retrie
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
+it.each([false, true])("locks the recipient while checking and allows changes afterward (failure=%s)", async (failure) => {
+  const response = Promise.withResolvers<Awaited<ReturnType<typeof checkQuestion>>>();
+  vi.mocked(checkQuestion).mockReturnValueOnce(response.promise);
+  vi.mocked(postQuestion).mockResolvedValueOnce({posted: true});
+  await render({
+    ...empty,
+    own: {...empty.own, id: "luis", name: "Luis"},
+    askable: [{id: "elena", name: "Elena"}, {id: "rosa", name: "Rosa"}],
+  }, "elena");
+  await type(typed);
+  await click(en.questions.check);
+  const elena = container.querySelector<HTMLInputElement>('input[value="elena"]')!;
+  const rosa = container.querySelector<HTMLInputElement>('input[value="rosa"]')!;
+  expect(elena.matches(":disabled")).toBe(true);
+  expect(rosa.matches(":disabled")).toBe(true);
+  await act(async () => rosa.closest("label")!.click());
+  expect(elena.checked).toBe(true);
+  expect(rosa.checked).toBe(false);
+  expect(checkQuestion).toHaveBeenCalledExactlyOnceWith("elena", typed);
+  await act(async () => {
+    if (failure) response.reject(new TypeError("Failed to fetch"));
+    else response.resolve({checked});
+  });
+  if (failure) {
+    expectUnavailable();
+    expect(container.querySelector("textarea")?.value).toBe(typed);
+  } else {
+    await click(en.questions.post);
+    expect(postQuestion).toHaveBeenCalledExactlyOnceWith("elena", checked.draft);
+    await click(en.questions.ask);
+  }
+  const availableRosa = container.querySelector<HTMLInputElement>('input[value="rosa"]')!;
+  expect(availableRosa.matches(":disabled")).toBe(false);
+  await act(async () => availableRosa.closest("label")!.click());
+  expect(availableRosa.checked).toBe(true);
+});
+
 it("keeps the checked draft across rejected posts and retains the original words for editing", async () => {
   vi.mocked(checkQuestion).mockResolvedValue({checked});
   vi.mocked(postQuestion).mockRejectedValue(new TypeError("Failed to fetch"));

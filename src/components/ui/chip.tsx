@@ -29,13 +29,13 @@ export function Chip({pressed = false, onPressedChange, className, children, onC
  * One choice from a row of chips (sizes). Real radio buttons underneath, so arrow keys and forms work.
  * `round` lays short labels out as one row of 48px discs spread across the card (XS to 2XL).
  */
-export function ChoiceChips({legend, name, options, value, onChange, className, legendClassName, round = false}: {
+export function ChoiceChips({legend, name, options, value, onChange, className, legendClassName, round = false, disabled = false}: {
   legend: string; name: string; options: ReadonlyArray<{value: string; label: string}>; value?: string | null;
-  onChange?: (value: string) => void; className?: string; legendClassName?: string; round?: boolean;
+  onChange?: (value: string) => void; className?: string; legendClassName?: string; round?: boolean; disabled?: boolean;
 }) {
   const id = useId();
   return (
-    <fieldset className={cn("flex min-w-0 flex-col gap-2", className)}>
+    <fieldset disabled={disabled} className={cn("flex min-w-0 flex-col gap-2", className)}>
       <legend className={cn("mb-2 text-body font-bold", legendClassName)}>{legend}</legend>
       <div className={cn("flex flex-wrap", round ? "justify-between gap-y-1.5" : "gap-1.5")}>
         {options.map((option) => {

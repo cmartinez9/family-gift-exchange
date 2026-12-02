@@ -294,7 +294,7 @@ function AskSheet({open, onClose, people, initial}: {
   return (
     <Sheet open={open} onClose={onClose} title={t("askTitle")} closeLabel={ui("close")}>
       {people.length > 1 && (
-        <ChoiceChips legend={t("whose")} name="owner" value={ownerId} legendClassName="font-semibold text-muted-ink"
+        <ChoiceChips legend={t("whose")} name="owner" value={ownerId} disabled={working} legendClassName="font-semibold text-muted-ink"
           options={people.map(({id, name}) => ({value: id, label: name}))} onChange={(value) => {
             setOwnerId(value);
             setError(null);
