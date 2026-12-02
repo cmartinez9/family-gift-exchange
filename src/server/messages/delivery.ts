@@ -1,5 +1,5 @@
 import "server-only";
-import {and, asc, eq, gt, isNull, or, sql} from "drizzle-orm";
+import {and, asc, eq, gt, isNull, lte, or, sql} from "drizzle-orm";
 import {after} from "next/server";
 import {sessions} from "../auth/schema";
 import {withFamily} from "../db/client";
@@ -43,6 +43,8 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
         .innerJoin(people, and(eq(people.familyId, outbox.familyId), eq(people.id, outbox.personId)))
         .where(and(
           eq(outbox.familyId, familyId), eq(outbox.channel, "push"), eq(outbox.status, "pending"),
+          // a notice held back for later waits until it is due; the next delivery after that sends it
+          or(isNull(outbox.deliverAfter), lte(outbox.deliverAfter, sql`now()`)),
           cursor ? sql`(${outbox.createdAt}, ${outbox.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)` : undefined,
         ))
         .orderBy(asc(outbox.createdAt), asc(outbox.id))

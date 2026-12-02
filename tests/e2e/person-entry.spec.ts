@@ -13,6 +13,7 @@ import {listNudges} from "../../src/server/messages/schema";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {withNotificationCron} from "../helpers/notification-cron";
+import {askOnBoard} from "../helpers/ask-on-board";
 
 // A previously opened draw, including two relatives with the same display name.
 async function family(browser: Browser) {
@@ -95,7 +96,7 @@ for (const language of ["en", "es"] as const) {
         await expect(page.locator("[data-person-about]")).not.toContainText(t.lists.noSizes);
         await expect(page.getByText("Blue winter scarf", {exact: true})).toBeVisible();
         await expect(page.getByText("Namesake's different gift", {exact: true})).toHaveCount(0);
-        await expect(page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+        await expect(page.getByRole("link", {name: t.draw.person.ask.replace("{name}", "Test 2"), exact: true})).toBeVisible();
         // the ground turns pine with the move onto the page
         await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(19, 92, 62)");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -123,15 +124,14 @@ for (const language of ["en", "es"] as const) {
       await expect(page.getByText(t.draw.answered, {exact: true})).toBeVisible();
       await page.getByRole("link", {name: t.draw.person.done, exact: true}).click();
       await person();
-      await page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Test 2"), exact: true}).click();
-      await page.getByLabel(t.draw.askLabel, {exact: true}).fill("Would you like a blue winter scarf?");
-      await page.getByRole("button", {name: t.draw.askButton, exact: true}).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
-      await expect(page.getByText("“Would you like a blue winter scarf?”", {exact: true})).toBeVisible();
+      // asking opens the family's questions with Test 2 picked; the question is posted for everyone, asker unseen
+      await askOnBoard(page, language, "Test 2", {text: "Would you like a blue winter scarf?"});
+      await expect(page.locator("[data-question]").filter({hasText: "Would you like a blue winter scarf"})).toContainText(t.questions.mine);
       const recipient = await f.page(f.ids.recipient);
-      await recipient.goto(path + "?answer=1");
-      await expect(recipient.getByRole("heading", {name: "Would you like a blue winter scarf?", exact: true})).toBeVisible();
-      await expect(recipient.getByRole("main")).not.toContainText("Beto");
+      await recipient.goto(`/${language}/lists/questions`);
+      await expect(recipient.locator("[data-answer-question]").first()).toContainText("Would you like a blue winter scarf");
+      // nothing on screen names the asker (the closed ask sheet lists everyone, so only what shows counts)
+      await expect(recipient.getByRole("main")).not.toContainText("Beto", {useInnerText: true});
       await recipient.screenshot({path: info.outputPath("recipient-received-anonymous-question.png"), fullPage: true});
     } finally { await f.close(); }
   });
@@ -149,7 +149,7 @@ for (const language of ["en", "es"] as const) {
         await page.goto(`/${language}`);
         await page.locator("[data-pass]").click();
         await expect(page.getByRole("heading", {name: t.draw.person.emptyTitle.replace("{name}", "Test 2"), exact: true})).toBeVisible();
-        await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+        await expect(page.getByRole("link", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true})).toBeVisible();
         await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Test 2"), exact: true})).toHaveCount(0);
         await expect(page.locator("[data-person-about]")).toContainText("Ring size 7");
         const pending = await f.database.db.select().from(listNudges).where(eq(listNudges.familyId, f.familyId));
@@ -166,7 +166,7 @@ for (const language of ["en", "es"] as const) {
       expect(nudges).toHaveLength(1);
       expect(nudges[0]).toMatchObject({personId: f.ids.recipient, requesterName: null});
       writeFileSync(info.outputPath("nudge-delivery.json"), JSON.stringify({waiting, nudges: nudges.map(({personId, template, requesterName, dedupeKey}) => ({personId, template, requesterName, dedupeKey}))}, null, 2));
-      await page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true}).click();
+      await page.getByRole("link", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true}).click();
       await expect(page.getByRole("dialog")).toBeVisible();
     } finally { await f.close(); }
   });
@@ -198,7 +198,7 @@ for (const language of ["en", "es"] as const) {
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await expect(page.getByRole("heading", {level: 1})).toContainText("Test 2");
       await expect(page.getByRole("button", {name: t.draw.reveal, exact: true})).toHaveCount(0);
-      await expect(page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+      await expect(page.getByRole("link", {name: t.draw.person.ask.replace("{name}", "Test 2"), exact: true})).toBeVisible();
       await page.screenshot({path: info.outputPath("focus-recovered-person.png"), fullPage: true});
     } finally {
       await restore();
@@ -320,7 +320,7 @@ for (const language of ["en", "es"] as const) {
         await expect(page.getByRole("heading", {level: 1})).toContainText("Test 2");
         await expect(page.getByRole("heading", {name: t.draw.person.emptyTitle.replace("{name}", "Test 2"), exact: true})).toBeVisible();
         await expect(page.getByText(t.draw.person.emptyHintNudge, {exact: true})).toBeVisible();
-        await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true})).toBeVisible();
+        await expect(page.getByRole("link", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true})).toBeVisible();
         // an empty list is said once: no "Nothing yet" count beside it and no wishlist link under it
         await expect(page.getByText(language === "en" ? "Nothing yet" : "Nada aún", {exact: true})).toHaveCount(0);
         await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Test 2"), exact: true})).toHaveCount(0);
@@ -350,11 +350,14 @@ for (const language of ["en", "es"] as const) {
       }
       await page.reload();
       expect(await personPage("6-person-after-reload"), "a reload opens the same person page").toBe(afterReveal);
-      await page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true}).click();
+      await page.getByRole("link", {name: t.draw.person.askForIdeas.replace("{name}", "Test 2"), exact: true}).click();
       await expect(page.getByRole("dialog")).toBeVisible();
-      // the question sheet is on screen, ready to type into
-      await expect(page.getByLabel(t.draw.askLabel, {exact: true})).toBeInViewport({ratio: 1});
-      await expect(page.getByRole("button", {name: t.draw.askButton, exact: true})).toBeInViewport({ratio: 1});
+      // the family's questions open with the ask sheet on screen, Test 2 picked, ready to type into
+      // Test 2 is picked (a namesake shares the name, so look at the one that is checked)
+      await expect(page.locator("dialog[open] input[type=radio]:checked")).toHaveCount(1);
+      await expect(page.locator("dialog[open] label").filter({has: page.locator("input:checked")})).toHaveText("Test 2");
+      await expect(page.getByLabel(t.questions.field, {exact: true})).toBeInViewport({ratio: 1});
+      await expect(page.getByRole("button", {name: t.questions.check, exact: true})).toBeInViewport();
       await page.getByRole("dialog").evaluate((dialog) => Promise.all(dialog.getAnimations({subtree: true}).map(({finished}) => finished)));
       await page.screenshot({path: info.outputPath(`7-ask-from-home-${language}.png`)});
     } finally { await f.close(); }

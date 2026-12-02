@@ -359,18 +359,22 @@ const screens: Screen[] = [
   {name: "your-person-christian-list", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
     await expect(page.getByRole("heading", {name: t.draw.person.listTitle.replace("{name}", "Christian"), exact: true})).toBeVisible();
   }},
-  {name: "your-person-question-waiting", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
-    await page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Christian"), exact: true}).click();
-    await page.getByLabel(t.draw.askLabel, {exact: true}).fill("What color would you like?");
-    await page.getByRole("button", {name: t.draw.askButton, exact: true}).click();
-    await expect(page.locator('[data-question="waiting"]')).toContainText(t.draw.person.sentTo.replace("{name}", "Christian"));
+  {name: "questions-ask-check", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
+    await page.getByRole("link", {name: t.draw.person.ask.replace("{name}", "Christian"), exact: true}).click();
+    const sheet = page.getByRole("dialog", {name: t.questions.askTitle, exact: true});
+    await sheet.getByLabel(t.questions.field, {exact: true}).fill("What color would you like?");
+    await sheet.getByRole("button", {name: t.questions.check, exact: true}).click();
+    await expect(page.getByRole("dialog", {name: t.questions.checkTitle, exact: true})).toContainText(t.questions.anonymous);
   }},
-  {name: "your-person-question-idea", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
-    await page.getByRole("button", {name: t.draw.person.ask.replace("{name}", "Christian"), exact: true}).click();
-    await page.getByRole("button", {name: t.draw.person.suggestions.size, exact: true}).click();
-    await expect(page.getByLabel(t.draw.askLabel, {exact: true})).toHaveValue(t.draw.person.suggestionText.size);
-    await expect(page.getByText(t.draw.person.askLanguageNote, {exact: true})).toBeVisible();
+  {name: "questions-ask-idea", who: "Beto", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
+    await page.getByRole("link", {name: t.draw.person.ask.replace("{name}", "Christian"), exact: true}).click();
+    const sheet = page.getByRole("dialog", {name: t.questions.askTitle, exact: true});
+    await sheet.getByRole("button", {name: t.draw.person.suggestions.size, exact: true}).click();
+    await expect(sheet.getByLabel(t.questions.field, {exact: true})).toHaveValue(t.draw.person.suggestionText.size);
+    await expect(sheet.getByText(t.questions.anonymous, {exact: true})).toBeVisible();
   }},
+  {name: "questions-board", who: "Beto", path: () => "/lists/questions"},
+  {name: "questions-you-asked", who: "Beto", path: () => "/account/questions"},
   {name: "your-person-reveal", who: "Rosa", path: (f) => `/exchanges/${f.exchangeId}`},
   {name: "your-person-opened", who: "Rosa", path: (f) => `/exchanges/${f.exchangeId}`, then: async (page, t) => {
     await page.getByRole("button", {name: t.draw.person.revealTap, exact: true}).click();

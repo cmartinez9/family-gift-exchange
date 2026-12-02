@@ -1,8 +1,9 @@
 import {expect, test, type Page, type TestInfo} from "@playwright/test";
 import {and, eq} from "drizzle-orm";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
-import {families, people} from "../../src/server/db/schema";
+import {families, listQuestions, people} from "../../src/server/db/schema";
 import {createSession, digest, secret} from "../../src/server/auth/session";
+import {answerOnBoard, askOnBoard} from "../helpers/ask-on-board";
 import {openPerson} from "../helpers/open-person";
 import {settle} from "../helpers/largest-text";
 import {startFamily} from "../helpers/start-family";
@@ -17,11 +18,11 @@ async function capture(page: Page, info: TestInfo, name: string) {
 }
 
 for (const locale of ["es", "en"] as const) {
-  test(`real exchange question ideas ${locale} to ${locale === "es" ? "en" : "es"}: double tap, all chips, edits and restored text`, async ({page, browser, baseURL}, info) => {
+  test(`questions on a list ${locale} to ${locale === "es" ? "en" : "es"}: ideas and typed words reach the owner only in their language`, async ({page, browser, baseURL}, info) => {
     test.setTimeout(180_000);
     const targetLocale = locale === "es" ? "en" : "es";
-    const from = locale === "es" ? es.draw : en.draw;
-    const to = targetLocale === "es" ? es.draw : en.draw;
+    const from = locale === "es" ? es : en;
+    const to = targetLocale === "es" ? es : en;
     const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
     const readerContext = await browser.newContext({baseURL, viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, reducedMotion: "reduce"});
     let familyId: string | undefined;
@@ -50,62 +51,57 @@ for (const locale of ["es", "en"] as const) {
         {name: "__Host-fge-device", value: token, url: baseURL!, secure: true, httpOnly: true, sameSite: "Lax"},
       ]);
       const reader = await readerContext.newPage();
-      const readerUrl = `/${targetLocale}/exchanges/${exchangeId}?answer=1`;
       let sent = 0;
-      async function receive(text: string, name: string) {
-        await expect(page.getByRole("dialog")).toBeHidden();
-        await reader.goto(readerUrl);
-        await expect(reader.getByRole("heading", {level: 2, name: text, exact: true})).toBeVisible();
-        await expect(reader.getByText("Rosa", {exact: false})).toHaveCount(0);
+      async function receive(text: string, name: string, typed?: string) {
+        // Home's gold card opens the family's questions at the one waiting
+        await reader.goto(`/${targetLocale}`);
+        const card = reader.locator('[data-home-question="list"]');
+        await expect(card).toContainText(to.homeScreen.questionTitle);
+        await card.getByRole("link").click();
+        await expect(reader).toHaveURL(new RegExp(`/${targetLocale}/lists/questions$`));
+        await expect(reader.locator("[data-answer-question]").first()).toHaveText(text);
+        await expect(reader.getByText(to.questions.answerLead, {exact: true})).toBeVisible();
+        // nothing on screen says who asked (the closed ask sheet lists everyone's names, so only what shows counts)
+        await expect(reader.getByRole("main")).not.toContainText("Rosa", {useInnerText: true});
+        if (typed) expect(await reader.content()).not.toContain(typed);
         await capture(reader, info, `${name}-reader-${targetLocale}`);
-        await reader.getByLabel(to.answerLabel, {exact: true}).fill(`Answer ${++sent}`);
-        await reader.getByRole("button", {name: to.answerButton, exact: true}).click();
-        await expect(reader.getByLabel(to.answerLabel, {exact: true})).toHaveCount(0);
-        await page.reload();
+        await answerOnBoard(reader, targetLocale, `Answer ${++sent}`);
+        await page.goto(`/${locale}/lists/questions`);
+        const asked = page.locator("[data-question]").filter({has: page.locator("[data-question-mine]")}).first();
+        await expect(asked).toContainText(`Answer ${sent}`);
+        await expect(asked).toContainText(from.questions.answeredToday);
+        await expect(asked).toContainText(from.questions.mine);
+        await page.goto(`/${locale}/exchanges/${exchangeId}`);
         await openPerson(page);
-        await expect(page.getByText(`Answer ${sent}`, {exact: true})).toBeVisible();
       }
-      async function ask() {
-        await page.getByRole("button", {name: from.person.ask.replace("{name}", recipient), exact: true})
-          .or(page.getByRole("button", {name: from.person.askForIdeas.replace("{name}", recipient), exact: true})).click();
-        await expect(page.getByText(from.person.askLanguageNote, {exact: true})).toBeVisible();
-      }
+      // a question that can't be rewritten posts nothing, and the asker keeps their words
+      const failing = "FAIL-TRANSLATION, is it wool?";
+      await page.getByRole("link", {name: from.draw.person.ask.replace("{name}", recipient), exact: true})
+        .or(page.getByRole("link", {name: from.draw.person.askForIdeas.replace("{name}", recipient), exact: true})).first().click();
+      const sheet = page.getByRole("dialog", {name: from.questions.askTitle});
+      await sheet.getByLabel(from.questions.field, {exact: true}).fill(failing);
+      await sheet.getByRole("button", {name: from.questions.check, exact: true}).click();
+      await expect(sheet.getByText(from.questions.failTitle, {exact: true})).toBeVisible();
+      await expect(sheet.getByLabel(from.questions.field, {exact: true})).toHaveValue(failing);
+      await expect(sheet.getByRole("button", {name: from.questions.tryAgain, exact: true})).toBeVisible();
+      await capture(page, info, `failed-check-${locale}`);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-question]")).toHaveCount(0);
+      expect((await database.db.select().from(listQuestions).where(eq(listQuestions.familyId, familyId))).length).toBe(0);
+      await page.goto(`/${locale}/exchanges/${exchangeId}`);
+      await openPerson(page);
       for (const key of ["size", "color", "have"] as const) {
-        await ask();
-        const chip = page.getByRole("button", {name: from.person.suggestions[key], exact: true});
-        await chip.click();
-        await expect(chip).toHaveAttribute("aria-pressed", "true");
-        if (key === "size") {
-          await chip.click();
-          await expect(chip).toHaveAttribute("aria-pressed", "false");
-        }
-        await expect(page.getByLabel(from.askLabel, {exact: true})).toHaveValue(from.person.suggestionText[key]);
-        await expect(page.locator('input[name="suggestion"]')).toHaveValue(key);
-        await capture(page, info, `${key}-asker-${locale}`);
-        await page.getByRole("button", {name: from.askButton, exact: true}).click();
-        await receive(to.person.suggestionText[key], key);
-        await expect(page.locator('[data-question]').filter({hasText: from.person.suggestionText[key]})).toHaveCount(1);
+        // an idea needs no model: each reader gets the app's own words for it
+        expect(await askOnBoard(page, locale, recipient, {idea: key})).toBe(from.draw.person.suggestionText[key]);
+        await receive(to.draw.person.suggestionText[key], key, from.draw.person.suggestionText[key]);
       }
-      await ask();
-      await page.getByRole("button", {name: from.person.suggestions.size, exact: true}).click();
-      const edited = locale === "es" ? "¿Qué talla de suéter usas?" : "What sweater size do you wear?";
-      await page.getByLabel(from.askLabel, {exact: true}).fill(edited);
-      await expect(page.getByRole("button", {name: from.person.suggestions.size, exact: true})).toHaveAttribute("aria-pressed", "false");
-      await expect(page.locator('input[name="suggestion"]')).toHaveValue("");
-      // Exercise the server guard as well: stale metadata must never discard an edit.
-      await page.locator('input[name="suggestion"]').evaluate((element: HTMLInputElement) => { element.value = "size"; });
-      await capture(page, info, `edited-asker-${locale}`);
-      await page.getByRole("button", {name: from.askButton, exact: true}).click();
-      await receive(edited, "edited-verbatim");
-
-      await ask();
-      await page.getByRole("button", {name: from.person.suggestions.size, exact: true}).click();
-      await page.getByLabel(from.askLabel, {exact: true}).fill(from.person.suggestionText.color);
-      await expect(page.getByRole("button", {name: from.person.suggestions.size, exact: true})).toHaveAttribute("aria-pressed", "false");
-      await expect(page.getByRole("button", {name: from.person.suggestions.color, exact: true})).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator('input[name="suggestion"]')).toHaveValue("color");
-      await page.getByRole("button", {name: from.askButton, exact: true}).click();
-      await receive(to.person.suggestionText.color, "restored-template");
+      // typed words are rewritten on our server; neither reader sees what was typed
+      const typed = locale === "es" ? "¿qué talla de suéter usas" : "what sweater size do you wear";
+      const shown = await askOnBoard(page, locale, recipient, {idea: "size", text: typed});
+      expect(shown).not.toBe(typed);
+      await capture(page, info, `typed-asker-${locale}`);
+      // (the browser tests' stand-in translator tags what it turns; the real model's wording is covered in unit tests)
+      await receive(`${targetLocale === "es" ? "¿ES" : "EN"}: ${typed}?`, "typed");
     } finally {
       await readerContext.close();
       if (familyId) await database.db.delete(families).where(eq(families.id, familyId));

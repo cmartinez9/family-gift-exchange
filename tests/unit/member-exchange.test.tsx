@@ -64,6 +64,11 @@ function button(text: string) {
   return [...container.querySelectorAll("button")].find((element) => element.textContent?.trim() === text)!;
 }
 
+/** Asking your person opens the family's questions with them picked: questions live on lists now. */
+function askLink(text: string) {
+  return [...container.querySelectorAll("a")].find((element) => element.textContent?.trim() === text)?.getAttribute("href");
+}
+
 async function renderPage(searchParams: {answer?: string; fixed?: string} = {}) {
   const tree = await renderServerTree(await MemberExchangePage({params: Promise.resolve({exchangeId: "exchange"}), searchParams: Promise.resolve(searchParams)}));
   await act(async () => root.render(<NextIntlClientProvider locale={settings.locale} messages={settings.locale === "en" ? en : es}
@@ -133,7 +138,7 @@ it("refreshes an open recipient's list on a route refresh while keeping new assi
   expect(container.textContent).toContain("Blue scarf");
   expect(container.textContent).toContain("Tops M");
   expect(container.textContent).not.toContain(empty);
-  expect(button(en.draw.person.ask.replace("{name}", "Alex"))).toBeDefined();
+  expect(askLink(en.draw.person.ask.replace("{name}", "Alex"))).toBe("/lists/questions?ask=alex");
   expect(readPersonList).not.toHaveBeenCalled();
   expect(loadOpenedPerson).toHaveBeenCalledTimes(3);
   expect(reveal).not.toHaveBeenCalled();
@@ -176,7 +181,7 @@ it.each(["en", "es"] as const)("opens a seen person on direct entry and after an
   expect(container.querySelector("h1")?.textContent).toContain("Alex");
   // an empty list is said once, with a way to ask, and no link to an empty wishlist
   expect(container.textContent).toContain(messages.draw.person.emptyTitle.replace("{name}", "Alex"));
-  expect(button(messages.draw.person.askForIdeas.replace("{name}", "Alex"))).toBeDefined();
+  expect(askLink(messages.draw.person.askForIdeas.replace("{name}", "Alex"))).toBe("/lists/questions?ask=alex");
   expect(container.querySelector('a[href="/lists/alex"]')).toBeNull();
   // their sizes and About me are on this page too
   expect(container.querySelector("[data-person-about]")?.textContent).toContain(messages.lists.noSizes);
@@ -227,7 +232,7 @@ it.each(["en", "es"] as const)("opens newly available recipient props after a fa
   await renderPage();
   expect(container.querySelector("h1")?.textContent).toContain("Alex");
   expect(container.textContent).toContain("Tops M");
-  expect(button(messages.draw.person.askForIdeas.replace("{name}", "Alex"))).toBeDefined();
+  expect(askLink(messages.draw.person.askForIdeas.replace("{name}", "Alex"))).toBe("/lists/questions?ask=alex");
   expect(button(messages.draw.reveal)).toBeUndefined();
   expect(reveal).not.toHaveBeenCalled();
   expect(readPersonList).not.toHaveBeenCalled();
@@ -236,7 +241,7 @@ it.each(["en", "es"] as const)("opens newly available recipient props after a fa
   expect(container.querySelector("h1")?.textContent).toContain("Alex Rivera");
   expect(container.textContent).toContain("Tops L");
   expect(container.textContent).not.toContain("Tops M");
-  expect(button(messages.draw.person.askForIdeas.replace("{name}", "Alex Rivera"))).toBeDefined();
+  expect(askLink(messages.draw.person.askForIdeas.replace("{name}", "Alex Rivera"))).toBe("/lists/questions?ask=alex");
 });
 
 it.each(["en", "es"] as const)("offers the shared copy action and saved-copy line on Your person in %s", async (locale) => {

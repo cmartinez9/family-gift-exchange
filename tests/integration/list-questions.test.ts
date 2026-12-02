@@ -1,0 +1,278 @@
+import {randomBytes, randomUUID} from "node:crypto";
+import {and, eq, sql} from "drizzle-orm";
+import {afterAll, afterEach, beforeEach, expect, it, vi} from "vitest";
+import {signInDevice} from "../../src/server/auth/access";
+import {actFor} from "../../src/server/auth/security";
+import {pinCredentials} from "../../src/server/auth/schema";
+import {digest, secret} from "../../src/server/auth/session";
+import {withFamily} from "../../src/server/db/client";
+import {connectDatabase} from "../../src/server/db/database";
+import {families, listQuestions, outbox, people} from "../../src/server/db/schema";
+import {listNotifications} from "../../src/server/messages/inbox";
+import {answerListQuestion, checkListQuestion, retryWaitingAnswers} from "../../src/server/lists/question-rewrites";
+import {
+  dailyQuestionLimit, getQuestionBoard, listAskedQuestions, postListQuestion, questionSummary, removeListQuestion,
+  restoreListQuestion, takeBackListQuestion, waitingOnHelpedLists,
+} from "../../src/server/lists/questions";
+import {fakeTranslate, type QuestionLanguage, type Translator} from "../../src/server/lists/translate";
+
+vi.mock("server-only", () => ({}));
+
+// the app cannot move a notice's time; the test's own connection can, to make a held notice due
+const databaseUrl = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("The list question tests need a disposable Postgres database");
+const admin = connectDatabase(databaseUrl);
+afterAll(() => admin.close());
+
+// The fictional Ortega family: Elena reads Spanish; Beto's list is kept by Rosa.
+const familyId = randomUUID();
+const otherFamilyId = randomUUID();
+const ids = {rosa: randomUUID(), elena: randomUUID(), tomas: randomUUID(), beto: randomUUID(), outsider: randomUUID()};
+const names = {rosa: "Rosa", elena: "Elena", tomas: "Tomás", beto: "Beto", outsider: "Marisol"};
+type TestViewer = {familyId: string; personId: string; actingAs: string; sessionId: string; isOrganizer: boolean};
+const viewers = {} as Record<"rosa" | "elena" | "tomas" | "rosaAsBeto" | "outsider", TestViewer>;
+
+const broken: Translator = async () => {
+  throw new Error("model unavailable");
+};
+
+async function signIn(personId: string, actingAs = personId, tenant = familyId) {
+  return withFamily(tenant, async (tx) => {
+    const session = await signInDevice(tx, tenant, personId, {hash: digest(secret()), kind: "iphone", network: null}, new Date());
+    const viewer = {familyId: tenant, personId, actingAs: personId, sessionId: session.id, isOrganizer: personId === ids.rosa};
+    if (actingAs !== personId) await actFor(tx, viewer, actingAs);
+    return {...viewer, actingAs};
+  });
+}
+
+async function ask(viewer: TestViewer, ownerId: string, text: string, language: QuestionLanguage = "en") {
+  const checked = await checkListQuestion(viewer, ownerId, text, language, fakeTranslate);
+  const posted = await postListQuestion(viewer, ownerId, checked.draft);
+  return {...checked, id: posted.id};
+}
+
+const rows = () => withFamily(familyId, (tx) => tx.select().from(listQuestions));
+const notices = () => withFamily(familyId, (tx) => tx.select().from(outbox));
+
+beforeEach(async () => {
+  vi.stubEnv("ASSIGNMENT_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("VERCEL_ENV", undefined);
+  await withFamily(familyId, async (tx) => {
+    await tx.insert(families).values({id: familyId, name: "Ortega"});
+    await tx.insert(people).values([
+      {id: ids.rosa, displayName: names.rosa, role: "organizer" as const},
+      {id: ids.elena, displayName: names.elena, language: "es" as const},
+      {id: ids.tomas, displayName: names.tomas},
+    ].map((person) => ({...person, familyId})));
+    await tx.insert(people).values({familyId, id: ids.beto, displayName: names.beto, helperId: ids.rosa});
+    await tx.insert(pinCredentials).values([ids.rosa, ids.elena, ids.tomas].map((personId) => ({familyId, personId})));
+  });
+  await withFamily(otherFamilyId, async (tx) => {
+    await tx.insert(families).values({id: otherFamilyId, name: "Other"});
+    await tx.insert(people).values({familyId: otherFamilyId, id: ids.outsider, displayName: names.outsider});
+    await tx.insert(pinCredentials).values({familyId: otherFamilyId, personId: ids.outsider});
+  });
+  viewers.rosa = await signIn(ids.rosa);
+  viewers.elena = await signIn(ids.elena);
+  viewers.tomas = await signIn(ids.tomas);
+  viewers.rosaAsBeto = await signIn(ids.rosa, ids.beto);
+  viewers.outsider = await signIn(ids.outsider, ids.outsider, otherFamilyId);
+});
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  for (const id of [familyId, otherFamilyId]) {
+    await withFamily(id, (tx) => tx.delete(families).where(eq(families.id, id)));
+  }
+});
+
+it("lets anyone ask on anyone else's list, all year, and never shows who asked", async () => {
+  const typed = "do you like dark chocolate or milk choc better??";
+  const asked = await ask(viewers.tomas, ids.elena, typed);
+  // the check shows the model's English, not the typed words
+  expect(asked.text).toBe("Do you like dark or milk chocolate better?");
+
+  const [row] = await rows();
+  expect(row).toMatchObject({ownerId: ids.elena, textEn: asked.text, textEs: "¿Te gusta más el chocolate oscuro o el de leche?"});
+  expect([row.textEn, row.textEs]).not.toContain(typed);
+  // the asker is sealed: their id is nowhere in the row in the clear
+  expect(JSON.stringify(row)).not.toContain(ids.tomas);
+  expect(row.askerSealed.toString("latin1")).not.toContain(ids.tomas);
+
+  for (const [viewer, language] of [[viewers.rosa, "en"], [viewers.elena, "es"], [viewers.tomas, "en"], [viewers.rosaAsBeto, "en"]] as const) {
+    const board = await getQuestionBoard(viewer, language);
+    const questions = [...board.people.flatMap(({questions: list}) => list), ...board.own.waiting, ...board.own.answered];
+    expect(questions).toHaveLength(1);
+    for (const question of questions) {
+      // a projection carries the words and whether it is yours to know, and nothing that names the asker
+      expect(Object.keys(question).sort()).toEqual(
+        viewer === viewers.elena ? ["answer", "answeredToday", "id", "text", "waitingAnswer"] : ["answer", "answeredToday", "id", "mine", "text"]);
+      expect(JSON.stringify(question)).not.toContain(ids.tomas);
+      expect(JSON.stringify(question)).not.toContain(names.tomas);
+    }
+    // only the asker's own screen marks it as theirs
+    expect(questions.some((question) => "mine" in question && question.mine)).toBe(viewer === viewers.tomas);
+  }
+  expect((await getQuestionBoard(viewers.elena, "es")).own.waiting).toEqual([
+    {id: asked.id, text: "¿Te gusta más el chocolate oscuro o el de leche?", answer: null, waitingAnswer: false, answeredToday: false},
+  ]);
+  expect(await listAskedQuestions(viewers.tomas, "en")).toEqual([
+    {id: asked.id, ownerName: names.elena, text: asked.text, answer: null},
+  ]);
+  for (const viewer of [viewers.rosa, viewers.elena, viewers.rosaAsBeto]) expect(await listAskedQuestions(viewer, "en")).toEqual([]);
+  expect(await questionSummary(viewers.elena)).toMatchObject({total: 1, waitingForYou: 1, newAnswers: 0});
+  expect((await questionSummary(viewers.rosa)).perPerson.get(ids.elena)).toBe(1);
+});
+
+it("shows a Spanish reader only Spanish, and an English reader only English, whatever was typed", async () => {
+  const fromEnglish = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  const fromSpanish = await ask(viewers.rosa, ids.tomas, "¿Café o té por la mañana?");
+  const stored = new Map((await rows()).map((row) => [row.id, row]));
+  await answerListQuestion(viewers.elena, fromEnglish.id, "Café, negro.", "es", fakeTranslate);
+  await answerListQuestion(viewers.tomas, fromSpanish.id, "Coffee, black.", "en", fakeTranslate);
+
+  const spanish = await getQuestionBoard(viewers.elena, "es");
+  const english = await getQuestionBoard(viewers.rosa, "en");
+  const shown = (board: typeof spanish) => [...board.people.flatMap(({questions}) => questions), ...board.own.answered]
+    .flatMap(({text, answer}) => [text, answer]);
+  expect(shown(spanish)).toEqual(expect.arrayContaining(["¿Café o té por la mañana?", "Café, negro"]));
+  for (const text of shown(spanish)) {
+    expect(text).not.toBe(stored.get(fromEnglish.id)!.textEn);
+    expect(text).not.toMatch(/Coffee|black/);
+  }
+  for (const text of shown(english)) expect(text).not.toMatch(/Café|negro/);
+  // asked in Spanish, Tomás's English is the model's; nobody is shown the typed words
+  expect(stored.get(fromSpanish.id)).toMatchObject({textEn: "Coffee or tea in the morning?", textEs: "¿Café o té por la mañana?"});
+});
+
+it("posts nothing when a question cannot be translated, and posts only what the check showed", async () => {
+  await expect(checkListQuestion(viewers.tomas, ids.elena, "FAIL-TRANSLATION, is the scarf wool?", "en", fakeTranslate))
+    .rejects.toMatchObject({code: "untranslatable"});
+  await expect(checkListQuestion(viewers.tomas, ids.elena, "Is the scarf wool?", "en", broken))
+    .rejects.toMatchObject({code: "untranslatable"});
+  expect(await rows()).toEqual([]);
+  expect(await notices()).toEqual([]);
+
+  // a question idea needs no model, in either language
+  const idea = await checkListQuestion(viewers.elena, ids.tomas, "¿Qué talla usas?", "es", broken);
+  expect(idea.text).toBe("¿Qué talla usas?");
+
+  const checked = await checkListQuestion(viewers.tomas, ids.elena, "Is the scarf wool?", "en", fakeTranslate);
+  const [draftId, body] = checked.draft.split(".");
+  const flipped = Buffer.from(body, "base64url");
+  flipped[flipped.length - 1] ^= 1;
+  for (const ticket of [`${draftId}.${flipped.toString("base64url")}`, `${randomUUID()}.${body}`, `${checked.draft}.x`]) {
+    await expect(postListQuestion(viewers.tomas, ids.elena, ticket)).rejects.toMatchObject({code: "expired"});
+  }
+  // a check is bound to the session, the profile and the list it was made for
+  await expect(postListQuestion(viewers.rosa, ids.elena, checked.draft)).rejects.toMatchObject({code: "expired"});
+  await expect(postListQuestion(viewers.tomas, ids.rosa, checked.draft)).rejects.toMatchObject({code: "expired"});
+  expect(await rows()).toEqual([]);
+  await postListQuestion(viewers.tomas, ids.elena, checked.draft);
+  expect(await rows()).toMatchObject([{textEn: "EN: Is the scarf wool?", textEs: "¿ES: Is the scarf wool?"}]);
+});
+
+it("never lets anyone ask on a list they can edit, and helpers ask and answer as the person they act for", async () => {
+  await expect(checkListQuestion(viewers.elena, ids.elena, "Is this mine?", "es", fakeTranslate)).rejects.toMatchObject({code: "own-list"});
+  // Rosa keeps Beto's list, so she answers there; acting as Beto, she cannot ask on her own list either
+  await expect(checkListQuestion(viewers.rosa, ids.beto, "What size?", "en", fakeTranslate)).rejects.toMatchObject({code: "own-list"});
+  await expect(checkListQuestion(viewers.rosaAsBeto, ids.rosa, "What size?", "en", fakeTranslate)).rejects.toMatchObject({code: "own-list"});
+  await expect(checkListQuestion(viewers.outsider, ids.elena, "What size?", "en", fakeTranslate)).rejects.toMatchObject({code: "not-found"});
+  expect((await getQuestionBoard(viewers.rosa, "en")).askable.map(({id}) => id).sort()).toEqual([ids.elena, ids.tomas].sort());
+
+  const asBeto = await ask(viewers.rosaAsBeto, ids.elena, "Coffee or tea in the morning?");
+  const toBeto = await ask(viewers.tomas, ids.beto, "Coffee or tea in the morning?");
+  // the question is Beto's, not Rosa's: only Rosa acting as Beto sees it marked
+  const mark = async (viewer: TestViewer) => (await getQuestionBoard(viewer, "en")).people
+    .flatMap(({questions}) => questions).find(({id}) => id === asBeto.id)?.mine;
+  expect(await mark(viewers.rosaAsBeto)).toBe(true);
+  expect(await mark(viewers.rosa)).toBe(false);
+  expect((await listAskedQuestions(viewers.rosa, "en")).map(({id}) => id)).toEqual([]);
+  expect((await listAskedQuestions(viewers.rosaAsBeto, "en")).map(({id}) => id)).toEqual([asBeto.id]);
+
+  // Beto's question waits for Rosa on Home, and she answers it as Beto
+  expect(await waitingOnHelpedLists(viewers.rosa, [ids.beto])).toEqual(new Map([[ids.beto, 1]]));
+  await expect(answerListQuestion(viewers.rosa, toBeto.id, "Coffee, black.", "en", fakeTranslate)).rejects.toMatchObject({code: "not-found"});
+  await answerListQuestion(viewers.rosaAsBeto, toBeto.id, "Coffee, black.", "en", fakeTranslate);
+  expect(await waitingOnHelpedLists(viewers.rosa, [ids.beto])).toEqual(new Map());
+});
+
+it("keeps borrowed sign-ins away from questions", async () => {
+  const borrowed = {...viewers.tomas, borrowed: {lenderSessionId: viewers.rosa.sessionId, lenderPersonId: ids.rosa, hidden: false}};
+  await expect(checkListQuestion(borrowed, ids.elena, "What size?", "en", fakeTranslate)).rejects.toMatchObject({code: "forbidden"});
+  await expect(getQuestionBoard(borrowed, "en")).rejects.toMatchObject({code: "forbidden"});
+  await expect(listAskedQuestions(borrowed, "en")).rejects.toMatchObject({code: "forbidden"});
+});
+
+it("tells the owner later, without a name, and tells the asker when the answer is in", async () => {
+  const before = Date.now();
+  const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  const [held] = await notices();
+  expect(held).toMatchObject({personId: ids.elena, template: "list-question-asked", language: "es"});
+  const delay = held.createdAt.getTime() - before;
+  expect(delay).toBeGreaterThanOrEqual(10 * 60_000 - 1000);
+  expect(delay).toBeLessThanOrEqual(60 * 60_000 + 5000);
+  // not in the inbox, and not pushed, until it is due
+  expect(await listNotifications(viewers.elena)).toEqual([]);
+  expect(held.deliverAfter).toEqual(held.createdAt);
+  await admin.db.update(outbox).set({deliverAfter: sql`now() - interval '1 minute'`}).where(eq(outbox.id, held.id));
+  const [due] = await listNotifications(viewers.elena);
+  expect(due.title).toBe("Alguien preguntó sobre tu lista");
+  for (const name of Object.values(names)) expect(`${due.title} ${due.body}`).not.toContain(name);
+
+  await answerListQuestion(viewers.elena, asked.id, "Café, negro.", "es", fakeTranslate);
+  const answered = (await notices()).filter(({template}) => template === "list-question-answered");
+  expect(answered).toMatchObject([{personId: ids.tomas}]);
+  // changing an answer tells nobody again
+  await answerListQuestion(viewers.elena, asked.id, "Café con leche.", "es", fakeTranslate);
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toHaveLength(1);
+  const [notice] = await listNotifications(viewers.tomas);
+  expect(notice.title).toBe("Your question was answered");
+  for (const name of Object.values(names)) expect(`${notice.title} ${notice.body}`).not.toContain(name);
+});
+
+it("keeps an answer that cannot be translated yet sealed, shows it as waiting, and posts it on retry", async () => {
+  const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  expect(await answerListQuestion(viewers.elena, asked.id, "Café, negro.", "es", broken)).toEqual({pending: true});
+  const [row] = await rows();
+  expect(row).toMatchObject({answerEn: null, answerEs: null, answerState: "translating"});
+  expect(row.answerPending!.toString("latin1")).not.toContain("negro");
+  const tomasSees = async () => (await getQuestionBoard(viewers.tomas, "en")).people[0].questions[0];
+  expect(await tomasSees()).toMatchObject({answer: null});
+  expect((await getQuestionBoard(viewers.elena, "es")).own.waiting).toMatchObject([{waitingAnswer: true, answer: null}]);
+  // still waiting while the model is down; the asker can no longer take it back
+  expect(await retryWaitingAnswers(familyId, broken)).toBe(0);
+  await expect(takeBackListQuestion(viewers.tomas, asked.id)).rejects.toMatchObject({code: "answered"});
+
+  expect(await retryWaitingAnswers(familyId, fakeTranslate)).toBe(1);
+  expect(await tomasSees()).toMatchObject({answer: "Coffee, black", answeredToday: true});
+  expect((await rows())[0]).toMatchObject({answerPending: null, answerState: "ready", answerEs: "Café, negro"});
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.tomas}]);
+});
+
+it("lets the asker take back an unanswered question and the owner take one off with undo", async () => {
+  const first = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  const second = await ask(viewers.rosa, ids.elena, "Is the scarf wool?");
+  await expect(takeBackListQuestion(viewers.rosa, first.id)).rejects.toMatchObject({code: "not-found"});
+  await expect(takeBackListQuestion(viewers.elena, first.id)).rejects.toMatchObject({code: "not-found"});
+  await takeBackListQuestion(viewers.tomas, first.id);
+  expect((await rows()).map(({id}) => id)).toEqual([second.id]);
+
+  await expect(removeListQuestion(viewers.tomas, second.id)).rejects.toMatchObject({code: "not-found"});
+  await removeListQuestion(viewers.elena, second.id);
+  expect((await getQuestionBoard(viewers.rosa, "en")).people).toEqual([]);
+  expect(await listAskedQuestions(viewers.rosa, "en")).toEqual([]);
+  await restoreListQuestion(viewers.elena, second.id);
+  expect((await getQuestionBoard(viewers.rosa, "en")).people[0].questions.map(({id}) => id)).toEqual([second.id]);
+});
+
+it("limits how many questions one person can ask in a day", async () => {
+  for (let index = 0; index < dailyQuestionLimit; index++) await ask(viewers.tomas, ids.elena, `Question number ${index}?`);
+  await expect(ask(viewers.tomas, ids.rosa, "One more?")).rejects.toMatchObject({code: "limit"});
+  // someone else still can
+  await ask(viewers.rosa, ids.elena, "One more?");
+  await withFamily(familyId, (tx) => tx.update(listQuestions).set({createdAt: sql`now() - interval '2 days'`})
+    .where(and(eq(listQuestions.familyId, familyId), eq(listQuestions.ownerId, ids.elena))));
+  await ask(viewers.tomas, ids.rosa, "One more?");
+});

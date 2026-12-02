@@ -1,6 +1,7 @@
 import {getFormatter, getTranslations} from "next-intl/server";
 import {Avatar} from "@/components/ui/avatar";
-import {Card, Chevron, ListRow, Rows} from "@/components/ui/card";
+import {Card, Chevron, IconDisc, ListRow, Rows, stackRow, stackWords} from "@/components/ui/card";
+import {cn} from "@/components/ui/cn";
 import {TextField} from "@/components/ui/inputs";
 import {KnitIn} from "@/components/ui/motion/knit-in";
 import {AppLink} from "@/components/ui/navigation";
@@ -10,6 +11,7 @@ import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
 import {getListExchangeCard, listFamilyWishlists} from "@/server/lists";
 import {getListRecipient} from "@/server/lists/my-person";
+import {questionSummary} from "@/server/lists/questions";
 import {saveBudget} from "./actions";
 import {ListForm} from "./controls";
 import {splitFamilyLists} from "./family-list-order";
@@ -21,8 +23,9 @@ import {tabHrefs} from "./tabs";
  */
 export default async function FamilyListsPage() {
   const viewer = await requireViewer();
-  const [members, exchange, t, format] = await Promise.all([
-    listFamilyWishlists(viewer), getListExchangeCard(viewer), getTranslations("lists"), getFormatter(),
+  const [members, exchange, asked, t, questions, format] = await Promise.all([
+    listFamilyWishlists(viewer), getListExchangeCard(viewer), questionSummary(viewer), getTranslations("lists"),
+    getTranslations("questions"), getFormatter(),
   ]);
   const recipientId = await getListRecipient(viewer, exchange?.id);
   const names = new Map(members.map(({id, name}) => [id, name]));
@@ -30,9 +33,11 @@ export default async function FamilyListsPage() {
   const {recipient, others} = splitFamilyLists(family, recipientId);
   const canSetBudget = viewer.isOrganizer && viewer.actingAs === viewer.personId;
   const money = (amount: string) => format.number(Number(amount), {style: "currency", currency: "USD"});
-  const sub = ({helperId, itemCount, ready}: (typeof members)[number]) => {
+  const sub = ({id, helperId, itemCount, ready}: (typeof members)[number]) => {
     // a list with things but no sizes yet says so; an empty one already does
-    const things = itemCount && !ready ? `${t("itemCount", {count: itemCount})} · ${t("notReady")}` : t("itemCount", {count: itemCount});
+    const listed = itemCount && !ready ? `${t("itemCount", {count: itemCount})} · ${t("notReady")}` : t("itemCount", {count: itemCount});
+    const onList = asked.perPerson.get(id) ?? 0;
+    const things = onList ? `${listed} · ${questions("count", {count: onList})}` : listed;
     if (helperId === viewer.personId) return `${t("helpedByYou")} · ${things}`;
     const helper = helperId ? names.get(helperId) : undefined;
     return helper ? `${t("helpedBy", {name: helper})} · ${things}` : things;
@@ -49,9 +54,25 @@ export default async function FamilyListsPage() {
               budget={exchange?.budgetAmount ? money(exchange.budgetAmount) : undefined} />
           </div>
         )}
+        <div className="px-edge pt-4">
+          {/* every question on everyone's list, in one place; nobody sees who asked */}
+          <AppLink href="/lists/questions" transition="push" className="fge-press block rounded-card" data-family-questions="">
+            <Card as="span" className={cn("flex-row items-center gap-3.5 py-5 pr-4 pl-4", stackRow)}>
+              <IconDisc icon="message" />
+              <span className={cn("flex min-w-0 flex-1 flex-col", stackWords)}>
+                <span className="text-card-title">{questions("familyRow")}</span>
+                <span className="text-body text-muted-ink">
+                  {[questions("familyCount", {count: asked.total}), asked.newAnswers ? questions("newAnswers", {count: asked.newAnswers}) : null]
+                    .filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <Chevron />
+            </Card>
+          </AppLink>
+        </div>
         {recipient && others.length > 0 && <SectionHeading title={t("restOfFamily")} />}
         {others.length > 0 && (
-          <div className={recipient ? "px-edge" : "px-edge pt-4"}>
+          <div className={recipient ? "px-edge" : "px-edge pt-3"}>
             <Card flush className="px-[18px] py-1">
               <Rows as="ul">
                 {others.map((member) => (

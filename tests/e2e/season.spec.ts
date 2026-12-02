@@ -9,6 +9,7 @@ import {openKey} from "../helpers/pin-pad";
 import {openFamilyAfterDetails} from "../helpers/family-setup";
 import {openPerson} from "../helpers/open-person";
 import {startFamily} from "../helpers/start-family";
+import {answerOnBoard, askOnBoard} from "../helpers/ask-on-board";
 
 const organizer = "Holly";
 const guests = ["Cedar", "Juniper", "Maple", "Spruce"];
@@ -18,7 +19,7 @@ const gift = "Winter lantern";
 const question = "¿Azul o verde?";
 const answer = "Verde esmeralda fosforescente";
 const lastGuest = guests.at(-1)!;
-type TrialNotice = "names-drawn" | "plans-changed" | "budget-changed" | "claimed-item-changed" | "question-asked" | "question-answered";
+type TrialNotice = "names-drawn" | "plans-changed" | "budget-changed" | "claimed-item-changed" | "list-question-asked" | "list-question-answered";
 
 test.use({actionTimeout: 15_000});
 
@@ -228,21 +229,16 @@ for (const language of ["en", "es"] as const) {
 
       await giverPage.goto(memberUrl);
       await openPerson(giverPage);
-      await giverPage.getByRole("button", {name: draw.person.ask.replace("{name}", recipient), exact: true}).click();
-      await giverPage.getByLabel(draw.askLabel).fill(question);
-      await giverPage.getByRole("button", {name: draw.askButton}).click();
-      await expect(giverPage.getByText(draw.person.sentHint, {exact: true})).toBeVisible();
-      await notices("reveal and anonymous question", "question-asked", [recipient]);
-      await recipientPage.goto(`${memberUrl}?answer=1`);
-      await expect(recipientPage.getByText(question, {exact: true})).toBeVisible();
-      await recipientPage.getByLabel(draw.answerLabel).fill(answer);
-      await recipientPage.getByRole("button", {name: draw.answerButton}).click();
-      await expect(recipientPage.getByText(draw.answered)).toBeVisible();
-      await expect(recipientPage.getByText(answer, {exact: true})).toHaveCount(0);
-      await giverPage.reload();
-      await expect(giverPage.getByText(answer, {exact: true})).toBeVisible();
-      await notices("anonymous answer", "question-answered", [giver]);
-      async function privateNotice(template: "question-answered" | "plans-changed") {
+      // asking from your person's page opens the family's questions, with their list picked
+      await askOnBoard(giverPage, language, recipient, {text: question});
+      await notices("reveal and anonymous question", "list-question-asked", [recipient]);
+      await recipientPage.goto(path("/lists/questions"));
+      await expect(recipientPage.locator("[data-answer-question]").first()).toContainText(question);
+      await answerOnBoard(recipientPage, language, answer);
+      await giverPage.goto(path("/lists/questions"));
+      await expect(giverPage.locator("[data-question]").filter({has: giverPage.locator("[data-question-mine]")})).toContainText(answer);
+      await notices("anonymous answer", "list-question-answered", [giver]);
+      async function privateNotice(template: "list-question-answered" | "plans-changed") {
         await giverPage.goto(path("/notifications"));
         const message = notify.templates[template];
         await expect(giverPage.getByText(message.title, {exact: true})).toBeVisible();
@@ -251,7 +247,7 @@ for (const language of ["en", "es"] as const) {
           await expect(giverPage.getByText(secret, {exact: true})).toHaveCount(0);
         }
       }
-      await privateNotice("question-answered");
+      await privateNotice("list-question-answered");
 
       await page.goto(`${manageUrl}/details`);
       await page.getByLabel(draw.budget, {exact: true}).fill("25");

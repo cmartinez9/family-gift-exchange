@@ -1,4 +1,5 @@
 import "server-only";
+import {randomInt} from "node:crypto";
 import {and, eq, inArray, isNull} from "drizzle-orm";
 import {organizerContacts} from "../auth/account";
 import {withFamily} from "../db/client";
@@ -74,15 +75,31 @@ export const drawEvents = {
   questionAnswered: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-answered", tx),
 };
 
-function notifyPerson(event: PersonEvent, template: "claimed-item-changed" | "question-asked" | "question-answered", tx: FamilyTransaction) {
+type PersonTemplate = "claimed-item-changed" | "question-asked" | "question-answered" | "list-question-asked" | "list-question-answered";
+
+function notifyPerson(event: PersonEvent, template: PersonTemplate, tx: FamilyTransaction, deliverAfter?: Date) {
   return record(event.familyId, tx, async (transaction) => {
     const recipients = await transaction.select({personId: people.id, language: people.language}).from(people)
       .where(and(eq(people.familyId, event.familyId), eq(people.id, event.personId), isNull(people.removedAt)));
     await enqueueMessages(transaction, recipients.map((recipient): Message => ({
-      ...recipient, familyId: event.familyId, template,
+      ...recipient, familyId: event.familyId, template, deliverAfter,
     })));
   });
 }
+
+/** Between 10 and 60 minutes, so when a notice arrives says nothing about who was using the app just then. */
+export function questionNoticeDelay() {
+  return randomInt(10, 61) * 60_000;
+}
+
+/** Questions on lists. Neither notice names anyone or quotes the question. */
+export const questionEvents = {
+  /** To the list's owner, held back for questionNoticeDelay: inbox and push both wait until it is due. */
+  asked: (event: PersonEvent, tx: FamilyTransaction, delay = questionNoticeDelay()) =>
+    notifyPerson(event, "list-question-asked", tx, new Date(Date.now() + delay)),
+  /** To the asker, once the answer can be read in both languages. */
+  answered: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "list-question-answered", tx),
+};
 
 export const listEvents = {
   budgetChanged: (event: ExchangeEvent, tx?: FamilyTransaction) => notifyExchange(event, "budget-changed", tx),

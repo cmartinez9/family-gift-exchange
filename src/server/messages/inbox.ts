@@ -1,5 +1,5 @@
 import "server-only";
-import {and, desc, eq, isNull, or, sql} from "drizzle-orm";
+import {and, desc, eq, isNull, lte, or, sql} from "drizzle-orm";
 import type {Viewer} from "../auth";
 import {withFamily} from "../db/client";
 import type {FamilyTransaction} from "../db/database";
@@ -19,8 +19,12 @@ async function canReadInbox(tx: FamilyTransaction, viewer: InboxViewer) {
   return Boolean(owner);
 }
 
+/** A notice held back for later (a question on your list) shows from the time it is due. */
 function inboxScope(viewer: InboxViewer) {
-  return and(eq(outbox.familyId, viewer.familyId), eq(outbox.personId, viewer.actingAs), eq(outbox.channel, "push"));
+  return and(
+    eq(outbox.familyId, viewer.familyId), eq(outbox.personId, viewer.actingAs), eq(outbox.channel, "push"),
+    or(isNull(outbox.deliverAfter), lte(outbox.deliverAfter, sql`now()`)),
+  );
 }
 
 export async function getUnreadCount(viewer: InboxViewer) {

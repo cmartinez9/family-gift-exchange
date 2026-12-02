@@ -54,6 +54,8 @@ export default defineConfig({
       LIST_PHOTO_DIR: process.env.LIST_PHOTO_DIR,
       DRAW_DATABASE_URL: process.env.E2E_DRAW_DATABASE_URL ?? process.env.DATABASE_URL ?? "",
       ASSIGNMENT_ENCRYPTION_KEY: drawKey,
+      // browser tests translate questions with a stand-in (src/server/lists/translate.ts), so the build skips the models
+      FGE_TRANSLATION: "fake",
     },
     command: "pnpm build && node --import tsx scripts/playwright-server.ts",
     url: origin + "/en",
