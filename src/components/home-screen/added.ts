@@ -1,10 +1,6 @@
 /**
- * When the app counts as on someone's home screen. Safari cannot tell whether a page was added, so the one rule
- * lives here, for Home's "Finish setting up" card and the guide sheet alike:
- *
- * - running from the icon, or a sign-in from the icon remembered on the server, always counts;
- * - "I added it" in the guide sheet (`HomeScreenSheet`) counts too; the sheet then shows "Now open the gift",
- *   so the sign-in from the icon (the backstop) comes next.
+ * Safari cannot tell whether a page was added, so trust "I added it" from onboarding or the guide sheet;
+ * a sign-in from the icon is the backstop. Keep the completion rule here so Home's server and client agree.
  */
 export function homeScreenDone({said, iconSignIn, standalone = false}: {
   /** "I added it" was chosen, on any phone. */

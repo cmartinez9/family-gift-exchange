@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {mkdtempSync, rmSync} from "node:fs";
+import {mkdirSync, mkdtempSync, rmSync} from "node:fs";
 import {writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {expect, test, type Page, type TestInfo} from "@playwright/test";
@@ -15,7 +15,7 @@ import {exchanges, families, items, outbox, participants, people} from "../../sr
 import {assignments, drawRuleSnapshots, questions} from "../../src/server/draw/schema";
 import {drawSeal, sealText} from "../../src/server/draw/sealing";
 import {requireIssuedKey} from "../helpers/issued-key";
-import {openKey, settled, signInWithPin, signOut} from "../helpers/pin-pad";
+import {openKey, settled, signInWithPin, signOut, typePin} from "../helpers/pin-pad";
 
 // Only the starting family and incoming work are fixtures. All setup changes are made through the HTTPS app.
 async function family() {
@@ -107,6 +107,10 @@ for (const locale of ["en", "es"] as const) {
       await expect(page.getByRole("button", {name: home.setupHide, exact: true})).toBeVisible();
       await capture(page, info, `${locale}-first-item-ticked-sizes-next`);
       if (locale === "es") {
+        await expect(page.locator('[data-toast-host] [data-show="true"]')).toHaveCount(0, {timeout: 10_000});
+        await page.setViewportSize({width: 195, height: 422});
+        await capture(page, info, "es-setup-at-200-percent-text-size");
+        await page.setViewportSize({width: 320, height: 568});
         await page.getByRole("button", {name: home.setupHide, exact: true}).click();
         await expect(setup).toHaveCount(0);
         await expect(page.getByRole("status").filter({hasText: home.setupHidden})).toBeVisible();
@@ -297,20 +301,72 @@ for (const locale of ["en", "es"] as const) {
   });
 }
 
+test("setup helper: rows, Hide, Undo and completion stay with the person being helped", async ({page}, info) => {
+  const f = await family();
+  try {
+    await f.database.db.update(people).set({homeScreenAddedAt: new Date()}).where(eq(people.id, f.marisol));
+    await f.database.db.update(people).set({helperId: f.marisol, noClothes: true}).where(eq(people.id, f.tomas));
+    await f.database.db.insert(items).values({familyId: f.familyId, ownerId: f.tomas, kind: "note", title: "Tea tin"});
+    await signInWithPin(page, f.familyId, "Marisol", "4268");
+    await page.getByRole("link", {name: en.homeScreen.you, exact: true}).click();
+    await page.getByRole("button", {name: "Help Tomas", exact: true}).click();
+    await expect(page).toHaveURL(new RegExp(`/en/(?:helping|lists/${f.tomas})$`));
+    await expect(page.getByRole("region", {name: "Helping mode", exact: true})).toContainText("You're helping Tomas");
+    await page.goto("/en");
+    const setup = page.locator("[data-setup]");
+    await expect(setup.locator('[data-row="list"][data-done]')).toBeVisible();
+    await expect(setup.locator('[data-row="sizes"][data-done]')).toBeVisible();
+    await expect(setup.locator('[data-row="home"][data-done]')).toHaveCount(0);
+    await capture(page, info, "helper-uses-tomas-rows-not-marisol-rows");
+    await setup.getByRole("button", {name: en.homeScreen.setupHide, exact: true}).click();
+    await expect(setup).toHaveCount(0);
+    await expect.poll(async () => {
+      const [row] = await f.database.db.select({closed: people.setupClosedAt}).from(people).where(eq(people.id, f.tomas));
+      return Boolean(row.closed);
+    }).toBe(true);
+    await page.getByRole("button", {name: en.ui.undo, exact: true}).click();
+    await expect(setup).toBeVisible();
+    await setup.getByRole("button", {name: en.homeScreen.setupHomeButton, exact: true}).click();
+    await page.getByRole("dialog").getByRole("button", {name: en.homeScreenGuide.added, exact: true}).click();
+    await expect(page.getByRole("heading", {name: en.homeScreenGuide.openTitle, exact: true})).toBeVisible();
+    await page.getByRole("button", {name: en.homeScreenGuide.gotIt, exact: true}).click();
+    await page.reload();
+    await expect(setup).toHaveCount(0);
+    const state = await f.database.db.select({id: people.id, added: people.homeScreenAddedAt, closed: people.setupClosedAt})
+      .from(people).where(eq(people.familyId, f.familyId));
+    expect(state.find(row => row.id === f.tomas)?.added).not.toBeNull();
+    expect(state.find(row => row.id === f.tomas)?.closed).not.toBeNull();
+    expect(state.find(row => row.id === f.marisol)?.closed).toBeNull();
+    await writeFile(info.outputPath("helper-completion-state.json"), JSON.stringify(state, null, 2));
+    await page.goto("/en/account");
+    await page.getByRole("button", {name: "Done", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Help Tomas", exact: true})).toBeVisible();
+    await expect(page.getByRole("region", {name: "Helping mode", exact: true})).toHaveCount(0);
+    await page.goto("/en");
+    await expect(setup.locator('[data-row="list"][data-done]')).toHaveCount(0);
+    await expect(setup.locator('[data-row="sizes"][data-done]')).toHaveCount(0);
+    await expect(setup.locator('[data-row="home"][data-done]')).toBeVisible();
+    await expect(setup.getByRole("button", {name: en.homeScreen.setupHide, exact: true})).toHaveCount(0);
+    await capture(page, info, "helper-own-unfinished-setup-stays-open");
+  } finally { await f.close(); }
+});
+
 test("setup standalone: a real app window remembers PIN sign-in and session refresh for later browser visits", async ({playwright, browser, browserName, baseURL}, info) => {
   test.skip(browserName !== "chromium" || process.env.E2E_APP_WINDOW !== "1", "Set E2E_APP_WINDOW=1 on a desktop to drive Chromium's real standalone app window.");
   test.setTimeout(100_000);
   const f = await family();
-  const profile = mkdtempSync(join(process.cwd(), ".test-app-"));
+  const runtime = join(process.cwd(), ".test-runtime");
+  mkdirSync(runtime, {recursive: true});
+  const profile = mkdtempSync(join(runtime, "app-"));
   let app: Awaited<ReturnType<typeof playwright.chromium.launchPersistentContext>> | undefined;
-  let safari: Awaited<ReturnType<typeof browser.newContext>> | undefined;
+  let tabContext: Awaited<ReturnType<typeof browser.newContext>> | undefined;
   try {
     app = await playwright.chromium.launchPersistentContext(profile, {
       headless: false, ignoreHTTPSErrors: true, baseURL,
       viewport: null, deviceScaleFactor: undefined, isMobile: false, hasTouch: false,
       args: [`--app=${baseURL}/en/sign-in?family=${f.familyId}&all=1`, "--ignore-certificate-errors", "--window-size=430,900"],
     });
-    safari = await browser.newContext({baseURL, ignoreHTTPSErrors: true, viewport: {width: 390, height: 844}});
+    tabContext = await browser.newContext({baseURL, ignoreHTTPSErrors: true, viewport: {width: 390, height: 844}});
     const page = app.pages()[0] ?? await app.waitForEvent("page");
     await expect.poll(() => page.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(true);
     // No display-mode or navigator properties are replaced: this is Chromium's actual app container.
@@ -321,11 +377,29 @@ test("setup standalone: a real app window remembers PIN sign-in and session refr
       return rows.some(row => row.standalone);
     }).toBe(true);
     await capture(page, info, "standalone-sign-in-home-screen-already-done");
-    const tab = await safari.newPage();
+    const tab = await tabContext.newPage();
     await signInWithPin(tab, f.familyId, "Tomas", "4268");
     expect(await tab.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(false);
     await expect(tab.locator('[data-setup] [data-row="home"][data-done]')).toBeVisible();
     await capture(tab, info, "browser-remembers-previous-standalone-sign-in");
+
+    // Keep the client layout alive while a different person signs in on the same installed app.
+    const firstDocument = await page.evaluate(() => performance.timeOrigin);
+    await page.getByRole("link", {name: en.homeScreen.you, exact: true}).click();
+    await page.getByRole("button", {name: en.getIn.you.signOut, exact: true}).click();
+    await expect(page).toHaveURL(/\/en\/sign-in$/);
+    await page.getByRole("link", {name: en.getIn.back.notMe.replace("{name}", "Tomas"), exact: true}).click();
+    await page.getByRole("link", {name: "Marisol", exact: true}).click();
+    await typePin(page, "4268");
+    await expect(page).toHaveURL(/\/en$/);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(firstDocument);
+    await expect.poll(async () => {
+      const rows = await f.database.db.select({standalone: sessions.standalone}).from(sessions).where(eq(sessions.personId, f.marisol));
+      return rows.some(row => row.standalone);
+    }).toBe(true);
+    await capture(page, info, "standalone-second-person-recorded-without-reloading");
+    // Reset only the fixture's remembered marker to exercise refresh independently below.
+    await f.database.db.update(sessions).set({standalone: false}).where(eq(sessions.personId, f.marisol));
 
     // Another person has no remembered icon sign-in. Refresh their existing browser session in the app.
     await signOut(tab);
@@ -333,22 +407,54 @@ test("setup standalone: a real app window remembers PIN sign-in and session refr
     await expect(tab).toHaveURL(/\/en$/);
     await expect(tab.locator("[data-setup]")).toBeVisible();
     await expect(tab.locator('[data-setup] [data-row="home"][data-done]')).toHaveCount(0);
-    const marisolCookie = (await safari.cookies()).find(cookie => cookie.name === "__Host-fge-session")!;
+    const marisolCookie = (await tabContext.cookies()).find(cookie => cookie.name === "__Host-fge-session")!;
     const sessionId = marisolCookie.value.split(".")[1];
     await app.clearCookies();
-    await app.addCookies(await safari.cookies());
+    await app.addCookies(await tabContext.cookies());
     await page.goto("/en");
     await expect.poll(async () => {
       const [row] = await f.database.db.select({standalone: sessions.standalone}).from(sessions).where(eq(sessions.id, sessionId));
       return row.standalone;
     }).toBe(true);
     await capture(page, info, "standalone-refresh-remembers-existing-session");
+
+    // WebAuthn runs through the real app and server with Chromium's virtual platform authenticator.
+    // Signing in on the bare Home address refreshes that same URL without reloading the document.
+    const cdp = await app.newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {options: {
+      protocol: "ctap2", transport: "internal", hasResidentKey: true,
+      hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
+    }});
+    await page.getByRole("link", {name: en.homeScreen.you, exact: true}).click();
+    const faceId = page.getByRole("switch", {name: en.getIn.you.faceId, exact: true});
+    await faceId.click();
+    await expect(faceId).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("status").filter({hasText: /^Face ID is on for this /})).toBeVisible();
+    await app.clearCookies();
+    await page.goto("/en");
+    const documentStarted = await page.evaluate(() => performance.timeOrigin);
+    const signInUrl = page.url();
+    // The installed app starts Face ID itself; the virtual authenticator answers that real request.
+    await expect(page.getByRole("heading", {name: en.ui.tabs.home, exact: true})).toBeVisible();
+    expect(page.url()).toBe(signInUrl);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStarted);
+    const faceCookie = (await app.cookies()).find(cookie => cookie.name === "__Host-fge-session")!;
+    const faceSessionId = faceCookie.value.split(".")[1];
+    expect(faceSessionId).not.toBe(sessionId);
+    await expect.poll(async () => {
+      const [row] = await f.database.db.select({standalone: sessions.standalone}).from(sessions).where(eq(sessions.id, faceSessionId));
+      return row.standalone;
+    }).toBe(true);
+    await capture(page, info, "standalone-same-url-face-id-records-new-session");
     const rows = await f.database.db.select({person: sessions.personId, id: sessions.id, standalone: sessions.standalone})
       .from(sessions).where(eq(sessions.familyId, f.familyId));
-    await writeFile(info.outputPath("standalone-session-state.json"), JSON.stringify({appDisplayMode: "standalone", browserDisplayMode: "browser", refreshedSessionId: sessionId, sessions: rows}, null, 2));
+    await writeFile(info.outputPath("standalone-session-state.json"), JSON.stringify({appDisplayMode: "standalone", browserDisplayMode: "browser", refreshedSessionId: sessionId,
+      faceId: {sessionId: faceSessionId, sameUrl: signInUrl === page.url(), sameDocument: documentStarted === await page.evaluate(() => performance.timeOrigin)}, sessions: rows}, null, 2));
+    await cdp.detach();
   } finally {
     await app?.close();
-    await safari?.close();
+    await tabContext?.close();
     rmSync(profile, {recursive: true, force: true});
     await f.close();
   }

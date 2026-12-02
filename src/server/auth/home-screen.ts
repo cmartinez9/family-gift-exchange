@@ -6,9 +6,9 @@ import type {Viewer} from "./index";
 import {sessions} from "./schema";
 
 /**
- * What Home's "Finish setting up" card needs to know, and the three things it remembers: a sign-in from the
- * home-screen icon (on the session), "I added it", and that the card was finished or put away (on the person).
- * None of it is shown anywhere; it only stops the app asking.
+ * Setup reads and person-level writes must use the same `actingAs`, so a helper cannot close their own setup
+ * using someone else's list or sizes. Icon sign-in evidence belongs to the signed-in session instead;
+ * a borrowed session says nothing about the relative's own phone. See tests/integration/home-screen.test.ts.
  */
 
 /** Remembers that this session is running from the home-screen icon. True when it was not remembered yet. */
