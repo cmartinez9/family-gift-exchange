@@ -300,7 +300,7 @@ test("the home-screen guide plays, pauses, changes phone, and stays available af
     await settled(page);
     await page.screenshot({path: info.outputPath("android-step-2.png"), fullPage: true});
     await page.getByRole("button", {name: guide.play, exact: true}).click();
-    await page.getByRole("link", {name: t.homeStep.added, exact: true}).click();
+    await page.getByRole("button", {name: t.homeStep.added, exact: true}).click();
     await expect(page.getByText(t.done.homeScreen, {exact: true})).toBeVisible();
     await expect(page.getByText(t.later.title, {exact: true})).toBeVisible();
     await settled(page);

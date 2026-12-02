@@ -3,7 +3,7 @@ import {mkdtempSync, rmSync} from "node:fs";
 import {writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {expect, test, type Page, type TestInfo} from "@playwright/test";
-import {eq} from "drizzle-orm";
+import {eq, sql} from "drizzle-orm";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {issueKey} from "../../src/server/auth/access";
@@ -47,7 +47,7 @@ async function capture(page: Page, info: TestInfo, label: string) {
   await settled(page);
   await expect.poll(() => page.locator("img").evaluateAll(images => images
     .filter(image => image.getBoundingClientRect().height > 0)
-    .every(image => image.complete && image.naturalWidth > 0))).toBe(true);
+    .every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true);
   await page.screenshot({path: info.outputPath(`${label}.png`), fullPage: true, animations: "disabled"});
   const layout = await page.evaluate(() => ({
     width: window.innerWidth,
@@ -212,8 +212,90 @@ test("setup priority: organizers see PIN resets, questions and unsent keys befor
     await page.getByRole("button", {name: en.homeScreen.setupHide, exact: true}).click();
     await expect(page.getByRole("link", {name: new RegExp(en.homeScreen.tapToRead)})).toBeVisible();
     await capture(page, info, "organizer-notice-after-setup-hidden");
+    await page.reload();
+    await expect(page.locator("[data-setup]")).toHaveCount(0);
+    const [hidden] = await f.database.db.select({closed: people.setupClosedAt}).from(people).where(eq(people.id, f.marisol));
+    expect(hidden.closed).not.toBeNull();
+    await writeFile(info.outputPath("hidden-setup-persists.json"), JSON.stringify(hidden, null, 2));
   } finally { await f.close(); }
 });
+
+for (const locale of ["en", "es"] as const) {
+  test(`setup save retry: onboarding and Home preserve unfinished work after a real server failure in ${locale}`, async ({page}, info) => {
+    test.setTimeout(100_000);
+    const f = await family();
+    const words = locale === "en" ? en : es;
+    const guide = words.homeScreenGuide;
+    const constraint = `test_home_save_${f.familyId.replaceAll("-", "")}`;
+    // A per-person constraint makes the real server write fail; no route or action is mocked.
+    const block = (personId: string) => f.database.db.execute(sql.raw(
+      `ALTER TABLE people ADD CONSTRAINT "${constraint}" CHECK (id <> '${personId}'::uuid OR home_screen_added_at IS NULL)`,
+    ));
+    const unblock = () => f.database.db.execute(sql.raw(`ALTER TABLE people DROP CONSTRAINT IF EXISTS "${constraint}"`));
+    const state = async (personId: string) => {
+      const [row] = await f.database.db.select({added: people.homeScreenAddedAt, closed: people.setupClosedAt})
+        .from(people).where(eq(people.id, personId));
+      return row;
+    };
+    try {
+      const issued = requireIssuedKey(await runForFamily(f.database.db, f.familyId, tx =>
+        issueKey(tx, f.organizer, f.rosa, "share", process.env.E2E_AUTH_SECRET!, new Date())));
+      await openKey(page, `/${locale}/key/${f.familyId}~${issued.token}`, "5281", locale);
+      await page.getByRole("link", {name: words.auth.notNow, exact: true}).click();
+      await page.getByRole("link", {name: words.getIn.person.next, exact: true}).click();
+      await page.getByRole("link", {name: words.getIn.sizes.skip, exact: true}).click();
+      await page.getByRole("link", {name: words.getIn.add.nextHomeScreen, exact: true}).click();
+      await block(f.rosa);
+      await page.getByRole("button", {name: words.getIn.homeStep.added, exact: true}).click();
+      await expect(page.getByRole("alert").filter({hasText: guide.saveFailed})).toHaveText(guide.saveFailed);
+      await expect(page).toHaveURL(new RegExp(`/${locale}/welcome/home-screen$`));
+      expect(await state(f.rosa)).toEqual({added: null, closed: null});
+      await capture(page, info, `${locale}-onboarding-save-failed-retry-available`);
+      await unblock();
+      await page.getByRole("button", {name: words.getIn.homeStep.added, exact: true}).click();
+      await expect(page.getByText(words.getIn.done.homeScreen, {exact: true})).toBeVisible();
+      await page.getByRole("link", {name: words.getIn.done.home, exact: true}).click();
+      await expect(page.locator('[data-setup] [data-row="home"][data-done]')).toBeVisible();
+      await page.reload();
+      await expect(page.locator('[data-setup] [data-row="home"][data-done]')).toBeVisible();
+      const onboarding = await state(f.rosa);
+      expect(onboarding.added).not.toBeNull();
+      await capture(page, info, `${locale}-onboarding-retry-saved`);
+
+      await signOut(page, locale);
+      // Start the organizer with only the home-screen row left, so false completion would hide the card.
+      await f.database.db.insert(items).values({familyId: f.familyId, ownerId: f.marisol, kind: "note", title: "Tea tin"});
+      await f.database.db.update(people).set({noClothes: true}).where(eq(people.id, f.marisol));
+      await signInWithPin(page, f.familyId, "Marisol", "4268", locale);
+      const setup = page.locator("[data-setup]");
+      await setup.getByRole("button", {name: words.homeScreen.setupHomeButton, exact: true}).click();
+      await block(f.marisol);
+      await page.getByRole("dialog").getByRole("button", {name: guide.added, exact: true}).click();
+      await expect(page.getByRole("alert").filter({hasText: guide.saveFailed})).toHaveText(guide.saveFailed);
+      await expect(page.getByRole("heading", {name: guide.openTitle, exact: true})).toHaveCount(0);
+      await expect(setup).toHaveCount(1);
+      await expect(setup.locator('[data-row="home"][data-done]')).toHaveCount(0);
+      const failedHome = await state(f.marisol);
+      expect(failedHome).toEqual({added: null, closed: null});
+      await capture(page, info, `${locale}-home-save-failed-card-unfinished`);
+      await unblock();
+      await page.getByRole("dialog").getByRole("button", {name: guide.added, exact: true}).click();
+      await expect(page.getByRole("heading", {name: guide.openTitle, exact: true})).toBeVisible();
+      await capture(page, info, `${locale}-home-retry-now-open-gift`);
+      await page.getByRole("button", {name: guide.gotIt, exact: true}).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.reload();
+      await expect(setup).toHaveCount(0);
+      const home = await state(f.marisol);
+      expect(home.added).not.toBeNull();
+      expect(home.closed).not.toBeNull();
+      await writeFile(info.outputPath(`${locale}-save-retry-state.json`), JSON.stringify({onboarding, failedHome, home}, null, 2));
+    } finally {
+      await unblock();
+      await f.close();
+    }
+  });
+}
 
 test("setup standalone: a real app window remembers PIN sign-in and session refresh for later browser visits", async ({playwright, browser, browserName, baseURL}, info) => {
   test.skip(browserName !== "chromium" || process.env.E2E_APP_WINDOW !== "1", "Set E2E_APP_WINDOW=1 on a desktop to drive Chromium's real standalone app window.");

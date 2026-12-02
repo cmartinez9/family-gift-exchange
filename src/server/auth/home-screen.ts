@@ -32,15 +32,15 @@ export async function hasHomeScreenSignIn(tx: FamilyTransaction, familyId: strin
 }
 
 /** "I added it" in the home-screen guide. */
-export async function rememberHomeScreenAdded(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "personId">, now: Date) {
+export async function rememberHomeScreenAdded(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "actingAs">, now: Date) {
   await tx.update(people).set({homeScreenAddedAt: now}).where(and(
-    eq(people.familyId, viewer.familyId), eq(people.id, viewer.personId), isNull(people.homeScreenAddedAt),
+    eq(people.familyId, viewer.familyId), eq(people.id, viewer.actingAs), isNull(people.homeScreenAddedAt),
   ));
 }
 
 /** Puts Home's "Finish setting up" card away for good, or (Undo) brings it back. */
-export async function closeSetup(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "personId">, now: Date | null) {
-  await tx.update(people).set({setupClosedAt: now}).where(and(eq(people.familyId, viewer.familyId), eq(people.id, viewer.personId)));
+export async function closeSetup(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "actingAs">, now: Date | null) {
+  await tx.update(people).set({setupClosedAt: now}).where(and(eq(people.familyId, viewer.familyId), eq(people.id, viewer.actingAs)));
 }
 
 export type SetupState = {
@@ -54,12 +54,12 @@ export type SetupState = {
   iconSignIn: boolean;
 };
 
-/** The card's state for the person signed in; sizes belong to the list they are setting up (`actingAs`). */
-export async function setupState(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "personId" | "actingAs">): Promise<SetupState> {
+/** The card's state for the person whose list is being set up (`actingAs`). */
+export async function setupState(tx: FamilyTransaction, viewer: Pick<Viewer, "familyId" | "actingAs">): Promise<SetupState> {
   const [person] = await tx.select({closed: people.setupClosedAt, said: people.homeScreenAddedAt}).from(people)
-    .where(and(eq(people.familyId, viewer.familyId), eq(people.id, viewer.personId)));
+    .where(and(eq(people.familyId, viewer.familyId), eq(people.id, viewer.actingAs)));
   const mine = await mySizes(tx, viewer.familyId, viewer.actingAs);
-  const iconSignIn = await hasHomeScreenSignIn(tx, viewer.familyId, viewer.personId);
+  const iconSignIn = await hasHomeScreenSignIn(tx, viewer.familyId, viewer.actingAs);
   return {
     closed: Boolean(person?.closed),
     sizes: mine.noClothes || Object.keys(mine.sizes).length > 0,

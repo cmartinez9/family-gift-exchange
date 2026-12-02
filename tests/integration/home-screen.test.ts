@@ -2,14 +2,16 @@ import {randomUUID} from "node:crypto";
 import {and, eq} from "drizzle-orm";
 import {afterEach, expect, it, vi} from "vitest";
 import {withFamily} from "../../src/server/db/client";
-import {families, people, sizes} from "../../src/server/db/schema";
+import {families, items, people, sizes} from "../../src/server/db/schema";
+import {listCount} from "../../src/server/auth/account";
 import {lendSeconds, signInDevice, type Device} from "../../src/server/auth/access";
 import {createFamily, saveMember} from "../../src/server/auth/families";
 import {
   closeSetup, hasHomeScreenSignIn, rememberHomeScreenAdded, rememberStandalone, setupState,
 } from "../../src/server/auth/home-screen";
 import {sessions} from "../../src/server/auth/schema";
-import {createSession, digest, findViewer, parseSession, secret} from "../../src/server/auth/session";
+import {actFor} from "../../src/server/auth/security";
+import {createSession, digest, findViewer, parseSession, revalidateViewer, secret} from "../../src/server/auth/session";
 
 vi.mock("server-only", () => ({}));
 
@@ -83,4 +85,37 @@ it("counts No clothes, please as sizes done", async () => {
   const {familyId, marisol} = await family();
   await withFamily(familyId, (t) => t.update(people).set({noClothes: true}).where(eq(people.id, marisol.personId)).execute());
   expect((await withFamily(familyId, (t) => setupState(t, marisol))).sizes).toBe(true);
+});
+
+it("keeps every setup row and saved completion on the person a helper acts for", async () => {
+  const {familyId, marisol, tomas} = await family();
+  await withFamily(familyId, async (t) => {
+    await t.update(people).set({helperId: marisol.personId, noClothes: true}).where(eq(people.id, tomas));
+    await t.insert(items).values({familyId, ownerId: tomas, kind: "note", title: "Tea tin"});
+    await rememberHomeScreenAdded(t, marisol, new Date());
+    await rememberStandalone(t, marisol);
+    await actFor(t, marisol, tomas);
+  });
+  const helping = (await withFamily(familyId, (t) => revalidateViewer(t, marisol)))!;
+  expect(helping.actingAs).toBe(tomas);
+  const state = () => withFamily(familyId, (t) => setupState(t, helping));
+  const ownState = () => withFamily(familyId, (t) => setupState(t, marisol));
+  expect(await withFamily(familyId, (t) => listCount(t, familyId, helping.actingAs))).toBe(1);
+  expect(await withFamily(familyId, (t) => listCount(t, familyId, marisol.personId))).toBe(0);
+  expect(await state()).toEqual({closed: false, sizes: true, said: false, iconSignIn: false});
+  expect(await ownState()).toEqual({closed: false, sizes: false, said: true, iconSignIn: true});
+
+  await withFamily(familyId, (t) => rememberHomeScreenAdded(t, helping, new Date()));
+  expect((await state()).said).toBe(true);
+  await withFamily(familyId, (t) => closeSetup(t, helping, new Date()));
+  expect((await state()).closed).toBe(true);
+  expect((await ownState()).closed).toBe(false);
+  await withFamily(familyId, (t) => closeSetup(t, helping, null));
+  expect((await state()).closed).toBe(false);
+
+  const ownPhone = await withFamily(familyId, (t) => signInDevice(t, familyId, tomas, device(), new Date()));
+  await withFamily(familyId, (t) => rememberStandalone(t, {familyId, sessionId: ownPhone.id}));
+  expect((await state()).iconSignIn).toBe(true);
+  await withFamily(familyId, (t) => actFor(t, helping, marisol.personId));
+  expect(await ownState()).toEqual({closed: false, sizes: false, said: true, iconSignIn: true});
 });
