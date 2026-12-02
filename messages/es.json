@@ -64,6 +64,7 @@
     "copyFailed": "No se pudo copiar. Escribe {address} en tu navegador.",
     "gotIt": "Entendido",
     "added": "Ya la agregué",
+    "saveFailed": "No se guardó. Inténtalo de nuevo.",
     "notNow": "Ahora no",
     "openTitle": "Ahora abre el regalo",
     "openLead": "Busca el regalo sobre fondo verde en tu pantalla de inicio y ábrelo. Entra una vez con tu PIN. Después, es un toque.",

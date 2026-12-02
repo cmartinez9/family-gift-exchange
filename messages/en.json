@@ -64,6 +64,7 @@
     "copyFailed": "Couldn't copy. Type {address} in your browser.",
     "gotIt": "Got it",
     "added": "I added it",
+    "saveFailed": "That didn't save. Try again.",
     "notNow": "Not now",
     "openTitle": "Now open the gift",
     "openLead": "Find the gift on green on your home screen and open it. Sign in once with your PIN. After that, it’s one tap.",

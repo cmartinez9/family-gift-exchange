@@ -5,16 +5,23 @@ import {NextIntlClientProvider} from "next-intl";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import en from "../../messages/en.json";
 import {SetupCard} from "../../src/app/[locale]/_home/setup-card";
+import {HomeScreenStep} from "../../src/app/[locale]/welcome/home-screen/home-screen-step";
 import {hideSetup, rememberAdded} from "../../src/components/home-screen/actions";
 import {dismissToast, ToastHost} from "../../src/components/ui/toast";
 
 const refresh = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({useRouter: () => ({refresh})}));
+const router = vi.hoisted(() => ({push: vi.fn(), replace: vi.fn()}));
+vi.mock("next/navigation", () => ({useRouter: () => ({refresh}), unstable_rethrow: vi.fn()}));
 vi.mock("next/image", () => ({default: (props: {alt: string}) => <span role="img" aria-label={props.alt} />}));
 vi.mock("@/components/home-screen/actions", () => ({hideSetup: vi.fn(async () => {}), rememberAdded: vi.fn(async () => {})}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({href, children, ...rest}: {href: string; children: ReactNode}) => <a href={href} {...rest}>{children}</a>,
+  useRouter: () => router,
 }));
+vi.mock("@/components/ui/screen", () => ({
+  Screen: ({children, actions}: {children: ReactNode; actions: ReactNode}) => <main>{children}{actions}</main>,
+}));
+vi.mock("../../src/app/[locale]/sign-in/get-in", () => ({WelcomeSteps: () => null}));
 
 const {homeScreen, homeScreenGuide: guide} = en;
 let container: HTMLDivElement;
@@ -61,8 +68,77 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   refresh.mockReset();
+  router.push.mockReset();
+  router.replace.mockReset();
   vi.mocked(hideSetup).mockClear();
   vi.mocked(rememberAdded).mockClear();
+});
+
+it("keeps setup unfinished after an I added it save failure and allows retry", async () => {
+  vi.mocked(rememberAdded).mockRejectedValueOnce(new Error("offline"));
+  await render({sizes: true});
+  await click(button(homeScreen.setupHomeButton));
+  await click(button(guide.added));
+
+  expect(card()).not.toBeNull();
+  expect(done("home")).toBe(false);
+  expect(document.querySelector("dialog[open]")?.textContent).not.toContain(guide.openTitle);
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe("That didn't save. Try again.");
+  expect(button(guide.added).disabled).toBe(false);
+
+  await click(button(guide.added));
+  expect(rememberAdded).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(document.querySelector("dialog[open]")?.textContent).toContain(guide.openTitle);
+  expect(card()).toBeNull();
+  await click(button(guide.gotIt));
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("waits for I added it to save before completing setup", async () => {
+  const saved = Promise.withResolvers<void>();
+  vi.mocked(rememberAdded).mockReturnValueOnce(saved.promise);
+  await render({sizes: true});
+  await click(button(homeScreen.setupHomeButton));
+  const added = button(guide.added);
+  await click(added);
+  await click(added);
+  expect(rememberAdded).toHaveBeenCalledOnce();
+  expect(added.disabled).toBe(true);
+  expect(card()).not.toBeNull();
+  expect(done("home")).toBe(false);
+  expect(document.querySelector("dialog[open]")?.textContent).not.toContain(guide.openTitle);
+
+  await act(async () => saved.resolve());
+  expect(card()).toBeNull();
+  expect(document.querySelector("dialog[open]")?.textContent).toContain(guide.openTitle);
+});
+
+it("keeps onboarding on the guide after a failed save and waits for the retry before navigating", async () => {
+  vi.mocked(rememberAdded).mockRejectedValueOnce(new Error("offline"));
+  await act(async () => root.render(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
+      <HomeScreenStep familyId="family" />
+    </NextIntlClientProvider>,
+  ));
+  const added = [...container.querySelectorAll<HTMLElement>("button, a")]
+    .find((element) => element.textContent === en.getIn.homeStep.added)!;
+  await click(added);
+  expect(rememberAdded).toHaveBeenCalledOnce();
+  expect(router.push).not.toHaveBeenCalled();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("That didn't save. Try again.");
+
+  const saved = Promise.withResolvers<void>();
+  vi.mocked(rememberAdded).mockReturnValueOnce(saved.promise);
+  await click(added);
+  await click(added);
+  expect(rememberAdded).toHaveBeenCalledTimes(2);
+  expect(button(en.getIn.homeStep.added).disabled).toBe(true);
+  expect(router.push).not.toHaveBeenCalled();
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+
+  await act(async () => saved.resolve());
+  expect(router.push).toHaveBeenCalledExactlyOnceWith("/welcome/done?home=added");
 });
 
 afterEach(async () => {

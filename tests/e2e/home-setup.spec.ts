@@ -1,0 +1,273 @@
+import {randomUUID} from "node:crypto";
+import {mkdtempSync, rmSync} from "node:fs";
+import {writeFile} from "node:fs/promises";
+import {join} from "node:path";
+import {expect, test, type Page, type TestInfo} from "@playwright/test";
+import {eq} from "drizzle-orm";
+import en from "../../messages/en.json" with {type: "json"};
+import es from "../../messages/es.json" with {type: "json"};
+import {issueKey} from "../../src/server/auth/access";
+import {hashPin} from "../../src/server/auth/pin";
+import {pinCredentials, pinResetRequests, sessions} from "../../src/server/auth/schema";
+import {createSession, digest, secret} from "../../src/server/auth/session";
+import {connectDatabase, runForFamily} from "../../src/server/db/database";
+import {exchanges, families, items, outbox, participants, people} from "../../src/server/db/schema";
+import {assignments, drawRuleSnapshots, questions} from "../../src/server/draw/schema";
+import {drawSeal, sealText} from "../../src/server/draw/sealing";
+import {requireIssuedKey} from "../helpers/issued-key";
+import {openKey, settled, signInWithPin, signOut} from "../helpers/pin-pad";
+
+// Only the starting family and incoming work are fixtures. All setup changes are made through the HTTPS app.
+async function family() {
+  const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
+  const familyId = randomUUID(), exchangeId = randomUUID();
+  const [marisol, rosa, tomas] = [randomUUID(), randomUUID(), randomUUID()];
+  await database.db.insert(families).values({id: familyId, name: "Rivera setup family"});
+  await database.db.insert(people).values([
+    {familyId, id: marisol, displayName: "Marisol", role: "organizer"},
+    {familyId, id: rosa, displayName: "Rosa"},
+    {familyId, id: tomas, displayName: "Tomas"},
+  ]);
+  const pinHash = await hashPin(process.env.E2E_AUTH_SECRET!, "4268");
+  await database.db.insert(pinCredentials).values([marisol, tomas].map(personId => ({familyId, personId, pinHash})));
+  await database.db.insert(exchanges).values({familyId, id: exchangeId, name: "Christmas 2026", status: "open",
+    giftDay: "2026-12-24", place: "The lake house", budgetAmount: "50"});
+  await database.db.insert(participants).values([marisol, rosa, tomas].map(personId => ({familyId, exchangeId, personId, status: "in" as const})));
+  const organizerSession = await runForFamily(database.db, familyId, tx => createSession(tx, familyId, marisol, digest(secret()), "iphone", new Date()));
+  const organizer = {familyId, personId: marisol, actingAs: marisol, sessionId: organizerSession.id, isOrganizer: true};
+  return {database, familyId, exchangeId, marisol, rosa, tomas, organizer,
+    async close() {
+      await database.db.delete(families).where(eq(families.id, familyId));
+      await database.close();
+    },
+  };
+}
+
+async function capture(page: Page, info: TestInfo, label: string) {
+  await settled(page);
+  await expect.poll(() => page.locator("img").evaluateAll(images => images
+    .filter(image => image.getBoundingClientRect().height > 0)
+    .every(image => image.complete && image.naturalWidth > 0))).toBe(true);
+  await page.screenshot({path: info.outputPath(`${label}.png`), fullPage: true, animations: "disabled"});
+  const layout = await page.evaluate(() => ({
+    width: window.innerWidth,
+    // Check the changed card and sheet, without expanding this test into unrelated page headings.
+    overflow: [...document.querySelectorAll("[data-setup], [data-setup] *, dialog[open], dialog[open] *")].flatMap(element => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.right > window.innerWidth + 1 ? [{tag: element.tagName, text: element.textContent?.slice(0, 100), right: bounds.right}] : [];
+    }),
+  }));
+  if (layout.overflow.length) await writeFile(info.outputPath(`${label}-overflow.json`), JSON.stringify(layout, null, 2));
+  expect(layout.overflow).toEqual([]);
+}
+
+for (const locale of ["en", "es"] as const) {
+  test(`setup journey: skipped onboarding becomes one card, completion persists, and You keeps the guide in ${locale}`, async ({page}, info) => {
+    test.setTimeout(100_000);
+    const f = await family();
+    const words = locale === "en" ? en : es;
+    const {homeScreen: home, homeScreenGuide: guide, getIn, lists} = words;
+    await page.setViewportSize(locale === "es" ? {width: 320, height: 568} : {width: 390, height: 844});
+    try {
+      const issued = requireIssuedKey(await runForFamily(f.database.db, f.familyId, tx =>
+        issueKey(tx, f.organizer, f.rosa, "share", process.env.E2E_AUTH_SECRET!, new Date())));
+      await openKey(page, `/${locale}/key/${f.familyId}~${issued.token}`, "5281", locale);
+      await page.getByRole("link", {name: words.auth.notNow, exact: true}).click();
+      await page.getByRole("link", {name: getIn.person.next, exact: true}).click();
+      await page.getByRole("link", {name: getIn.sizes.skip, exact: true}).click();
+      await page.getByRole("link", {name: getIn.add.nextHomeScreen, exact: true}).click();
+      await page.getByRole("link", {name: getIn.sizes.skip, exact: true}).click();
+      await expect(page.getByText(getIn.done.homeScreenLater, {exact: true})).toBeVisible();
+      await capture(page, info, `${locale}-all-set-later-from-home`);
+      await page.getByRole("link", {name: getIn.done.home, exact: true}).click();
+      const setup = page.locator("[data-setup]");
+      await expect(setup.getByRole("heading", {name: home.setupTitle, exact: true})).toBeVisible();
+      await expect(page.locator('[data-tone="next"]')).toHaveCount(1);
+      for (const title of [home.setupList, home.setupSizes, home.setupHome, home.setupHomeLead]) {
+        await expect(setup.getByText(title, {exact: true})).toBeVisible();
+      }
+      await expect(page.getByRole("button", {name: home.setupHide, exact: true})).toHaveCount(0);
+      await expect(setup.locator('[data-done]')).toHaveCount(0);
+      await capture(page, info, `${locale}-empty-list-no-cross`);
+
+      // Even the later Home screen row is usable. Not now must not complete it.
+      await setup.getByRole("button", {name: new RegExp(home.setupHomeLead)}).click();
+      await page.getByRole("dialog").getByRole("button", {name: guide.notNow, exact: true}).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.reload();
+      await expect(setup.locator('[data-row="home"][data-done]')).toHaveCount(0);
+      await setup.getByRole("link", {name: home.listButton, exact: true}).click();
+      await page.getByRole("link", {name: lists.enterYourself, exact: true}).click();
+      await page.getByLabel(lists.title, {exact: true}).fill("Warm slippers");
+      await page.getByRole("button", {name: lists.saveItem, exact: true}).click();
+      await expect(page.getByRole("article", {name: "Warm slippers", exact: true})).toBeVisible();
+      await page.getByRole("navigation", {name: words.ui.tabs.label}).getByRole("link", {name: words.ui.tabs.home, exact: true}).click();
+      await expect(setup.locator('[data-row="list"][data-done]')).toBeVisible();
+      await expect(setup.getByRole("link", {name: home.setupSizesButton, exact: true})).toBeVisible();
+      await expect(page.getByRole("button", {name: home.setupHide, exact: true})).toBeVisible();
+      await capture(page, info, `${locale}-first-item-ticked-sizes-next`);
+      if (locale === "es") {
+        await page.getByRole("button", {name: home.setupHide, exact: true}).click();
+        await expect(setup).toHaveCount(0);
+        await expect(page.getByRole("status").filter({hasText: home.setupHidden})).toBeVisible();
+        await capture(page, info, "es-hide-toast-points-to-initial");
+        await page.getByRole("button", {name: words.ui.undo, exact: true}).click();
+        await expect(setup).toBeVisible();
+      }
+
+      await setup.getByRole("link", {name: home.setupSizesButton, exact: true}).click();
+      const saving = page.waitForResponse(response => response.request().method() === "POST");
+      if (locale === "en") await page.getByRole("group", {name: lists.size.tops}).getByText("M", {exact: true}).click();
+      else await page.getByRole("switch", {name: lists.noClothes, exact: true}).click();
+      expect((await saving).ok()).toBe(true);
+      await page.goto(`/${locale}`);
+      await expect(setup.locator('[data-row="sizes"][data-done]')).toBeVisible();
+      await expect(setup.getByRole("button", {name: home.setupHomeButton, exact: true})).toBeVisible();
+      await capture(page, info, `${locale}-list-and-sizes-done`);
+      await setup.getByRole("button", {name: home.setupHomeButton, exact: true}).click();
+      await page.getByRole("dialog").getByRole("button", {name: guide.added, exact: true}).click();
+      await expect(page.getByRole("heading", {name: guide.openTitle, exact: true})).toBeVisible();
+      await expect(page.getByText(guide.openLead, {exact: true})).toBeVisible();
+      await capture(page, info, `${locale}-now-open-the-gift`);
+      await page.getByRole("button", {name: guide.gotIt, exact: true}).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(setup).toHaveCount(0);
+      await page.reload();
+      await expect(setup).toHaveCount(0);
+      const [state] = await f.database.db.select({added: people.homeScreenAddedAt, closed: people.setupClosedAt})
+        .from(people).where(eq(people.id, f.rosa));
+      expect(state.added).not.toBeNull();
+      expect(state.closed).not.toBeNull();
+      await writeFile(info.outputPath(`${locale}-persisted-completion.json`), JSON.stringify(state, null, 2));
+
+      // Finishing is permanent even if the list later becomes empty.
+      await page.getByRole("navigation", {name: words.ui.tabs.label}).getByRole("link", {name: words.ui.tabs.list, exact: true}).click();
+      await page.getByRole("link", {name: lists.editNamedItem.replace("{title}", "Warm slippers"), exact: true}).click();
+      await page.getByRole("dialog", {name: lists.editItem, exact: true}).getByRole("button", {name: lists.deleteItem, exact: true}).click();
+      await expect(page.getByRole("article", {name: "Warm slippers", exact: true})).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByRole("heading", {name: lists.emptyTitle, exact: true})).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("navigation", {name: words.ui.tabs.label}).getByRole("link", {name: words.ui.tabs.home, exact: true}).click();
+      await expect(setup).toHaveCount(0);
+      await capture(page, info, `${locale}-completed-card-stays-away`);
+      await page.goto(`/${locale}/account`);
+      await page.getByRole("button", {name: words.notify.install.prompt, exact: true}).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByRole("button", {name: guide.added, exact: true})).toBeVisible();
+      await capture(page, info, `${locale}-guide-still-on-you`);
+    } finally { await f.close(); }
+  });
+}
+
+test("setup priority: organizers see PIN resets, questions and unsent keys before setup, then setup before notices", async ({page}, info) => {
+  test.setTimeout(90_000);
+  const f = await family();
+  try {
+    const key = Buffer.from(process.env.E2E_ASSIGNMENT_ENCRYPTION_KEY!, "base64");
+    const order = [f.marisol, f.rosa, f.tomas];
+    const next = new Map(order.map((id, i) => [id, order[(i + 1) % order.length]]));
+    await f.database.db.update(exchanges).set({status: "drawn", drawVersion: 1,
+      seal: drawSeal(key, f.familyId, f.exchangeId, 1, next)}).where(eq(exchanges.id, f.exchangeId));
+    await f.database.db.update(participants).set({seenVersion: 1}).where(eq(participants.exchangeId, f.exchangeId));
+    await f.database.db.insert(drawRuleSnapshots).values({familyId: f.familyId, exchangeId: f.exchangeId,
+      roster: order.map(id => ({id, helperId: null, householdId: null})), keepApart: []});
+    await f.database.db.insert(assignments).values(order.map(giverId => ({familyId: f.familyId, exchangeId: f.exchangeId, giverId, version: 1,
+      recipientSealed: sealText(key, {familyId: f.familyId, exchangeId: f.exchangeId, giverId, version: 1, field: "assignment"}, next.get(giverId)!)})));
+    const questionId = randomUUID();
+    const binding = {familyId: f.familyId, exchangeId: f.exchangeId, giverId: f.tomas, version: 1, questionId};
+    await f.database.db.insert(questions).values({familyId: f.familyId, exchangeId: f.exchangeId, askerId: f.tomas, drawVersion: 1, id: questionId,
+      recipientSealed: sealText(key, {...binding, field: "question-recipient"}, f.marisol),
+      text: sealText(key, {...binding, field: "question-text"}, "What color?").toString("base64")});
+    await f.database.db.insert(pinResetRequests).values({familyId: f.familyId, personId: f.tomas, deviceKind: "iphone"});
+    await f.database.db.insert(outbox).values({familyId: f.familyId, personId: f.marisol, channel: "push", template: "budget-changed", language: "en", status: "captured"});
+    await signInWithPin(page, f.familyId, "Marisol", "4268");
+    await expect(page.getByRole("link", {name: "Send Tomas a new key", exact: true})).toBeVisible();
+    await expect(page.locator("[data-setup]")).toHaveCount(0);
+    await capture(page, info, "organizer-pin-reset-first");
+    await f.database.db.update(pinResetRequests).set({answeredAt: new Date()}).where(eq(pinResetRequests.familyId, f.familyId));
+    await page.reload();
+    await expect(page.getByRole("heading", {name: en.homeScreen.questionTitle, exact: true})).toBeVisible();
+    await expect(page.locator("[data-setup]")).toHaveCount(0);
+    await capture(page, info, "organizer-question-before-setup");
+    await f.database.db.delete(questions).where(eq(questions.id, questionId));
+    await page.reload();
+    await expect(page.getByRole("link", {name: en.homeScreen.keysButton, exact: true})).toBeVisible();
+    await expect(page.locator("[data-setup]")).toHaveCount(0);
+    await capture(page, info, "organizer-unsent-keys-before-setup");
+    // The organizer sends the last person's key through the real app.
+    await page.getByRole("link", {name: en.homeScreen.keysButton, exact: true}).click();
+    const rosa = page.getByRole("listitem").filter({has: page.getByRole("heading", {name: "Rosa", exact: true})});
+    await rosa.getByRole("button", {name: en.auth.prepareKey, exact: true}).click();
+    await rosa.getByRole("button", {name: en.auth.markSent, exact: true}).click();
+    await expect(rosa.getByText(en.auth.feedback.sent, {exact: true})).toBeVisible();
+    await page.goto("/en");
+    await expect(page.getByRole("heading", {name: en.homeScreen.setupTitle, exact: true})).toBeVisible();
+    await expect(page.locator('[data-tone="next"]')).toHaveCount(1);
+    await expect(page.getByRole("link", {name: new RegExp(en.homeScreen.tapToRead)})).toHaveCount(0);
+    await capture(page, info, "organizer-setup-ahead-of-unread-notice");
+    // A first list item permits Hide. Putting setup away lets the existing notice take its usual rank.
+    await f.database.db.insert(items).values({familyId: f.familyId, ownerId: f.marisol, kind: "note", title: "Tea tin"});
+    await page.reload();
+    await page.getByRole("button", {name: en.homeScreen.setupHide, exact: true}).click();
+    await expect(page.getByRole("link", {name: new RegExp(en.homeScreen.tapToRead)})).toBeVisible();
+    await capture(page, info, "organizer-notice-after-setup-hidden");
+  } finally { await f.close(); }
+});
+
+test("setup standalone: a real app window remembers PIN sign-in and session refresh for later browser visits", async ({playwright, browser, browserName, baseURL}, info) => {
+  test.skip(browserName !== "chromium" || process.env.E2E_APP_WINDOW !== "1", "Set E2E_APP_WINDOW=1 on a desktop to drive Chromium's real standalone app window.");
+  test.setTimeout(100_000);
+  const f = await family();
+  const profile = mkdtempSync(join(process.cwd(), ".test-app-"));
+  let app: Awaited<ReturnType<typeof playwright.chromium.launchPersistentContext>> | undefined;
+  let safari: Awaited<ReturnType<typeof browser.newContext>> | undefined;
+  try {
+    app = await playwright.chromium.launchPersistentContext(profile, {
+      headless: false, ignoreHTTPSErrors: true, baseURL,
+      viewport: null, deviceScaleFactor: undefined, isMobile: false, hasTouch: false,
+      args: [`--app=${baseURL}/en/sign-in?family=${f.familyId}&all=1`, "--ignore-certificate-errors", "--window-size=430,900"],
+    });
+    safari = await browser.newContext({baseURL, ignoreHTTPSErrors: true, viewport: {width: 390, height: 844}});
+    const page = app.pages()[0] ?? await app.waitForEvent("page");
+    await expect.poll(() => page.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(true);
+    // No display-mode or navigator properties are replaced: this is Chromium's actual app container.
+    await signInWithPin(page, f.familyId, "Tomas", "4268");
+    await expect(page.locator('[data-setup] [data-row="home"][data-done]')).toBeVisible();
+    await expect.poll(async () => {
+      const rows = await f.database.db.select({standalone: sessions.standalone}).from(sessions).where(eq(sessions.personId, f.tomas));
+      return rows.some(row => row.standalone);
+    }).toBe(true);
+    await capture(page, info, "standalone-sign-in-home-screen-already-done");
+    const tab = await safari.newPage();
+    await signInWithPin(tab, f.familyId, "Tomas", "4268");
+    expect(await tab.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(false);
+    await expect(tab.locator('[data-setup] [data-row="home"][data-done]')).toBeVisible();
+    await capture(tab, info, "browser-remembers-previous-standalone-sign-in");
+
+    // Another person has no remembered icon sign-in. Refresh their existing browser session in the app.
+    await signOut(tab);
+    await signInWithPin(tab, f.familyId, "Marisol", "4268");
+    await expect(tab).toHaveURL(/\/en$/);
+    await expect(tab.locator("[data-setup]")).toBeVisible();
+    await expect(tab.locator('[data-setup] [data-row="home"][data-done]')).toHaveCount(0);
+    const marisolCookie = (await safari.cookies()).find(cookie => cookie.name === "__Host-fge-session")!;
+    const sessionId = marisolCookie.value.split(".")[1];
+    await app.clearCookies();
+    await app.addCookies(await safari.cookies());
+    await page.goto("/en");
+    await expect.poll(async () => {
+      const [row] = await f.database.db.select({standalone: sessions.standalone}).from(sessions).where(eq(sessions.id, sessionId));
+      return row.standalone;
+    }).toBe(true);
+    await capture(page, info, "standalone-refresh-remembers-existing-session");
+    const rows = await f.database.db.select({person: sessions.personId, id: sessions.id, standalone: sessions.standalone})
+      .from(sessions).where(eq(sessions.familyId, f.familyId));
+    await writeFile(info.outputPath("standalone-session-state.json"), JSON.stringify({appDisplayMode: "standalone", browserDisplayMode: "browser", refreshedSessionId: sessionId, sessions: rows}, null, 2));
+  } finally {
+    await app?.close();
+    await safari?.close();
+    rmSync(profile, {recursive: true, force: true});
+    await f.close();
+  }
+});
