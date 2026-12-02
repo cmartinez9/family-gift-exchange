@@ -15,11 +15,12 @@ import {HomeScreenGuide, useGuidePhone} from "./home-screen-guide";
  * **I added it** or **Not now**. "I added it" is remembered (what it counts for is `homeScreenDone` in ./added),
  * then the sheet says to open the gift on the home screen and sign in there once.
  */
-export function HomeScreenSheet({open, onClose, familyId, onAdded, onAddedClosed}: {
+export function HomeScreenSheet({open, onClose, familyId, actingAs, onAdded, onAddedClosed}: {
   open: boolean;
   /** Puts the sheet away; also called once it has finished closing, however it was closed. */
   onClose: () => void;
   familyId?: string;
+  actingAs: string | null;
   /** Called after "I added it" is saved, before "Now open the gift" shows. */
   onAdded?: () => void;
   /** Called once the sheet has finished closing after "I added it", and the server has remembered it. */
@@ -70,7 +71,10 @@ export function HomeScreenSheet({open, onClose, familyId, onAdded, onAddedClosed
               setFailed(false);
               start(async () => {
                 try {
-                  await rememberAdded();
+                  if (!await rememberAdded(actingAs)) {
+                    setFailed(true);
+                    return;
+                  }
                 } catch (error) {
                   unstable_rethrow(error);
                   setFailed(true);

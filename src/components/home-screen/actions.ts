@@ -16,15 +16,16 @@ export async function rememberIconSignIn(): Promise<"stored" | "changed" | "sign
 }
 
 /** "I added it" in the home-screen guide. Signed out, there is no one to remember it for. */
-export async function rememberAdded(): Promise<void> {
+export async function rememberAdded(actingAs: string | null): Promise<boolean> {
   const viewer = await getViewer();
-  if (!viewer || viewer.borrowed) return;
+  if (!viewer || viewer.borrowed || viewer.actingAs !== actingAs) return false;
   await withFamily(viewer.familyId, (tx) => rememberHomeScreenAdded(tx, viewer, new Date()));
+  return true;
 }
 
 /** The cross on Home's "Finish setting up" card (true), or its Undo (false). */
-export async function hideSetup(hidden: boolean): Promise<void> {
+export async function hideSetup(actingAs: string, hidden: boolean): Promise<void> {
   const viewer = await getViewer();
-  if (!viewer || viewer.borrowed) return;
+  if (!viewer || viewer.borrowed || viewer.actingAs !== actingAs) return;
   await withFamily(viewer.familyId, (tx) => closeSetup(tx, viewer, hidden === true ? new Date() : null));
 }

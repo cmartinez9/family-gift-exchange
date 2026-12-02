@@ -20,7 +20,7 @@ const LATER = "/welcome/done?home=later";
  * in the guide sheet), or skip, which leaves Home's "Finish setting up" card to ask again.
  * Opened from the home-screen icon already, the step has nothing to ask, so it goes straight on to All set.
  */
-export function HomeScreenStep({familyId}: {familyId: string}) {
+export function HomeScreenStep({familyId, actingAs}: {familyId: string; actingAs: string}) {
   const t = useTranslations("getIn.homeStep");
   const sizes = useTranslations("getIn.sizes");
   const guide = useTranslations("homeScreenGuide");
@@ -40,7 +40,10 @@ export function HomeScreenStep({familyId}: {familyId: string}) {
         setFailed(false);
         start(async () => {
           try {
-            await rememberAdded();
+            if (!await rememberAdded(actingAs)) {
+              setFailed(true);
+              return;
+            }
           } catch (error) {
             unstable_rethrow(error);
             setFailed(true);

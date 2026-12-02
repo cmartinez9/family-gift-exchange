@@ -42,13 +42,13 @@ function RowWords({done, title, sub, doneLabel}: {done: boolean; title: string; 
  * carries the card's one ink button. The cross (with Undo) only shows once the list has something, so it never
  * hides the ask for a first idea. The card is gone for good once all three are done or after the cross.
  */
-export function SetupCard({list, sizes, said, iconSignIn, listHref, sizesHref, familyId}: {
+export function SetupCard({list, sizes, said, iconSignIn, listHref, sizesHref, familyId, actingAs}: {
   list: boolean; sizes: boolean;
   /** "I added it" was chosen. */
   said: boolean;
   /** A sign-in from the home-screen icon is remembered. */
   iconSignIn: boolean;
-  listHref: string; sizesHref: string; familyId: string;
+  listHref: string; sizesHref: string; familyId: string; actingAs: string;
 }) {
   const t = useTranslations("homeScreen");
   const router = useRouter();
@@ -68,7 +68,7 @@ export function SetupCard({list, sizes, said, iconSignIn, listHref, sizesHref, f
   };
   const put = (away: boolean) => {
     setHidden(away);
-    void hideSetup(away).then(() => router.refresh(), () => setHidden(false));
+    void hideSetup(actingAs, away).then(() => router.refresh(), () => setHidden(false));
   };
 
   const action: Record<Row, ReactNode> = {
@@ -125,7 +125,7 @@ export function SetupCard({list, sizes, said, iconSignIn, listHref, sizesHref, f
           </div>
         </Card>
       )}
-      <HomeScreenSheet open={guide} familyId={familyId} onClose={() => setGuide(false)} onAdded={() => setAddedHere(true)}
+      <HomeScreenSheet open={guide} familyId={familyId} actingAs={actingAs} onClose={() => setGuide(false)} onAdded={() => setAddedHere(true)}
         // Home catches up once the sheet is away: the row is ticked, or the card has gone and the next step shows
         onAddedClosed={() => router.refresh()} />
     </>

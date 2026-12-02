@@ -164,7 +164,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
             </ButtonLink>
           </Card>
         ) : next === "setup" ? (
-          <SetupCard list={!listEmpty} sizes={setup.sizes} said={setup.said} iconSignIn={setup.iconSignIn}
+          <SetupCard key={viewer.actingAs} actingAs={viewer.actingAs} list={!listEmpty} sizes={setup.sizes} said={setup.said} iconSignIn={setup.iconSignIn}
             listHref={`/lists/${viewer.actingAs}`} sizesHref={`/lists/${viewer.actingAs}/profile`} familyId={viewer.familyId} />
         ) : next === "list" ? (
           <Card tone="next">
