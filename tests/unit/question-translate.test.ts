@@ -58,14 +58,11 @@ it("gives up rather than storing anything when the model fails, stalls or return
     .rejects.toEqual(new TranslationUnavailable("unusable"));
 });
 
-it("never uses the stand-in translator on a deployment, and can be switched off", async () => {
+it("never uses the stand-in translator on a deployment", async () => {
   vi.stubEnv("FGE_TRANSLATION", "fake");
   expect(await rewrite("Coffee or tea in the morning?", "en", "question")).toEqual({
     es: "¿Café o té por la mañana?", en: "Coffee or tea in the morning?",
   });
   vi.stubEnv("VERCEL", "1");
-  await expect(rewrite("Coffee or tea in the morning?", "en", "question")).rejects.toBeInstanceOf(TranslationUnavailable);
-  vi.stubEnv("VERCEL", "");
-  vi.stubEnv("FGE_TRANSLATION", "off");
   await expect(rewrite("Coffee or tea in the morning?", "en", "question")).rejects.toBeInstanceOf(TranslationUnavailable);
 });

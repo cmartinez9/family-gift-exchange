@@ -306,7 +306,7 @@ for (const locale of ["en", "es"] as const) {
       await expect(recipient.getByRole("heading", {name: m.homeScreen.questionTitle, exact: true})).toBeVisible();
       await expect(recipient.getByRole("main")).not.toContainText("Elena");
       await shot(recipient, info, `f12-home-question-${locale}`);
-      // the owner's notice is held back 10–60 minutes so its timing names nobody
+      // the owner's notice is held back 5–15 minutes so its timing names nobody
       await recipient.goto(`/${locale}/notifications`);
       await expect(recipient.getByRole("heading", {name: es.notify.templates["list-question-asked"].title, exact: true})).toHaveCount(0);
       await f.database.db.update(outbox).set({deliverAfter: sql`now()`}).where(eq(outbox.familyId, f.familyId));

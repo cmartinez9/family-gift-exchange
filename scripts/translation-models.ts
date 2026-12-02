@@ -5,7 +5,7 @@
  * are kept in .next/cache so later builds reuse them. Only model files are downloaded: no question or answer
  * text is ever sent anywhere.
  *
- * Skipped when FGE_TRANSLATION is "fake" or "off" (local browser tests use a stand-in translator).
+ * Skipped when FGE_TRANSLATION is "fake" (local browser tests use a stand-in translator).
  */
 import {createHash} from "node:crypto";
 import {existsSync} from "node:fs";
@@ -81,7 +81,7 @@ async function download(model: Model, file: ModelFile) {
 
 async function main() {
   const mode = process.env.FGE_TRANSLATION;
-  if (mode === "fake" || mode === "off") {
+  if (mode === "fake") {
     console.log(`Translation models skipped (FGE_TRANSLATION=${mode}).`);
     return;
   }

@@ -43,7 +43,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
         .innerJoin(people, and(eq(people.familyId, outbox.familyId), eq(people.id, outbox.personId)))
         .where(and(
           eq(outbox.familyId, familyId), eq(outbox.channel, "push"), eq(outbox.status, "pending"),
-          // Once due, phone notices go out at the next family activity or daily run, whichever comes first.
+          // Held question notices are delivered by a delayed Vercel Queue callback once they are due.
           or(isNull(outbox.deliverAfter), lte(outbox.deliverAfter, sql`now()`)),
           cursor ? sql`(${outbox.createdAt}, ${outbox.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)` : undefined,
         ))

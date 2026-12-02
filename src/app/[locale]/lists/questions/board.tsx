@@ -17,6 +17,7 @@ import {Sheet} from "@/components/ui/sheet";
 import {toast} from "@/components/ui/toast";
 import type {BoardQuestion, OwnQuestion, QuestionBoard} from "@/server/lists/questions";
 import {answerQuestion, checkQuestion, postQuestion, removeQuestion, restoreQuestion} from "./actions";
+import {runQuestionAction} from "./client-action";
 import type {QuestionErrorKey} from "./results";
 
 const IDEAS = ["size", "color", "have"] as const;
@@ -141,7 +142,7 @@ function AnswerCard({question, position, count}: {question: OwnQuestion; positio
   const headingId = useId();
   const send = () => start(async () => {
     setError(null);
-    const result = await answerQuestion(question.id, text);
+    const result = await runQuestionAction(() => answerQuestion(question.id, text));
     if ("error" in result) {
       setError(result.error);
       return;
@@ -186,7 +187,7 @@ function OwnAnswered({question}: {question: OwnQuestion}) {
   const {takeOff, pending: removing} = useTakeOff();
   const save = () => start(async () => {
     setError(null);
-    const result = await answerQuestion(question.id, text);
+    const result = await runQuestionAction(() => answerQuestion(question.id, text));
     if ("error" in result) {
       setError(result.error);
       return;
@@ -253,14 +254,14 @@ function AskSheet({open, onClose, people, initial}: {
 
   const check = () => start(async () => {
     setError(null);
-    const result = await checkQuestion(ownerId, text);
+    const result = await runQuestionAction(() => checkQuestion(ownerId, text));
     if ("checked" in result) setStep({kind: "check", ...result.checked});
     else if ("failed" in result) setStep({kind: "failed"});
     else setError(result.error);
   });
   const post = (draft: string) => start(async () => {
     setError(null);
-    const result = await postQuestion(ownerId, draft);
+    const result = await runQuestionAction(() => postQuestion(ownerId, draft));
     if ("error" in result) {
       setError(result.error);
       if (result.error === "expired") setStep({kind: "ask"});

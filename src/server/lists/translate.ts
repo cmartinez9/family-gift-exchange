@@ -112,7 +112,6 @@ async function defaultTranslator(): Promise<Translator> {
     if (process.env.VERCEL) throw new TranslationUnavailable("failed");
     return fakeTranslate;
   }
-  if (process.env.FGE_TRANSLATION === "off") throw new TranslationUnavailable("failed");
   const {modelTranslate} = await import("./translation-model");
   return modelTranslate;
 }

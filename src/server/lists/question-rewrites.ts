@@ -1,6 +1,7 @@
 import "server-only";
 import {randomUUID} from "node:crypto";
 import {and, asc, eq, sql} from "drizzle-orm";
+import {lockFamily} from "../auth/access";
 import {getDatabase, withFamily} from "../db/client";
 import {listQuestions} from "../db/schema";
 import type {ListViewer} from "./access";
@@ -85,34 +86,44 @@ export async function answerListQuestion(
  * board is shown, so a waiting answer appears as soon as the model is back.
  */
 export async function retryWaitingAnswers(familyId: string, translator?: Translator) {
-  const waiting = await withFamily(familyId, (tx) => tx.select({id: listQuestions.id, pending: listQuestions.answerPending})
-    .from(listQuestions).where(and(eq(listQuestions.familyId, familyId), eq(listQuestions.answerState, "translating")))
-    .orderBy(asc(listQuestions.createdAt)).limit(20));
+  let cursor: {createdAt: string; id: string} | undefined;
+  const batchSize = 20;
   let done = 0;
-  for (const {id, pending} of waiting) {
-    if (!pending) continue;
-    let typed: {text: string; language: QuestionLanguage};
-    try {
-      typed = JSON.parse(open("pending-answer", familyId, id, pending)) as typeof typed;
-    } catch {
-      continue;
+  while (true) {
+    const waiting = await withFamily(familyId, (tx) => tx.select({
+      id: listQuestions.id, pending: listQuestions.answerPending, createdAt: sql<string>`${listQuestions.createdAt}::text`,
+    }).from(listQuestions).where(and(
+      eq(listQuestions.familyId, familyId), eq(listQuestions.answerState, "translating"),
+      cursor ? sql`(${listQuestions.createdAt}, ${listQuestions.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)` : undefined,
+    )).orderBy(asc(listQuestions.createdAt), asc(listQuestions.id)).limit(batchSize));
+    for (const {id, pending} of waiting) {
+      if (!pending) continue;
+      let typed: {text: string; language: QuestionLanguage};
+      try {
+        typed = JSON.parse(open("pending-answer", familyId, id, pending)) as typeof typed;
+      } catch {
+        continue;
+      }
+      let answer: Bilingual;
+      try {
+        answer = await rewrite(typed.text, typed.language, "answer", {translator});
+      } catch (error) {
+        if (error instanceof TranslationUnavailable) continue;
+        throw error;
+      }
+      const stored = await withFamily(familyId, async (tx) => {
+        if (!await lockFamily(tx, familyId)) return false;
+        const [row] = await tx.select().from(listQuestions).where(questionScope(familyId, id)).for("update");
+        // an answer changed again since is retried on its own next time
+        if (!row || row.answerState !== "translating" || !row.answerPending?.equals(pending)) return false;
+        await storeAnswer(tx, row, answer);
+        return true;
+      });
+      if (stored) done++;
     }
-    let answer: Bilingual;
-    try {
-      answer = await rewrite(typed.text, typed.language, "answer", {translator});
-    } catch (error) {
-      if (error instanceof TranslationUnavailable) continue;
-      throw error;
-    }
-    await withFamily(familyId, async (tx) => {
-      const [row] = await tx.select().from(listQuestions).where(questionScope(familyId, id)).for("update");
-      // an answer changed again since is retried on its own next time
-      if (!row || row.answerState !== "translating" || !row.answerPending?.equals(pending)) return;
-      await storeAnswer(tx, row, answer);
-    });
-    done++;
+    if (waiting.length < batchSize) return done;
+    cursor = waiting.at(-1);
   }
-  return done;
 }
 
 /** The daily job: every family with an answer still waiting for its rewrite. */

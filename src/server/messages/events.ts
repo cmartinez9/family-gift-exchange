@@ -1,4 +1,5 @@
 import "server-only";
+import {send} from "@vercel/queue";
 import {randomInt} from "node:crypto";
 import {and, eq, inArray, isNull} from "drizzle-orm";
 import {organizerContacts} from "../auth/account";
@@ -77,24 +78,29 @@ export const drawEvents = {
 
 type PersonTemplate = "claimed-item-changed" | "question-asked" | "question-answered" | "list-question-asked" | "list-question-answered";
 
-function notifyPerson(event: PersonEvent, template: PersonTemplate, tx: FamilyTransaction, deliverAfter?: Date) {
-  return record(event.familyId, tx, async (transaction) => {
-    const recipients = await transaction.select({personId: people.id, language: people.language}).from(people)
-      .where(and(eq(people.familyId, event.familyId), eq(people.id, event.personId), isNull(people.removedAt)));
-    await enqueueMessages(transaction, recipients.map((recipient): Message => ({
-      ...recipient, familyId: event.familyId, template, deliverAfter,
-    })));
-  });
+async function notifyPerson(event: PersonEvent, template: PersonTemplate, tx: FamilyTransaction, deliverAfter?: Date) {
+  const recipients = await tx.select({personId: people.id, language: people.language}).from(people)
+    .where(and(eq(people.familyId, event.familyId), eq(people.id, event.personId), isNull(people.removedAt)));
+  await enqueueMessages(tx, recipients.map((recipient): Message => ({
+    ...recipient, familyId: event.familyId, template, deliverAfter,
+  })));
+  if (deliverAfter) {
+    if (recipients.length && process.env.VERCEL) {
+      await send("list-question-notices", {familyId: event.familyId}, {
+        delaySeconds: Math.max(0, Math.ceil((deliverAfter.getTime() - Date.now()) / 1000)),
+      });
+    }
+  } else schedulePushDelivery(event.familyId);
 }
 
-/** A random 10–60 minute hold before a notice is due, so its timing obscures who was using the app. */
+/** A random 5–15 minute hold before a notice is due, so its timing obscures who was using the app. */
 export function questionNoticeDelay() {
-  return randomInt(10, 61) * 60_000;
+  return randomInt(5, 16) * 60_000;
 }
 
 /** Questions on lists. Neither notice names anyone or quotes the question. */
 export const questionEvents = {
-  /** Once due, the in-app notice shows; phone delivery follows at the next family activity or daily run, whichever comes first. */
+  /** Once due, the in-app notice shows and a delayed Vercel Queue callback delivers the phone notice, normally within a minute. */
   asked: (event: PersonEvent, tx: FamilyTransaction, delay = questionNoticeDelay()) =>
     notifyPerson(event, "list-question-asked", tx, new Date(Date.now() + delay)),
   /** To the asker, once the answer can be read in both languages. */

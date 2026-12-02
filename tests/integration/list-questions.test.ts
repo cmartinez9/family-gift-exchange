@@ -1,7 +1,8 @@
 import {randomBytes, randomUUID} from "node:crypto";
+import {send} from "@vercel/queue";
 import {and, eq, sql} from "drizzle-orm";
 import {afterAll, afterEach, beforeEach, expect, it, vi} from "vitest";
-import {signInDevice} from "../../src/server/auth/access";
+import {lockFamily, signInDevice} from "../../src/server/auth/access";
 import {actFor} from "../../src/server/auth/security";
 import {pinCredentials} from "../../src/server/auth/schema";
 import {digest, secret} from "../../src/server/auth/session";
@@ -12,11 +13,12 @@ import {listNotifications} from "../../src/server/messages/inbox";
 import {answerListQuestion, checkListQuestion, retryAllWaitingAnswers, retryWaitingAnswers} from "../../src/server/lists/question-rewrites";
 import {
   dailyQuestionLimit, getQuestionBoard, listAskedQuestions, postListQuestion, questionSummary, removeListQuestion,
-  restoreListQuestion, takeBackListQuestion, waitingOnHelpedLists,
+  restoreListQuestion, seal, takeBackListQuestion, waitingOnHelpedLists,
 } from "../../src/server/lists/questions";
 import {fakeTranslate, type QuestionLanguage, type Translator} from "../../src/server/lists/translate";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@vercel/queue", () => ({send: vi.fn()}));
 
 // the app cannot move a notice's time; the test's own connection can, to make a held notice due
 const databaseUrl = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL;
@@ -55,9 +57,11 @@ const rows = () => withFamily(familyId, (tx) => tx.select().from(listQuestions))
 const notices = () => withFamily(familyId, (tx) => tx.select().from(outbox));
 
 beforeEach(async () => {
+  vi.mocked(send).mockReset().mockResolvedValue({messageId: "queued-notice"});
   vi.stubEnv("ASSIGNMENT_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("VERCEL_ENV", undefined);
+  vi.stubEnv("VERCEL", undefined);
   await withFamily(familyId, async (tx) => {
     await tx.insert(families).values({id: familyId, name: "Ortega"});
     await tx.insert(people).values([
@@ -211,8 +215,8 @@ it("tells the owner later, without a name, and tells the asker when the answer i
   const [held] = await notices();
   expect(held).toMatchObject({personId: ids.elena, template: "list-question-asked", language: "es"});
   const delay = held.createdAt.getTime() - before;
-  expect(delay).toBeGreaterThanOrEqual(10 * 60_000 - 1000);
-  expect(delay).toBeLessThanOrEqual(60 * 60_000 + 5000);
+  expect(delay).toBeGreaterThanOrEqual(5 * 60_000 - 1000);
+  expect(delay).toBeLessThanOrEqual(15 * 60_000 + 5000);
   // not in the inbox, and not pushed, until it is due
   expect(await listNotifications(viewers.elena)).toEqual([]);
   expect(held.deliverAfter).toEqual(held.createdAt);
@@ -230,6 +234,28 @@ it("tells the owner later, without a name, and tells the asker when the answer i
   const [notice] = await listNotifications(viewers.tomas);
   expect(notice.title).toBe("Your question was answered");
   for (const name of Object.values(names)) expect(`${notice.title} ${notice.body}`).not.toContain(name);
+});
+
+it("schedules one private delayed queue message for each held notice on Vercel", async () => {
+  vi.stubEnv("VERCEL", "1");
+  await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  expect(send).toHaveBeenCalledOnce();
+  const [[topic, payload, options]] = vi.mocked(send).mock.calls;
+  expect(topic).toBe("list-question-notices");
+  expect(payload).toEqual({familyId});
+  expect(options!.delaySeconds).toBeGreaterThanOrEqual(299);
+  expect(options!.delaySeconds).toBeLessThanOrEqual(900);
+  const [held] = await notices();
+  expect(Math.abs(held.deliverAfter!.getTime() - (Date.now() + options!.delaySeconds! * 1000))).toBeLessThan(2000);
+  expect(await listNotifications(viewers.elena)).toEqual([]);
+});
+
+it("rolls back the question and held notice if delayed delivery cannot be scheduled", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.mocked(send).mockRejectedValueOnce(new Error("queue unavailable"));
+  await expect(ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?")).rejects.toThrow("queue unavailable");
+  expect(await rows()).toEqual([]);
+  expect(await notices()).toEqual([]);
 });
 
 it("keeps an answer that cannot be translated yet sealed, shows it as waiting, and posts it on retry", async () => {
@@ -282,6 +308,62 @@ it.each([
 
   expect(await retryWaitingAnswers(familyId, fakeTranslate)).toBe(1);
   expect((await rows()).find(({id}) => id === first.id)).toMatchObject({answerPending: null, answerState: "ready"});
+});
+
+it.each(["board", "daily"] as const)("paginates the %s retry beyond twenty failed answers with the same timestamp", async (path) => {
+  const orderedIds = Array.from({length: 21}, () => randomUUID()).sort();
+  const validId = orderedIds.at(-1)!;
+  await withFamily(familyId, (tx) => tx.insert(listQuestions).values(orderedIds.map((id) => ({
+    id, familyId, ownerId: ids.elena, textEn: "Coffee or tea?", textEs: "¿Café o té?",
+    askerSealed: seal("asker", familyId, id, ids.tomas),
+    answerState: "translating" as const,
+    answerPending: seal("pending-answer", familyId, id, JSON.stringify({
+      text: id === validId ? "Coffee, black." : "Dark, always. Nothing with nuts.", language: "en",
+    })),
+    createdAt: sql`'2020-01-01 00:00:00.123456+00'::timestamptz`,
+  }))));
+  const translator: Translator = (text, from, to) => text.startsWith("Dark")
+    ? Promise.resolve("la la la la") : fakeTranslate(text, from, to);
+
+  if (path === "board") expect(await retryWaitingAnswers(familyId, translator)).toBe(1);
+  else await retryAllWaitingAnswers(translator);
+
+  const stored = await rows();
+  expect(stored.filter(({answerState}) => answerState === "translating")).toHaveLength(20);
+  expect(stored.find(({id}) => id === validId)).toMatchObject({answerState: "ready", answerPending: null, answerEn: "Coffee, black"});
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.tomas}]);
+});
+
+it("lets a family edit lock its question while retry publication waits for the family", async () => {
+  const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  await answerListQuestion(viewers.elena, asked.id, "Coffee, black.", "en", broken);
+  const locked = Promise.withResolvers<number>();
+  const editQuestion = Promise.withResolvers<void>();
+  const editing = withFamily(familyId, async (tx) => {
+    await lockFamily(tx, familyId);
+    const {rows: [{pid}]} = await tx.execute<{pid: number}>(sql`select pg_backend_pid() as pid`);
+    locked.resolve(pid);
+    await editQuestion.promise;
+    await tx.execute(sql`set local lock_timeout = '500ms'`);
+    const [question] = await tx.select().from(listQuestions).where(eq(listQuestions.id, asked.id)).for("update");
+    expect(question.id).toBe(asked.id);
+  });
+  const blocker = await locked.promise;
+  const retrying = retryWaitingAnswers(familyId, fakeTranslate);
+  try {
+    await vi.waitFor(async () => {
+      const blocked = await admin.db.execute(sql`select pid from pg_stat_activity
+        where datname = current_database() and ${blocker} = any(pg_blocking_pids(pid))`);
+      expect(blocked.rows.length).toBeGreaterThan(0);
+    }, {timeout: 2000, interval: 10});
+    editQuestion.resolve();
+    await editing;
+    expect(await retrying).toBe(1);
+    expect((await rows())[0]).toMatchObject({answerState: "ready", answerEn: "Coffee, black"});
+  } finally {
+    editQuestion.resolve();
+    await Promise.allSettled([editing, retrying]);
+  }
 });
 
 it("lets the asker take back an unanswered question and the owner take one off with undo", async () => {
