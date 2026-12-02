@@ -190,6 +190,13 @@
       "when": 1796300000000,
       "tag": "0026_home-screen-setup",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0027_list-questions",
+      "breakpoints": true
     }
   ]
 }

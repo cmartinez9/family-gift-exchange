@@ -1,4 +1,11 @@
 {
+  "functions": {
+    "src/app/api/queues/list-question-notices/route.ts": {
+      "experimentalTriggers": [
+        {"type": "queue/v2beta", "topic": "list-question-notices", "retryAfterSeconds": 30}
+      ]
+    }
+  },
   "crons": [
     {"path": "/api/cron/notifications", "schedule": "0 17 * * *"}
   ]

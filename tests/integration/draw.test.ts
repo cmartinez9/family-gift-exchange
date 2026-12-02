@@ -5,7 +5,7 @@ import {NextIntlClientProvider} from "next-intl";
 import {and, eq, inArray, sql} from "drizzle-orm";
 import {afterAll, afterEach, beforeAll, expect, it, vi} from "vitest";
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
-import {audit, claims, exchanges, families, households, items, keepApart, outbox, participants, people} from "../../src/server/db/schema";
+import {audit, claims, exchanges, families, households, items, keepApart, listQuestions, outbox, participants, people} from "../../src/server/db/schema";
 import {
   answerQuestion, askYourPerson, changeParticipation, checkSealedDraw, closeExchange, createExchange,
   DrawError, drawFeasibility, dryRunDraw, editExchange, listExchanges, listOwnQuestions, memberDrawStatus, myPerson,
@@ -617,9 +617,13 @@ it("creates, edits and closes an exchange manually regardless of its gift day", 
   })]);
   await revealMyPerson(viewers[1], exchangeId, 1);
   await askYourPerson(viewers[1], exchangeId, 1, "Any favorite snacks?");
+  await admin.db.insert(listQuestions).values({familyId, ownerId: viewers[2].actingAs, askerSealed: randomBytes(48),
+    textEn: "Coffee or tea?", textEs: "¿Café o té?", answerEn: "Tea", answerEs: "Té", answerState: "ready"});
   const {seal} = (await organizerExchange(organizer, exchangeId)).exchange;
   expect(seal).toBeTruthy();
   await closeExchange(organizer, exchangeId);
+  // closing the season clears every question and answer on the family's lists
+  expect(await admin.db.select().from(listQuestions).where(eq(listQuestions.familyId, familyId))).toEqual([]);
   expect(await checkSealedDraw(organizer, exchangeId)).toEqual({status: "closed"});
   expect((await organizerExchange(organizer, exchangeId)).exchange).toMatchObject({status: "closed", seal});
   expect(await admin.db.select().from(assignments).where(eq(assignments.familyId, familyId))).toEqual([]);

@@ -3,7 +3,7 @@
 import {useFormatter, useTranslations} from "next-intl";
 import {useActionState, useEffect, useId, useRef, useState, useTransition, type ReactNode} from "react";
 import {ErrorBlock} from "@/components/ui/blocks";
-import {Button, TextButton, TextLink} from "@/components/ui/button";
+import {Button, ButtonLink, TextButton, TextLink} from "@/components/ui/button";
 import {Card, IconDisc, OnlyYou, Track, Chevron, stackRow, stackWords} from "@/components/ui/card";
 import {cn} from "@/components/ui/cn";
 import {Chip} from "@/components/ui/chip";
@@ -67,6 +67,7 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
 }) {
   const t = useTranslations("draw");
   const ui = useTranslations("ui");
+  const questions = useTranslations("questions");
   const [view, setView] = useState<"reveal" | "person">(seen || opened ? "person" : "reveal");
   const [revealedPerson, setPerson] = useState<Person | null>(null);
   const person = view === "person" && opened && (!revealedPerson || opened.id === revealedPerson.id)
@@ -158,10 +159,16 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
   const list = fresh ?? person?.list;
   const empty = list && list.items.length === 0;
   const askLabel = name ? t("person.ask", {name}) : t("person.askAnonymous");
+  // Questions live on lists now, for everyone to read: asking opens the family's questions with this person
+  // picked. Practice keeps its own pretend asking.
+  const askHref = !context.practice && person?.id ? `/lists/questions?ask=${encodeURIComponent(person.id)}` : undefined;
+  const startAsk = askHref ? undefined : () => setAsk(true);
   const actions = canAsk && (name ? !empty : false) ? (
     <>
-      <Button icon="message" onClick={() => setAsk(true)}>{askLabel}</Button>
-      <p className="text-center text-body">{t("person.askNote", {name: name ?? ""})}</p>
+      {askHref
+        ? <ButtonLink icon="message" href={askHref} transition="push" prefetch={false}>{askLabel}</ButtonLink>
+        : <Button icon="message" onClick={() => setAsk(true)}>{askLabel}</Button>}
+      <p className="text-center text-body">{askHref ? questions("anonymous") : t("person.askNote", {name: name ?? ""})}</p>
     </>
   ) : !name ? (
     <Button icon="gift" onClick={() => open()}>{t("reveal")}</Button>
@@ -193,7 +200,8 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
         {list && <AboutCard list={list} />}
         {outgoing.map((question, index) => (
           <QuestionCard key={question.id} question={question} name={name}
-            onAskAnother={canAsk && name && index === outgoing.length - 1 && question.answer !== null ? () => setAsk(true) : undefined} />
+            askHref={canAsk && name && index === outgoing.length - 1 && question.answer !== null ? askHref : undefined}
+            onAskAnother={canAsk && name && index === outgoing.length - 1 && question.answer !== null ? startAsk : undefined} />
         ))}
         {incoming.length > 0 && (
           <AppLink href={answerHref} transition="push" className="fge-press block rounded-card">
@@ -211,17 +219,17 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
       </KnitIn>
 
       {name && list && <PersonListSection name={name} id={person!.id} exchangeId={context.practice ? undefined : context.id} list={list} budget={budget} nudged={person?.nudged}
-        onAsk={canAsk ? () => setAsk(true) : undefined} />}
+        onAsk={canAsk ? startAsk : undefined} askHref={canAsk ? askHref : undefined} />}
       {exchangeFacts}
 
-      {canAsk && <AskSheet open={ask} onClose={() => setAsk(false)} context={context} name={name} />}
+      {canAsk && !askHref && <AskSheet open={ask} onClose={() => setAsk(false)} context={context} name={name} />}
       {canReport && <ReportSheet open={report} onClose={() => setReport(false)} context={context} name={name} />}
     </Screen>
   );
 }
 
-function PersonListSection({name, id, list, budget, nudged, onAsk, exchangeId}: {
-  name: string; id: string; list: PersonList; budget: number | null; nudged?: boolean; onAsk?: () => void; exchangeId?: string;
+function PersonListSection({name, id, list, budget, nudged, onAsk, askHref, exchangeId}: {
+  name: string; id: string; list: PersonList; budget: number | null; nudged?: boolean; onAsk?: () => void; askHref?: string; exchangeId?: string;
 }) {
   const t = useTranslations("draw");
   const format = useFormatter();
@@ -238,7 +246,9 @@ function PersonListSection({name, id, list, budget, nudged, onAsk, exchangeId}: 
           <Card tone="next" className="flex flex-col gap-1">
             <h3 className="text-card-title">{t("person.emptyTitle", {name})}</h3>
             <p className="pb-3 text-body text-gold-ink">{nudged ? t("person.emptyHintNudge") : t("person.emptyHint")}</p>
-            {onAsk && <Button variant="card" icon="message" onClick={onAsk}>{t("person.askForIdeas", {name})}</Button>}
+            {askHref
+              ? <ButtonLink variant="card" icon="message" href={askHref} transition="push" prefetch={false}>{t("person.askForIdeas", {name})}</ButtonLink>
+              : onAsk && <Button variant="card" icon="message" onClick={onAsk}>{t("person.askForIdeas", {name})}</Button>}
           </Card>
         </div>
       ) : (
@@ -307,7 +317,7 @@ function AboutCard({list}: {list: PersonList}) {
   );
 }
 
-function QuestionCard({question, name, onAskAnother}: {question: Outgoing; name?: string; onAskAnother?: () => void}) {
+function QuestionCard({question, name, onAskAnother, askHref}: {question: Outgoing; name?: string; onAskAnother?: () => void; askHref?: string}) {
   const t = useTranslations("draw");
   if (question.answer === null) {
     return (
@@ -329,7 +339,9 @@ function QuestionCard({question, name, onAskAnother}: {question: Outgoing; name?
         <span className={stackWords}>{name ? t("person.answeredBy", {name}) : t("person.answeredAnonymous")}</span></p>
       <p className="text-body break-words whitespace-pre-wrap text-muted-ink">{t("person.youAsked", {text: question.text})}</p>
       <Track className="text-body-strong break-words whitespace-pre-wrap">{question.answer}</Track>
-      {onAskAnother && <Button variant="card" icon="message" className="mt-2" onClick={onAskAnother}>{t("person.askAnother")}</Button>}
+      {askHref
+        ? <ButtonLink variant="card" icon="message" className="mt-2" href={askHref} transition="push" prefetch={false}>{t("person.askAnother")}</ButtonLink>
+        : onAskAnother && <Button variant="card" icon="message" className="mt-2" onClick={onAskAnother}>{t("person.askAnother")}</Button>}
     </Card>
   );
 }

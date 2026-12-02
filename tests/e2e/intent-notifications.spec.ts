@@ -13,6 +13,7 @@ import {assignments, drawOpenings, drawRuleSnapshots} from "../../src/server/dra
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {openPerson} from "../helpers/open-person";
 import {settled} from "../helpers/pin-pad";
+import {answerOnBoard, askOnBoard} from "../helpers/ask-on-board";
 
 test.setTimeout(90_000);
 
@@ -300,29 +301,22 @@ test("question answers, dropout repair and roster redraw notify exactly affected
     const devices = [];
     for (let index = 0; index < 6; index++) { const device = await f.device(index); devices.push(device); await reveal(device.page, f.member); }
     const page = devices[0].page;
-    // Both restyled promises must lead to a real private notice in the asker's language.
-    for (const [index, locale] of ["en", "es"].entries()) {
+    // Questions on lists tell the owner (later, naming nobody) and the asker once answered, each in their own language.
+    for (const [index, locale] of (["en", "es"] as const).entries()) {
       const messages = locale === "en" ? en : es;
       const asker = devices[index].page, recipient = devices[index + 1].page;
       await reveal(asker, f.member.replace("/en/", `/${locale}/`));
-      const ask = messages.draw.person.askForIdeas.replace("{name}", f.names[index + 1]);
-      await asker.getByRole("button", {name: ask, exact: true}).click();
-      await asker.getByLabel(messages.draw.askLabel).fill("Secret question about blue ribbons");
-      await asker.getByRole("button", {name: messages.draw.askButton, exact: true}).click();
-      await expect(asker.getByText(messages.draw.person.sentHint, {exact: true})).toBeVisible();
-      await recipient.goto(`${f.member.replace("/en/", `/${locale}/`)}?answer=1`);
-      await recipient.getByLabel(messages.draw.answerLabel).fill("Secret answer about green ribbons");
-      await recipient.getByRole("button", {name: messages.draw.answerButton, exact: true}).click();
-      await expect(recipient.getByText(messages.draw.answered, {exact: true})).toBeVisible();
-      // the person asked is told there is a question, in their own language; the asker is told it was answered
+      await askOnBoard(asker, locale, f.names[index + 1], {text: "Secret question about blue ribbons"});
+      await recipient.goto(`/${locale}/lists/questions`);
+      await answerOnBoard(recipient, locale, "Secret answer about green ribbons");
       expect((await f.notices()).map(row => [row.personId, row.template, row.language]).sort())
-        .toEqual([[f.ids[index], "question-answered", locale], [f.ids[index + 1], "question-asked", (index + 1) % 2 ? "es" : "en"]].sort());
+        .toEqual([[f.ids[index], "list-question-answered", locale], [f.ids[index + 1], "list-question-asked", (index + 1) % 2 ? "es" : "en"]].sort());
       await asker.goto(`/${locale}/notifications`);
-      await expect(asker.getByRole("heading", {name: messages.notify.templates["question-answered"].title, exact: true})).toBeVisible();
-      await expect(asker.getByText(messages.notify.templates["question-answered"].body, {exact: true})).toBeVisible();
+      await expect(asker.getByRole("heading", {name: messages.notify.templates["list-question-answered"].title, exact: true})).toBeVisible();
+      await expect(asker.getByText(messages.notify.templates["list-question-answered"].body, {exact: true})).toBeVisible();
       await expect(asker.getByRole("main")).not.toContainText("ribbons");
       for (const name of f.names) await expect(asker.getByRole("main")).not.toContainText(name);
-      await capture(asker, info, `${locale}-private-answer-notice`);
+      await capture(asker, info, `${locale}-list-answer-notice`);
       await f.database.db.delete(outbox).where(eq(outbox.familyId, f.familyId));
     }
     // The confirmation's named notice is exactly what changed givers receive.

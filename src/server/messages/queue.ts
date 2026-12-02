@@ -8,6 +8,8 @@ export type Message = {
   language: Language;
   dedupeKey?: string;
   createdAt?: Date;
+  /** Held back until then; it is also the time the notice shows as sent, so the real moment stays private. */
+  deliverAfter?: Date;
   push?: boolean;
 } & (
   | {template: Exclude<Template, "pin-reset-request">}
@@ -28,7 +30,8 @@ export async function enqueueMessages(tx: FamilyTransaction, messages: Message[]
     template: message.template,
     requesterName: message.template === "pin-reset-request" ? message.requesterName : null,
     dedupeKey: message.dedupeKey,
-    createdAt: message.createdAt,
+    createdAt: message.createdAt ?? message.deliverAfter,
+    deliverAfter: message.deliverAfter,
     status: message.push === false ? "skipped" as const : isPushProduction() ? "pending" as const : "captured" as const,
   })));
   // Only messages with dedupe keys need the conflict target, which requires SELECT privileges.

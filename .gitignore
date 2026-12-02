@@ -9,3 +9,4 @@ test-results/
 !.env.example
 .test-runtime/
 .scratch/
+.models/

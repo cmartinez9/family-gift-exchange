@@ -11,6 +11,7 @@ import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {openKey, settled} from "../helpers/pin-pad";
 import {startFamily} from "../helpers/start-family";
+import {askOnBoard} from "../helpers/ask-on-board";
 
 test.setTimeout(120_000);
 const database = () => connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
@@ -224,14 +225,13 @@ test("nonparticipating organizer draws, members retain schedules in both languag
     await mp.getByRole("region", {name: en.draw.detailsTitle}).evaluate((element) => element.scrollIntoView({block: "start"}));
     await capture(mp, info, "member-english-gift-day-time-and-deadline", false);
     await capture(mp, info, "member-after-draw-english-schedule");
+    // asking opens the family's questions with the recipient picked; a second question goes the same way
     for (const question of ["Would you like blue mittens?", "Would you like green mittens?"]) {
-      await mp.getByRole("button", {name: `Ask ${recipient} a question`, exact: true}).click();
-      await expect(mp.getByRole("dialog")).toBeVisible();
-      await mp.getByLabel("Your anonymous question").fill(question);
-      await mp.getByRole("button", {name: "Send my question", exact: true}).click();
-      // The quoted card appears after the asynchronous send completes.
-      await expect(mp.getByText(`“${question}”`, {exact: true})).toBeVisible({timeout: 30_000});
-      await expect(mp.getByRole("dialog")).toBeHidden();
+      await askOnBoard(mp, "en", recipient, {text: question});
+      await expect(mp.locator("[data-question]").filter({hasText: question})).toContainText(en.questions.mine);
+      // the board's back row returns to your person, where asking started
+      await mp.getByRole("link", {name: /^Back to/}).first().click();
+      await expect(mp.getByRole("heading", {level: 1})).toContainText(recipient);
     }
     await capture(mp, info, "second-anonymous-question-sent");
     await mp.goto(`/es/exchanges/${family.exchangeId}`);
@@ -449,7 +449,7 @@ test("a failed reveal can retry and an already-open recipient updates after thei
     await refreshed;
     await expect(page.getByText("Blue winter scarf", {exact: true})).toBeVisible();
     await expect(empty).toHaveCount(0);
-    await expect(page.getByRole("button", {name: `Ask ${recipient} a question`, exact: true})).toBeVisible();
+    await expect(page.getByRole("link", {name: `Ask ${recipient} a question`, exact: true})).toBeVisible();
     await expect(page.getByRole("heading", {level: 1})).toHaveText(`You’re giving to ${recipient}`);
     await capture(page, info, "recipient-list-refreshes-after-owner-adds-scarf");
   } finally { await owner.close(); await db.close(); await cleanup(family.familyId); }

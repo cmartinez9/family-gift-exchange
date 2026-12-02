@@ -12,6 +12,7 @@ const server = vi.hoisted(() => ({
   getClosedSeason: vi.fn(), getListExchangeCard: vi.fn(), listFamilyWishlists: vi.fn(), listNotifications: vi.fn(),
   myPerson: vi.fn(), unansweredQuestionCount: vi.fn(), waitingPinResets: vi.fn(), unsentKeys: vi.fn(),
   setupState: vi.fn(), closeSetup: vi.fn(),
+  questionSummary: vi.fn(), waitingOnHelpedLists: vi.fn(),
 }));
 vi.mock("@/server/auth/home-screen", () => ({setupState: server.setupState, closeSetup: server.closeSetup}));
 vi.mock("@/components/home-screen/actions", () => ({hideSetup: vi.fn(), rememberAdded: vi.fn(), rememberIconSignIn: vi.fn()}));
@@ -26,6 +27,10 @@ vi.mock("@/server/lists", () => ({
 }));
 vi.mock("@/server/lists/claims", () => ({getGettingList: async () => []}));
 vi.mock("@/server/messages/inbox", () => ({listNotifications: server.listNotifications}));
+vi.mock("@/server/messages/delivery", () => ({schedulePushDelivery: vi.fn()}));
+vi.mock("@/server/lists/questions", () => ({
+  questionSummary: server.questionSummary, waitingOnHelpedLists: server.waitingOnHelpedLists,
+}));
 vi.mock("next-intl/server", async () => {
   const {createFormatter, createTranslator} = await import("next-intl");
   return {
@@ -58,6 +63,8 @@ beforeEach(() => {
   // Home's "Finish setting up" card is put away unless a test opens it
   server.setupState.mockResolvedValue({closed: true, sizes: false, said: false, iconSignIn: false});
   server.closeSetup.mockReset();
+  server.questionSummary.mockResolvedValue({total: 0, newAnswers: 0, waitingForYou: 0, perPerson: new Map()});
+  server.waitingOnHelpedLists.mockResolvedValue(new Map());
 });
 
 const open = {closed: false, sizes: false, said: false, iconSignIn: false};
@@ -197,4 +204,25 @@ it("leads the organizer back to Send keys while drawn keys are still unsent, aft
   const reset = await home({...viewer, isOrganizer: true});
   expect(reset).toContain('href="/family/keys#member-relative"');
   expect(reset).not.toContain(en.homeScreen.keysLead);
+});
+
+it("opens the family's questions from the gold card when someone asked about your list, with or without an exchange", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.questionSummary.mockResolvedValue({total: 3, newAnswers: 0, waitingForYou: 2, perPerson: new Map()});
+  server.listNotifications.mockResolvedValue([notice("budget-changed")]);
+  const markup = await home();
+  expect(markup).toContain(en.homeScreen.questionTitle);
+  expect(markup).toContain("You have 2 questions about your list. Nobody sees who asked.");
+  expect(markup).toContain('href="/lists/questions"');
+  expect(markup).not.toContain("?answer=1");
+  expect(markup).not.toContain('href="/notifications"');
+});
+
+it("says how many questions wait on the list of someone you help", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.listFamilyWishlists.mockResolvedValue([
+    {id: "member", name: "Rowan", itemCount: 1, helperId: null}, {id: "child", name: "Beto", itemCount: 2, helperId: "member"},
+  ]);
+  server.waitingOnHelpedLists.mockResolvedValue(new Map([["child", 1]]));
+  expect(await home()).toContain("2 things · 1 question to answer");
 });

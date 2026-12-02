@@ -133,6 +133,14 @@ it.each([false, true])("recovers a reveal after a transport rejection (seen: %s)
   expect(container.querySelector('a[href^="/lists/"]')?.getAttribute("href")).toBe(`/lists/${secondAlexId}`);
 });
 
+it("sends asking in a real exchange to the family's questions, with the person picked", async () => {
+  await act(async () => root.render(page("en", true)));
+  const ask = [...container.querySelectorAll("a")].find((element) => element.textContent?.includes("Ask Alex"));
+  expect(ask?.getAttribute("href")).toBe(`/lists/questions?ask=${secondAlexId}`);
+  expect(container.textContent).toContain(en.questions.anonymous);
+  expect(container.querySelector("dialog")).toBeNull();
+});
+
 it("keeps Ask open when reopened after a successful question", async () => {
   const animations: Array<{onfinish: (() => void) | null}> = [];
   vi.spyOn(Element.prototype, "animate").mockImplementation(() => {
@@ -141,7 +149,9 @@ it("keeps Ask open when reopened after a successful question", async () => {
     return animation as unknown as Animation;
   });
   memberAction.mockResolvedValue({feedback: "Question sent"});
-  await act(async () => root.render(page("en", true)));
+  // asking your person privately is practice only now
+  await act(async () => root.render(page("en", true, true,
+    {id: secondAlexId, name: "Alex", list: {items: [scarf], sizes: "Tops L", about: []}, nudged: false})));
   const ask = [...container.querySelectorAll("button")].find((element) => element.textContent?.includes("Ask Alex"))!;
   await act(async () => ask.click());
   await act(async () => button(en.draw.person.suggestions.size).click());
@@ -159,7 +169,7 @@ it("keeps Ask open when reopened after a successful question", async () => {
 
 it("sends a tapped question idea as the idea, and edited words as written", async () => {
   memberAction.mockResolvedValue({});
-  await act(async () => root.render(page("es", true, false,
+  await act(async () => root.render(page("es", true, true,
     {id: secondAlexId, name: "Elena", list: {items: [scarf], sizes: null, about: []}, nudged: false})));
   const ask = [...container.querySelectorAll("button")].find((element) => element.textContent?.includes("Hazle una pregunta a Elena"))!;
   await act(async () => ask.click());

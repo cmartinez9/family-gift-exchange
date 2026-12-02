@@ -1,4 +1,6 @@
 import "server-only";
+import {send} from "@vercel/queue";
+import {randomInt} from "node:crypto";
 import {and, eq, inArray, isNull} from "drizzle-orm";
 import {organizerContacts} from "../auth/account";
 import {withFamily} from "../db/client";
@@ -74,15 +76,46 @@ export const drawEvents = {
   questionAnswered: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "question-answered", tx),
 };
 
-function notifyPerson(event: PersonEvent, template: "claimed-item-changed" | "question-asked" | "question-answered", tx: FamilyTransaction) {
-  return record(event.familyId, tx, async (transaction) => {
-    const recipients = await transaction.select({personId: people.id, language: people.language}).from(people)
-      .where(and(eq(people.familyId, event.familyId), eq(people.id, event.personId), isNull(people.removedAt)));
-    await enqueueMessages(transaction, recipients.map((recipient): Message => ({
-      ...recipient, familyId: event.familyId, template,
-    })));
-  });
+type PersonTemplate = "claimed-item-changed" | "question-asked" | "question-answered" | "list-question-asked" | "list-question-answered";
+
+async function notifyPerson(event: PersonEvent, template: PersonTemplate, tx: FamilyTransaction, deliverAfter?: Date) {
+  const recipients = await tx.select({personId: people.id, language: people.language}).from(people)
+    .where(and(eq(people.familyId, event.familyId), eq(people.id, event.personId), isNull(people.removedAt)));
+  await enqueueMessages(tx, recipients.map((recipient): Message => ({
+    ...recipient, familyId: event.familyId, template, deliverAfter,
+  })));
+  if (deliverAfter) {
+    if (recipients.length && process.env.VERCEL) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          send("list-question-notices", {familyId: event.familyId}, {
+            delaySeconds: Math.max(0, Math.ceil((deliverAfter.getTime() - Date.now()) / 1000)),
+          }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("Question notice queue publish timed out")), 3000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  } else schedulePushDelivery(event.familyId);
 }
+
+/** A random 5–15 minute hold before a notice is due, so its timing obscures who was using the app. */
+export function questionNoticeDelay() {
+  return randomInt(5, 16) * 60_000;
+}
+
+/** Questions on lists. Neither notice names anyone or quotes the question. */
+export const questionEvents = {
+  /** Once due, the in-app notice shows and a delayed Vercel Queue callback delivers the phone notice, normally within a minute. */
+  asked: (event: PersonEvent, tx: FamilyTransaction, delay = questionNoticeDelay()) =>
+    notifyPerson(event, "list-question-asked", tx, new Date(Date.now() + delay)),
+  /** To the asker, once the answer can be read in both languages. */
+  answered: (event: PersonEvent, tx: FamilyTransaction) => notifyPerson(event, "list-question-answered", tx),
+};
 
 export const listEvents = {
   budgetChanged: (event: ExchangeEvent, tx?: FamilyTransaction) => notifyExchange(event, "budget-changed", tx),

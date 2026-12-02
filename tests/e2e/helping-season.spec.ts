@@ -17,6 +17,7 @@ import {passEarlyClose} from "../helpers/close-season";
 import {settled} from "../helpers/pin-pad";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
+import {askOnBoard} from "../helpers/ask-on-board";
 
 // The helping, notices, family-chat and end-of-season screens at 390 by 844, in English and Spanish,
 // at the largest text size and with reduced motion. E2E_EVIDENCE_DIR overrides test-results/design/.
@@ -442,7 +443,8 @@ function closingEvidence(label: string, state: unknown) {
 
 for (const status of ["setup", "open"] as const) {
   test(`clears pre-draw ${status} and legacy marks after drawing while retaining lists and another family's checklist`, async ({browser}) => {
-    test.setTimeout(90_000);
+    // the question now goes through the family's questions and its check step
+    test.setTimeout(180_000);
     const f = await family(browser);
     const foreign = await family(browser);
     const database = connectDatabase((process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL)!);
@@ -495,13 +497,11 @@ for (const status of ["setup", "open"] as const) {
       await buyer.getByRole("button", {name: en.draw.person.revealTap, exact: true}).tap();
       await buyer.getByRole("button", {name: /^See .+’s page$/}).click();
       await expect(buyer.getByRole("heading", {level: 1, name: /^You’re giving to /})).toBeVisible();
-      await buyer.getByRole("button", {name: /^Ask .+ (a question|for ideas)$/}).first().click();
-      await buyer.getByLabel("Your anonymous question").fill("Any favorite winter colors?");
-      await buyer.getByRole("button", {name: en.draw.askButton, exact: true}).click();
-      await expect(buyer.getByText(en.draw.person.sentHint, {exact: true})).toBeVisible();
+      const giving = (await buyer.getByRole("heading", {level: 1}).innerText()).replace(/^You’re giving to\s+/, "").trim();
+      await askOnBoard(buyer, "en", giving, {text: "Any favorite winter colors?"});
       const beforeCounts = (await database.db.execute(sql`SELECT
         (SELECT count(*)::int FROM assignments WHERE family_id = ${f.familyId}::uuid) AS assignments,
-        (SELECT count(*)::int FROM questions WHERE family_id = ${f.familyId}::uuid) AS questions`)).rows;
+        (SELECT count(*)::int FROM list_questions WHERE family_id = ${f.familyId}::uuid) AS questions`)).rows;
       expect(beforeCounts).toEqual([{assignments: 6, questions: 1}]);
       await (await prepareClosingSheet(organizer, f.exchangeId)).click();
       await expect(organizer.getByRole("heading", {name: en.season.wrapTitle, exact: true})).toBeVisible();
@@ -513,7 +513,7 @@ for (const status of ["setup", "open"] as const) {
       expect(closed).toMatchObject({status: "closed", seal: drawn.seal, budgetAmount: drawn.budgetAmount, giftDay: drawn.giftDay});
       const afterCounts = (await database.db.execute(sql`SELECT
         (SELECT count(*)::int FROM assignments WHERE family_id = ${f.familyId}::uuid) AS assignments,
-        (SELECT count(*)::int FROM questions WHERE family_id = ${f.familyId}::uuid) AS questions`)).rows;
+        (SELECT count(*)::int FROM list_questions WHERE family_id = ${f.familyId}::uuid) AS questions`)).rows;
       expect(afterCounts).toEqual([{assignments: 0, questions: 0}]);
       closingEvidence(`pre-draw-${status}-persisted-state`, {initialClaims, remaining, retainedItemTitles: savedItems.map(({title}) => title),
         foreignBefore: savedForeign, foreignAfter: await foreignRows(), beforeCounts, afterCounts, drawn, closed});

@@ -1,5 +1,5 @@
 import {and, desc, eq, inArray, ne, sql} from "drizzle-orm";
-import {audit, claims, exchanges, keepApart, participants, people} from "../db/schema";
+import {audit, claims, exchanges, keepApart, listQuestions, participants, people} from "../db/schema";
 import type {FamilyTransaction} from "../db/database";
 import {
   authorizeSubject, DrawError, lockOrganizer, requireOrganizer, withDrawFamily, type DrawViewer,
@@ -78,6 +78,8 @@ export async function closeExchange(
     await tx.delete(questions).where(and(eq(questions.familyId, familyId), eq(questions.exchangeId, exchange.id)));
     const cleared = await tx.delete(claims).where(eq(claims.familyId, familyId))
       .returning({personId: claims.claimerId});
+    // Questions on lists last the year: closing the season clears every one, and every answer, in the family.
+    await tx.delete(listQuestions).where(eq(listQuestions.familyId, familyId));
     await tx.delete(drawRuleSnapshots).where(and(
       eq(drawRuleSnapshots.familyId, familyId), eq(drawRuleSnapshots.exchangeId, exchange.id),
     ));
