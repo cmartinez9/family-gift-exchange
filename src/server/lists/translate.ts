@@ -51,8 +51,10 @@ export function tidy(text: string, language: QuestionLanguage, kind: TextKind) {
   return result;
 }
 
-/** A model that loses its way repeats itself or returns far more or far less than it was given. */
+/** Reject known offensive corruption as well as repetition and implausible output sizes. */
 export function looksUsable(source: string, output: string) {
+  // Opus-MT can turn the Spanish color in "Café, negro." into an English racial slur.
+  if (/\bnigg(?:a|er)s?\b/i.test(output)) return false;
   const words = output.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
   if (!words.length || output.length > 600) return false;
   let run = 1;

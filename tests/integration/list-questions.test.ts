@@ -347,18 +347,22 @@ it("rolls back a stalled queue publish and releases the family lock before the p
   }
 });
 
-it("keeps an answer that cannot be translated yet sealed, shows it as waiting, and posts it on retry", async () => {
+it.each([
+  {reason: "unavailable model", translator: broken},
+  {reason: "corrupted translation", translator: async () => "Coffee, nigga."},
+])("keeps an answer that cannot be translated yet sealed, shows it as waiting, and posts it on retry ($reason)", async ({translator}) => {
   const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
   expect(await listAskedQuestions(viewers.tomas, "en")).toMatchObject([{id: asked.id, answer: null, canTakeBack: true}]);
-  expect(await answerListQuestion(viewers.elena, asked.id, "Café, negro.", "es", broken)).toEqual({pending: true});
+  expect(await answerListQuestion(viewers.elena, asked.id, "Café, negro.", "es", translator)).toEqual({pending: true});
   const [row] = await rows();
   expect(row).toMatchObject({answerEn: null, answerEs: null, answerState: "translating"});
   expect(row.answerPending!.toString("latin1")).not.toContain("negro");
   const tomasSees = async () => (await getQuestionBoard(viewers.tomas, "en")).people[0].questions[0];
   expect(await tomasSees()).toMatchObject({answer: null});
   expect((await getQuestionBoard(viewers.elena, "es")).own.waiting).toMatchObject([{waitingAnswer: true, answer: null}]);
-  // still waiting while the model is down; the asker can no longer take it back
-  expect(await retryWaitingAnswers(familyId, broken)).toBe(0);
+  // Still waiting while translation is unavailable or unusable; the asker can no longer take it back.
+  expect(await retryWaitingAnswers(familyId, translator)).toBe(0);
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toEqual([]);
   await expect(takeBackListQuestion(viewers.tomas, asked.id)).rejects.toMatchObject({code: "answered"});
   expect(await listAskedQuestions(viewers.tomas, "en")).toMatchObject([{id: asked.id, answer: null, canTakeBack: false}]);
 

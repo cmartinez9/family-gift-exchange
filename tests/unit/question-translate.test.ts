@@ -58,6 +58,28 @@ it("gives up rather than storing anything when the model fails, stalls or return
     .rejects.toEqual(new TranslationUnavailable("unusable"));
 });
 
+it.each(["nigga", "nigger", "NIGGAS", "NIGGERS"])("rejects the model's corrupted coffee translation (%s) before a return pass", async (word) => {
+  const translator = vi.fn<Translator>().mockResolvedValue(`Coffee, ${word}.`);
+  await expect(rewrite("Café, negro.", "es", "answer", {translator}))
+    .rejects.toEqual(new TranslationUnavailable("unusable"));
+  expect(translator).toHaveBeenCalledTimes(1);
+});
+
+it("also rejects a corrupted return pass while allowing the Spanish color word", async () => {
+  const translator = vi.fn<Translator>().mockResolvedValueOnce("Café negro.").mockResolvedValueOnce("Coffee, nigga.");
+  await expect(rewrite("Black coffee.", "en", "answer", {translator}))
+    .rejects.toEqual(new TranslationUnavailable("unusable"));
+  expect(translator).toHaveBeenCalledTimes(2);
+  await expect(rewrite("Café, negro.", "es", "answer", {translator: fakeTranslate}))
+    .resolves.toEqual({en: "Coffee, black", es: "Café, negro"});
+});
+
+// Development-only regression: download the pinned models and opt in with E2E_REAL_TRANSLATION=1.
+it.skipIf(process.env.E2E_REAL_TRANSLATION !== "1")("rejects the pinned model's corrupted black-coffee answer", async () => {
+  await expect(rewrite("Café, negro.", "es", "answer"))
+    .rejects.toEqual(new TranslationUnavailable("unusable"));
+}, 30_000);
+
 it("never uses the stand-in translator on a deployment", async () => {
   vi.stubEnv("FGE_TRANSLATION", "fake");
   expect(await rewrite("Coffee or tea in the morning?", "en", "question")).toEqual({
