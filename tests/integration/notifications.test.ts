@@ -1,6 +1,7 @@
 import {createECDH, randomBytes, randomUUID} from "node:crypto";
 import {eq, sql} from "drizzle-orm";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
+import {generateVAPIDKeys} from "web-push";
 import {sessions} from "../../src/server/auth/schema";
 import {withFamily} from "../../src/server/db/client";
 import {claims, exchanges, families, items, outbox, participants, people} from "../../src/server/db/schema";
@@ -11,7 +12,7 @@ import {notify, sendMessage} from "../../src/server/messages";
 import {deliverPendingPushForFamily} from "../../src/server/messages/delivery";
 import {listCapturedMessages} from "../../src/server/messages/dev-outbox";
 import {getUnreadCount, listNotifications, markNotificationRead} from "../../src/server/messages/inbox";
-import type {PushSender} from "../../src/server/messages/push";
+import {createPushSender, type PushSender} from "../../src/server/messages/push";
 import {runDailyReminders} from "../../src/server/messages/reminders";
 import {pushSubscriptions} from "../../src/server/messages/schema";
 import {hasPushSubscription, subscribePush, unsubscribePush} from "../../src/server/messages/subscriptions";
@@ -391,6 +392,40 @@ it("processes every pending push across batches and retries each transient failu
   const rows = await withFamily(familyId, (tx) => tx.select().from(outbox));
   expect(rows).toHaveLength(12);
   expect(rows.every((row) => row.status === "sent" && row.pushAttempts === 2)).toBe(true);
+});
+
+it.each([429, 503, "timeout"] as const)("reports a retryable due held notice after provider failure %s across delivery batches", async (failure) => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  const owner = await signedInDevice(members[0].id);
+  await subscribePush(owner, browserSubscription());
+  const dueId = randomUUID();
+  const futureId = randomUUID();
+  await withFamily(familyId, (tx) => tx.insert(outbox).values([
+    {id: dueId, familyId, personId: owner.personId, channel: "push" as const, language: "en" as const,
+      template: "list-question-asked", status: "pending" as const,
+      createdAt: new Date(Date.now() - 60_000), deliverAfter: new Date(Date.now() - 60_000)},
+    {id: futureId, familyId, personId: owner.personId, channel: "push" as const, language: "en" as const,
+      template: "list-question-asked", status: "pending" as const, deliverAfter: new Date(Date.now() + 15 * 60_000)},
+    ...Array.from({length: 11}, () => ({familyId, personId: owner.personId, channel: "push" as const,
+      language: "en" as const, template: "budget-changed", status: "pending" as const})),
+  ]));
+  const provider = vi.fn<typeof fetch>().mockImplementationOnce(async () => {
+    if (failure === "timeout") throw new DOMException("Timed out", "TimeoutError");
+    return new Response(null, {status: failure});
+  }).mockImplementation(async () => new Response(null, {status: 201}));
+  const sender = createPushSender({subject: "https://gifts.example", ...generateVAPIDKeys()}, provider);
+
+  expect(await deliverPendingPushForFamily(familyId, sender)).toEqual({retryableHeldNotices: true});
+  expect(provider).toHaveBeenCalledTimes(12);
+  const messages = await withFamily(familyId, (tx) => tx.select().from(outbox));
+  expect(messages.find(({id}) => id === dueId)).toMatchObject({status: "pending", pushAttempts: 1});
+  expect(messages.find(({id}) => id === futureId)).toMatchObject({status: "pending", pushAttempts: 0});
+  expect(messages.filter(({template}) => template === "budget-changed").every(({status}) => status === "sent")).toBe(true);
+
+  expect(await deliverPendingPushForFamily(familyId, sender)).toEqual({retryableHeldNotices: false});
+  expect(provider).toHaveBeenCalledTimes(13);
+  const retried = await withFamily(familyId, (tx) => tx.select().from(outbox).where(eq(outbox.id, dueId)));
+  expect(retried).toMatchObject([{status: "sent", pushAttempts: 2}]);
 });
 
 it("keeps a missed reminder in the inbox and sends the current reminder with a same-day push expiry", async () => {

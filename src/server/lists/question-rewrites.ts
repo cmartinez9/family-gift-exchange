@@ -1,6 +1,6 @@
 import "server-only";
 import {randomUUID} from "node:crypto";
-import {and, asc, eq, sql} from "drizzle-orm";
+import {and, asc, eq, isNull, sql} from "drizzle-orm";
 import {lockFamily} from "../auth/access";
 import {getDatabase, withFamily} from "../db/client";
 import {listQuestions} from "../db/schema";
@@ -93,7 +93,7 @@ export async function retryWaitingAnswers(familyId: string, translator?: Transla
     const waiting = await withFamily(familyId, (tx) => tx.select({
       id: listQuestions.id, pending: listQuestions.answerPending, createdAt: sql<string>`${listQuestions.createdAt}::text`,
     }).from(listQuestions).where(and(
-      eq(listQuestions.familyId, familyId), eq(listQuestions.answerState, "translating"),
+      eq(listQuestions.familyId, familyId), eq(listQuestions.answerState, "translating"), isNull(listQuestions.removedAt),
       cursor ? sql`(${listQuestions.createdAt}, ${listQuestions.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)` : undefined,
     )).orderBy(asc(listQuestions.createdAt), asc(listQuestions.id)).limit(batchSize));
     for (const {id, pending} of waiting) {
@@ -115,7 +115,7 @@ export async function retryWaitingAnswers(familyId: string, translator?: Transla
         if (!await lockFamily(tx, familyId)) return false;
         const [row] = await tx.select().from(listQuestions).where(questionScope(familyId, id)).for("update");
         // an answer changed again since is retried on its own next time
-        if (!row || row.answerState !== "translating" || !row.answerPending?.equals(pending)) return false;
+        if (!row || row.removedAt || row.answerState !== "translating" || !row.answerPending?.equals(pending)) return false;
         await storeAnswer(tx, row, answer);
         return true;
       });

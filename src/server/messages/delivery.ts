@@ -11,13 +11,14 @@ import {pushSubscriptions} from "./schema";
 import {readTemplateContent, renderMessage, renderPrivatePush} from "./templates";
 
 export async function deliverPendingPushForFamily(familyId: string, sender?: PushSender) {
-  if (!isPushProduction()) return;
+  if (!isPushProduction()) return {retryableHeldNotices: false};
   const config = pushConfig();
   const availableSender = sender ?? (config && createPushSender(config));
-  if (!availableSender) return;
+  if (!availableSender) return {retryableHeldNotices: false};
   const send: PushSender = availableSender;
 
   let cursor: {createdAt: string; id: string} | undefined;
+  let retryableHeldNotices = false;
   const batchSize = 10;
   while (true) {
     const batch = await withFamily(familyId, async (tx) => {
@@ -27,6 +28,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
         id: outbox.id,
         createdAt: sql<string>`${outbox.createdAt}::text`,
         sentAt: outbox.sentAt,
+        deliverAfter: outbox.deliverAfter,
         personId: outbox.personId,
         language: outbox.language,
         template: outbox.template,
@@ -101,6 +103,9 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
           : "skipped";
         await tx.update(outbox).set({status, pushAttempts, sentAt})
           .where(and(eq(outbox.familyId, familyId), eq(outbox.id, message.id)));
+        if (status === "pending" && message.template === "list-question-asked" && message.deliverAfter) {
+          retryableHeldNotices = true;
+        }
       }
 
       const byRecipient = Map.groupBy(messages, (message) => message.helperId ?? message.personId);
@@ -109,7 +114,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
       }));
       return messages;
     });
-    if (batch.length < batchSize) return;
+    if (batch.length < batchSize) return {retryableHeldNotices};
     cursor = batch.at(-1);
   }
 }
@@ -117,7 +122,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
 export function schedulePushDelivery(familyId: string) {
   if (!isPushProduction() || !pushConfig()) return;
   try {
-    after(() => deliverPendingPushForFamily(familyId));
+    after(async () => { await deliverPendingPushForFamily(familyId); });
   } catch (error) {
     // Standalone domain callers do not have a Next.js request. Cron drains their queue.
     if (!(error instanceof Error) || !error.message.includes("outside a request scope")) throw error;

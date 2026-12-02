@@ -1,5 +1,5 @@
 import "server-only";
-import {createCipheriv, createDecipheriv, randomBytes, randomUUID} from "node:crypto";
+import {createCipheriv, createDecipheriv, randomBytes} from "node:crypto";
 import {and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql} from "drizzle-orm";
 import en from "../../../messages/en.json";
 import es from "../../../messages/es.json";
@@ -135,16 +135,18 @@ export async function postListQuestion(viewer: ListViewer, ownerId: string, tick
     const {current, owner} = await askableOwner(tx, viewer, ownerId);
     if (draft.familyId !== viewer.familyId || draft.sessionId !== current.sessionId || draft.actingAs !== current.actingAs
       || draft.ownerId !== owner.id || draft.expires <= Date.now()) throw new QuestionError("expired");
+    const id = draftId.toLowerCase();
+    const [existing] = await tx.select({id: listQuestions.id}).from(listQuestions).where(questionScope(viewer.familyId, id));
+    if (existing) return {id, ownerName: owner.displayName};
     const today = await tx.select({id: listQuestions.id, familyId: listQuestions.familyId, askerSealed: listQuestions.askerSealed})
       .from(listQuestions).where(and(eq(listQuestions.familyId, viewer.familyId), gte(listQuestions.createdAt, todayStart())));
     if (today.filter((row) => askedBy(row, current.actingAs)).length >= dailyQuestionLimit) throw new QuestionError("limit");
-    const id = randomUUID();
-    await tx.insert(listQuestions).values({
+    const [inserted] = await tx.insert(listQuestions).values({
       familyId: viewer.familyId, id, ownerId: owner.id,
       askerSealed: seal("asker", viewer.familyId, id, current.actingAs.toLowerCase()),
       textEn: draft.text.en, textEs: draft.text.es,
-    });
-    await questionEvents.asked({familyId: viewer.familyId, personId: owner.id}, tx);
+    }).onConflictDoNothing({target: [listQuestions.familyId, listQuestions.id]}).returning({id: listQuestions.id});
+    if (inserted) await questionEvents.asked({familyId: viewer.familyId, personId: owner.id}, tx);
     return {id, ownerName: owner.displayName};
   });
 }

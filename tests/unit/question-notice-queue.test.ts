@@ -3,7 +3,7 @@ import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import configuration from "../../vercel.json";
 import {deliverPendingPushForFamily} from "../../src/server/messages/delivery";
 
-vi.mock("../../src/server/messages/delivery", () => ({deliverPendingPushForFamily: vi.fn(async () => {})}));
+vi.mock("../../src/server/messages/delivery", () => ({deliverPendingPushForFamily: vi.fn(async () => ({retryableHeldNotices: false}))}));
 vi.mock("@vercel/queue", async (importOriginal) => {
   const sdk = await importOriginal<typeof import("@vercel/queue")>();
   const client = new sdk.QueueClient({region: "iad1", token: "test-token", deploymentId: "dpl_test"});
@@ -15,6 +15,7 @@ const trigger = configuration.functions["src/app/api/queues/list-question-notice
 
 beforeEach(async () => {
   vi.resetAllMocks();
+  vi.mocked(deliverPendingPushForFamily).mockResolvedValue({retryableHeldNotices: false});
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
   ({POST} = await import("../../src/app/api/queues/list-question-notices/route"));
 });
@@ -51,6 +52,15 @@ it("leaves a failed delivery for the queue to retry", async () => {
   const response = await POST(callback());
   expect(response.status).toBe(500);
   expect(deliverPendingPushForFamily).toHaveBeenCalledExactlyOnceWith("family-to-deliver");
+});
+
+it("does not acknowledge retryable held pushes and acknowledges the successful retry", async () => {
+  vi.mocked(deliverPendingPushForFamily).mockResolvedValueOnce({retryableHeldNotices: true});
+  expect((await POST(callback())).status).toBe(500);
+  expect(fetch).not.toHaveBeenCalled();
+  expect((await POST(callback())).status).toBe(200);
+  expect(deliverPendingPushForFamily).toHaveBeenCalledTimes(2);
+  expect(fetch).toHaveBeenCalledOnce();
 });
 
 it("rejects malformed callbacks without touching family data", async () => {

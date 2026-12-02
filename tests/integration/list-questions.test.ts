@@ -177,6 +177,19 @@ it("posts nothing when a question cannot be translated, and posts only what the 
   expect(await rows()).toMatchObject([{textEn: "EN: Is the scarf wool?", textEs: "¿ES: Is the scarf wool?"}]);
 });
 
+it("posts a sealed draft once across repeated and concurrent submissions", async () => {
+  vi.stubEnv("VERCEL", "1");
+  const checked = await checkListQuestion(viewers.tomas, ids.elena, "Coffee or tea in the morning?", "en", fakeTranslate);
+  const expected = {id: checked.draft.split(".")[0], ownerName: names.elena};
+  const posted = await Promise.all(Array.from({length: 3}, () => postListQuestion(viewers.tomas, ids.elena, checked.draft)));
+  expect(posted).toEqual([expected, expected, expected]);
+  expect(await postListQuestion(viewers.tomas, ids.elena, checked.draft)).toEqual(expected);
+  expect(await rows()).toHaveLength(1);
+  expect(await notices()).toMatchObject([{personId: ids.elena, template: "list-question-asked"}]);
+  expect(send).toHaveBeenCalledOnce();
+  await expect(postListQuestion(viewers.rosa, ids.elena, checked.draft)).rejects.toMatchObject({code: "expired"});
+});
+
 it("never lets anyone ask on a list they can edit, and helpers ask and answer as the person they act for", async () => {
   await expect(checkListQuestion(viewers.elena, ids.elena, "Is this mine?", "es", fakeTranslate)).rejects.toMatchObject({code: "own-list"});
   // Rosa keeps Beto's list, so she answers there; acting as Beto, she cannot ask on her own list either
@@ -366,6 +379,52 @@ it("lets a family edit lock its question while retry publication waits for the f
   }
 });
 
+it.each(["board", "daily"] as const)("keeps removed answers pending through the %s retry until restored", async (path) => {
+  const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  await answerListQuestion(viewers.elena, asked.id, "Coffee, black.", "en", broken);
+  const [pending] = await rows();
+  await removeListQuestion(viewers.elena, asked.id);
+  const translator = vi.fn<Translator>(fakeTranslate);
+  if (path === "board") expect(await retryWaitingAnswers(familyId, translator)).toBe(0);
+  else await retryAllWaitingAnswers(translator);
+  expect(translator).not.toHaveBeenCalled();
+  expect((await rows())[0]).toMatchObject({answerState: "translating", answerPending: pending.answerPending, answerEn: null});
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toEqual([]);
+
+  await restoreListQuestion(viewers.elena, asked.id);
+  if (path === "board") expect(await retryWaitingAnswers(familyId, translator)).toBe(1);
+  else await retryAllWaitingAnswers(translator);
+  expect((await rows())[0]).toMatchObject({answerState: "ready", answerPending: null, answerEn: "Coffee, black"});
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.tomas}]);
+});
+
+it("preserves a pending answer when the question is removed during translation", async () => {
+  const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  await answerListQuestion(viewers.elena, asked.id, "Coffee, black.", "en", broken);
+  const [pending] = await rows();
+  const translating = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const retrying = retryWaitingAnswers(familyId, async (text, from, to) => {
+    translating.resolve();
+    await finish.promise;
+    return fakeTranslate(text, from, to);
+  });
+  try {
+    await translating.promise;
+    await removeListQuestion(viewers.elena, asked.id);
+    finish.resolve();
+    expect(await retrying).toBe(0);
+    expect((await rows())[0]).toMatchObject({answerState: "translating", answerPending: pending.answerPending, answerEn: null});
+    expect((await notices()).filter(({template}) => template === "list-question-answered")).toEqual([]);
+  } finally {
+    finish.resolve();
+    await retrying;
+  }
+  await restoreListQuestion(viewers.elena, asked.id);
+  expect(await retryWaitingAnswers(familyId, fakeTranslate)).toBe(1);
+  expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.tomas}]);
+});
+
 it("lets the asker take back an unanswered question and the owner take one off with undo", async () => {
   const first = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
   const second = await ask(viewers.rosa, ids.elena, "Is the scarf wool?");
@@ -383,7 +442,10 @@ it("lets the asker take back an unanswered question and the owner take one off w
 });
 
 it("limits how many questions one person can ask in a day", async () => {
-  for (let index = 0; index < dailyQuestionLimit; index++) await ask(viewers.tomas, ids.elena, `Question number ${index}?`);
+  let last: Awaited<ReturnType<typeof ask>> | undefined;
+  for (let index = 0; index < dailyQuestionLimit; index++) last = await ask(viewers.tomas, ids.elena, `Question number ${index}?`);
+  expect(await postListQuestion(viewers.tomas, ids.elena, last!.draft)).toMatchObject({id: last!.id});
+  expect(await rows()).toHaveLength(dailyQuestionLimit);
   await expect(ask(viewers.tomas, ids.rosa, "One more?")).rejects.toMatchObject({code: "limit"});
   // someone else still can
   await ask(viewers.rosa, ids.elena, "One more?");
