@@ -64,7 +64,7 @@ function newItemKind(kind: ItemKind, editing: boolean, form: FormData): ItemKind
  * Reads a copied picture when the person asks for it. iPhone Safari shows its own Paste bubble first. Null
  * when the clipboard holds no picture, or the browser can't read it or the person declines.
  */
-async function copiedPicture() {
+export async function copiedPicture() {
   try {
     for (const item of await navigator.clipboard.read()) {
       const type = item.types.find((entry) => entry.startsWith("image/"));

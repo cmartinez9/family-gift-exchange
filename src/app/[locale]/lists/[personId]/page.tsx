@@ -5,6 +5,7 @@ import {KnitIn} from "@/components/ui/motion/knit-in";
 import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
 import {getListExchangeCard} from "@/server/lists";
+import {isListId} from "@/server/lists/access";
 import {getListRecipient} from "@/server/lists/my-person";
 import {FlashToast} from "../controls";
 import {loadWishlist} from "../data";
@@ -17,10 +18,10 @@ import {ProfileSummary} from "./profile-summary";
 
 export default async function PersonListPage({params, searchParams}: {
   params: Promise<{personId: string}>;
-  searchParams: Promise<{done?: string}>;
+  searchParams: Promise<{done?: string; copy?: string}>;
 }) {
   const viewer = await requireViewer();
-  const [{personId}, {done}] = await Promise.all([params, searchParams]);
+  const [{personId}, {done, copy}] = await Promise.all([params, searchParams]);
   const [list, exchange, t, ui, locale] = await Promise.all([
     loadWishlist(viewer, personId), getListExchangeCard(viewer), getTranslations("lists"), getTranslations("ui"), getLocale(),
   ]);
@@ -40,8 +41,13 @@ export default async function PersonListPage({params, searchParams}: {
 
   const recipientId = await getListRecipient(viewer, exchange?.id);
   const budget = recipientId === list.owner.id ? exchange?.budgetAmount ?? null : null;
+  const addsTo = list.addsTo ?? {id: viewer.actingAs, name: null};
+  // Back from "Add to my list too": the toast says where it went, and Undo takes the new copy off again.
+  const copied = done === "copied" && copy && isListId(copy);
   return (
     <Screen back="/lists" name={t("namedList", {name: list.owner.name})}>
+      <FlashToast message={copied ? addsTo.name ? t("copy.addedFor", {name: addsTo.name}) : t("added") : null}
+        undo={copied ? {ownerId: addsTo.id, itemId: copy} : undefined} />
       <BackRow href="/lists" parent={t("familyLists")} backLabel={ui("back")} />
       <div className="flex items-center gap-4 px-edge pt-4 text-snow-white max-[299px]:flex-col max-[299px]:items-start max-[299px]:gap-3">
         <Avatar name={list.owner.name} on="ground" size={56} />
@@ -54,7 +60,8 @@ export default async function PersonListPage({params, searchParams}: {
           : (
             <KnitIn as="ul" className="flex flex-col gap-card-gap">
               {items.map((item) => (
-                <li key={item.id}><ClaimItem actingAs={viewer.actingAs} item={item} budget={budget} canClaim={list.canClaim} /></li>
+                <li key={item.id}><ClaimItem actingAs={viewer.actingAs} ownerId={list.owner.id} item={item} budget={budget}
+                  canClaim={list.canClaim} addsTo={addsTo} /></li>
               ))}
             </KnitIn>
           )}

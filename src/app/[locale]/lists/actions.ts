@@ -8,7 +8,7 @@ import {requireViewer} from "@/server/auth";
 import {clearStaleBorrowedSession} from "@/server/auth/request";
 import {withFamily} from "@/server/db/client";
 import {
-  addListItem, editListItem, ListError, moveListItem, refreshListItem, removeListItem, saveAboutField,
+  addListItem, copyListItem, editListItem, ListError, moveListItem, refreshListItem, removeListItem, saveAboutField,
   saveListSize, saveNoClothes, setExchangeBudget,
 } from "@/server/lists";
 import {requireListEditor} from "@/server/lists/access";
@@ -87,6 +87,29 @@ export async function saveItem(
     return {status: "saved"};
   }
   return returnToList(ownerId, itemId ? "saved" : "added");
+}
+
+/**
+ * "Add to my list too", once checked in its form: a copy of someone else's thing on the list you act for.
+ * Back on their list the card says it is on your list too, and the toast offers Undo, which takes the new
+ * copy off (removeItem). An earlier copy of the same thing is kept as it is, with no toast.
+ */
+export async function copyItem(actingAs: string, itemId: string, _previous: FormState, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer();
+  let copied: Awaited<ReturnType<typeof copyListItem>>;
+  try {
+    if (viewer.actingAs !== actingAs) throw new ListError("forbidden");
+    copied = await copyListItem(viewer, itemId, {
+      title: stringField(form, "title"), note: stringField(form, "note"), price: stringField(form, "price"),
+      upload: await uploadedPhoto(form),
+    }, {later: after});
+  } catch (error) {
+    return {error: feedback(error)};
+  }
+  const locale = await getLocale();
+  await refreshLists();
+  const list = `/${locale}/lists/${copied.sourceOwnerId.toLowerCase()}`;
+  redirect(copied.created ? `${list}?done=copied&copy=${copied.item.id}` : list);
 }
 
 async function refreshLists() {

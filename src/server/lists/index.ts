@@ -1,6 +1,7 @@
 import "server-only";
-import {and, asc, count, eq, isNull} from "drizzle-orm";
+import {and, asc, count, eq, inArray, isNull, or} from "drizzle-orm";
 import {withFamily} from "../db/client";
+import type {FamilyTransaction} from "../db/database";
 import {aboutMe, items, people, sizes} from "../db/schema";
 import {hidesClaims, requireListActor, requireListPerson, type ListViewer} from "./access";
 import {listClaimMarks, type ClaimMark} from "./claims";
@@ -10,7 +11,7 @@ import {isListReady, isSizeKind} from "./validation";
 
 export {ListError} from "./access";
 export {getClosedSeason, getListExchangeCard, setExchangeBudget} from "./budget";
-export {addListItem, editListItem, fillLinkPreview, getListPhoto, moveListItem, refreshListItem, removeListItem} from "./items";
+export {addListItem, copyListItem, editListItem, fillLinkPreview, getListPhoto, moveListItem, refreshListItem, removeListItem} from "./items";
 export type {ListEvents} from "./list-events";
 export {saveAboutField, saveListSize, saveNoClothes} from "./profile";
 
@@ -42,7 +43,24 @@ export async function listFamilyWishlists(viewer: ListViewer) {
   });
 }
 
-type ItemView = ReturnType<typeof projectItem> & {claim?: ClaimMark};
+type ItemView = ReturnType<typeof projectItem> & {claim?: ClaimMark; onMyList?: true};
+
+/**
+ * Which of someone else's things the person you act for already has: a copy of it, or a thing with the
+ * same store link. Read only from that person's own list, so nothing on the other list changes.
+ */
+async function alreadyOnList(tx: FamilyTransaction, familyId: string, actingAs: string, entries: {id: string; url: string | null}[]) {
+  const urls = [...new Set(entries.flatMap(({url}) => url ? [url] : []))];
+  if (!entries.length) return {ids: new Set<string>(), urls: new Set<string>()};
+  const rows = await tx.select({copiedFrom: items.copiedFromItemId, url: items.url}).from(items).where(and(
+    listItemsScope(familyId, actingAs),
+    or(inArray(items.copiedFromItemId, entries.map(({id}) => id)), ...(urls.length ? [inArray(items.url, urls)] : [])),
+  ));
+  return {
+    ids: new Set(rows.flatMap(({copiedFrom}) => copiedFrom ? [copiedFrom] : [])),
+    urls: new Set(rows.flatMap(({url}) => url ? [url] : [])),
+  };
+}
 
 export async function getWishlist(viewer: ListViewer, ownerId: string) {
   return withFamily(viewer.familyId, async (tx) => {
@@ -59,9 +77,17 @@ export async function getWishlist(viewer: ListViewer, ownerId: string) {
       .orderBy(asc(items.position), asc(items.id));
     const showClaims = !hidesClaims(current, owner.id);
     const marks = showClaims ? await listClaimMarks(tx, current, owner.id) : undefined;
+    const canEdit = owner.id === viewer.actingAs;
+    const mine = canEdit ? undefined : await alreadyOnList(tx, viewer.familyId, current.actingAs, entries);
+    // While helping, things are added to the helped person's list, and the words name them.
+    const [helped] = !canEdit && current.actingAs !== current.personId
+      ? await tx.select({id: people.id, displayName: people.displayName}).from(people)
+        .where(and(eq(people.familyId, viewer.familyId), eq(people.id, current.actingAs)))
+      : [];
     return {
       owner: {id: owner.id, name: owner.displayName, noClothes: owner.noClothes},
-      canEdit: owner.id === viewer.actingAs,
+      canEdit,
+      addsTo: helped ? {id: helped.id, name: helped.displayName} : canEdit ? undefined : {id: current.actingAs, name: null},
       canClaim: showClaims,
       ready: isListReady(entries.length, owner.noClothes, new Set(sizesGiven.map(({kind}) => kind))),
       sizes: sizesGiven,
@@ -69,7 +95,8 @@ export async function getWishlist(viewer: ListViewer, ownerId: string) {
       items: entries.map((item): ItemView => {
         const claim = marks?.get(item.id);
         const projection = projectItem(item);
-        return claim ? {...projection, claim} : projection;
+        const onMyList = mine && (mine.ids.has(item.id) || (item.url !== null && mine.urls.has(item.url)));
+        return {...projection, ...(claim && {claim}), ...(onMyList && {onMyList: true as const})};
       }),
     };
   });
