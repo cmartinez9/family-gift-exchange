@@ -28,6 +28,8 @@ export async function askOnBoard(page: Page, locale: Locale, name: string, quest
   const shown = (await check.locator("[data-question-check]").innerText()).trim();
   await check.getByRole("button", {name: m.questions.post, exact: true}).click();
   await expect(page.getByText(m.questions.posted.replace("{name}", name), {exact: true})).toBeVisible({timeout: 30_000});
+  // The toast's timer can fire before the closing animation finishes; the next ask needs a closed sheet.
+  await expect(sheet).toBeHidden();
   return shown;
 }
 

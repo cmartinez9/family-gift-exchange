@@ -73,11 +73,21 @@ test("all-year board: anyone can ask, a third family member sees it anonymously,
     await asker.goto("/en/lists");
     await asker.getByRole("link").filter({hasText: en.questions.familyRow}).click();
     await expect(asker).toHaveURL(/\/en\/lists\/questions$/);
+    // A slow animation must finish before the next ask reuses the same sheet, even if the toast is already visible.
+    await asker.evaluate(() => {
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        const animation = animate.call(this, keyframes, options);
+        animation.updatePlaybackRate(0.1);
+        return animation;
+      };
+    });
     await asker.getByRole("button", {name: en.questions.ask, exact: true}).click();
     const choices = asker.getByRole("dialog", {name: en.questions.askTitle});
     await expect(choices.getByRole("radio", {name: "Rosa", exact: true})).toHaveCount(0);
     await expect(choices.getByRole("radio", {name: "Beto", exact: true})).toHaveCount(0);
     await askOnBoard(asker, "en", "Elena", {idea: "size"});
+    expect(await asker.locator("dialog").evaluate(dialog => (dialog as HTMLDialogElement).open)).toBe(false);
     await askOnBoard(asker, "en", "Elena", {idea: "color"});
     await reader.goto("/en/lists/questions");
     await expect(reader.locator("[data-question]")).toHaveCount(2);
