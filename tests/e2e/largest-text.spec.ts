@@ -181,7 +181,7 @@ async function undoRemoval(page: Page, t: Messages, title: string) {
 }
 
 async function openInstall(page: Page, t: Messages, phone: "iphone" | "android") {
-  await page.getByRole("button", {name: t.homeScreen.installButton, exact: true}).click();
+  await page.getByRole("button", {name: t.homeScreen.setupHomeButton, exact: true}).click();
   const title = phone === "iphone" ? t.homeScreenGuide.iphoneTitle : t.homeScreenGuide.androidTitle;
   if (!await page.getByRole("dialog", {name: title, exact: true}).count()) {
     await page.getByRole("button", {name: phone === "iphone" ? t.homeScreenGuide.haveIphone : t.homeScreenGuide.haveAndroid, exact: true}).click();
@@ -223,7 +223,9 @@ const screens: Screen[] = [
   {name: "home", who: "Christian", path: () => "/"},
   {name: "home-member", who: "Rosa", path: () => "/"},
   {name: "home-install", who: "Christian", path: (f) => f.installHome(), then: async (page, t) => {
-    await expect(page.getByRole("heading", {name: t.homeScreen.installTitle, exact: true})).toBeVisible();
+    // list and sizes are done, so the home-screen row carries the card's one button
+    await expect(page.getByRole("heading", {name: t.homeScreen.setupTitle, exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: t.homeScreen.setupHomeButton, exact: true})).toBeVisible();
   }},
   {name: "home-install-iphone", who: "Christian", path: (f) => f.installHome(), then: async (page, t) => {
     await openInstall(page, t, "iphone");

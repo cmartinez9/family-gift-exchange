@@ -740,7 +740,7 @@ test("helping someone, notices, the family chat and the end of the season match 
     await sheet.getByRole("button", {name: /^I have an (iPhone|Android phone)$/}).click();
     await expect(sheet.getByRole("heading", {name: ownPhone === "On your iPhone" ? "On your Android phone" : "On your iPhone"})).toBeVisible();
     await shot(rosa, "f3-3_2-home-screen-steps-other-phone");
-    await sheet.getByRole("button", {name: "Got it"}).click();
+    await sheet.getByRole("button", {name: "Not now"}).click();
     await expect(sheet).toBeHidden();
     await rosa.getByRole("button", {name: "Mark as read"}).first().click();
     await expect(rosa.locator('[data-notice="unread"]')).toHaveCount(1);

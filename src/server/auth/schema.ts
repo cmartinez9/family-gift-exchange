@@ -25,6 +25,11 @@ export const sessions = pgTable("sessions", {
    * A later draw must not restore access; see tests/integration/borrowed-phone.test.ts.
    */
   personHiddenAt: instant("person_hidden_at"),
+  /**
+   * Set once this session signs in or comes back from the home-screen icon. Read only through
+   * `hasHomeScreenSignIn`, to stop asking someone to put the app on their home screen; shown nowhere.
+   */
+  standalone: boolean("standalone").default(false).notNull(),
 }, (table) => [
   primaryKey({columns: [table.familyId, table.id]}),
   index("sessions_person_idx").on(table.familyId, table.personId),

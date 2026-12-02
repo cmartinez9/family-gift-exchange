@@ -105,6 +105,9 @@ test("a sitting-out buyer loses marks with notice, the sitting-out closer is tol
     await expect(owner.getByRole("article", {name: "Birthday puzzle", exact: true})).toBeVisible();
     await buyer.goto("/en");
     await expect(buyer.locator("[data-season='closed']")).toBeVisible();
+    // Unfinished setup takes priority over notices until it is completed or hidden.
+    await expect(buyer.getByRole("heading", {name: en.homeScreen.setupTitle, exact: true})).toBeVisible();
+    await buyer.getByRole("button", {name: en.homeScreen.setupHide, exact: true}).click();
     await expect(buyer.getByText(es.notify.templates["claimed-item-changed"].title, {exact: true})).toBeVisible();
     await capture(buyer, "post-close-claim-change-home");
     await test.info().attach("close-notice-routing", {body: JSON.stringify(notices.map(({personId, language}) => ({

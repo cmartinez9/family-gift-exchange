@@ -12,5 +12,5 @@ export async function generateMetadata() {
 export default async function WelcomeHomeScreenPage(props: WelcomeProps = {}) {
   const viewer = await requireWelcomeViewer(props);
   if (viewer.borrowed) redirect(`/${await getLocale()}/welcome/done?borrowed=${viewer.sessionId}`);
-  return <HomeScreenStep familyId={viewer.familyId} />;
+  return <HomeScreenStep key={viewer.actingAs} familyId={viewer.familyId} actingAs={viewer.actingAs} />;
 }

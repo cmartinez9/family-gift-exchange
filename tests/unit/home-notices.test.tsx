@@ -11,7 +11,11 @@ import {HomeScreen} from "../../src/app/[locale]/_home/home-screen";
 const server = vi.hoisted(() => ({
   getClosedSeason: vi.fn(), getListExchangeCard: vi.fn(), listFamilyWishlists: vi.fn(), listNotifications: vi.fn(),
   myPerson: vi.fn(), unansweredQuestionCount: vi.fn(), waitingPinResets: vi.fn(), unsentKeys: vi.fn(),
+  setupState: vi.fn(), closeSetup: vi.fn(),
 }));
+vi.mock("@/server/auth/home-screen", () => ({setupState: server.setupState, closeSetup: server.closeSetup}));
+vi.mock("@/components/home-screen/actions", () => ({hideSetup: vi.fn(), rememberAdded: vi.fn(), rememberIconSignIn: vi.fn()}));
+vi.mock("next/navigation", () => ({useRouter: () => ({refresh: vi.fn()})}));
 vi.mock("@/server/auth/families", () => ({waitingPinResets: server.waitingPinResets, unsentKeys: server.unsentKeys}));
 vi.mock("@/server/db/client", () => ({withFamily: async (_id: string, action: (tx: unknown) => unknown) => action({})}));
 vi.mock("@/server/draw", () => ({myPerson: server.myPerson, unansweredQuestionCount: server.unansweredQuestionCount}));
@@ -51,6 +55,70 @@ beforeEach(() => {
   server.unansweredQuestionCount.mockResolvedValue(0);
   server.waitingPinResets.mockResolvedValue([]);
   server.unsentKeys.mockResolvedValue([]);
+  // Home's "Finish setting up" card is put away unless a test opens it
+  server.setupState.mockResolvedValue({closed: true, sizes: false, said: false, iconSignIn: false});
+  server.closeSetup.mockReset();
+});
+
+const open = {closed: false, sizes: false, said: false, iconSignIn: false};
+
+it("puts Finish setting up in the list card's place, above notices, with the list's button first and no cross", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.setupState.mockResolvedValue(open);
+  server.listFamilyWishlists.mockResolvedValue([{id: "member", name: "Rowan", itemCount: 0, helperId: null}]);
+  server.listNotifications.mockResolvedValue([notice("budget-changed")]);
+  const markup = await home();
+  expect(markup).toContain(en.homeScreen.setupTitle);
+  expect(markup).not.toContain(en.homeScreen.listTitle);
+  expect(markup).not.toContain('href="/notifications"');
+  expect(markup).toContain(`>${en.homeScreen.listButton}<`);
+  expect(markup).toContain('href="/lists/member/profile"');
+  expect(markup).toContain(en.homeScreen.setupHomeLead);
+  expect(markup).not.toContain(en.homeScreen.setupHide);
+});
+
+it("ticks the list and sizes, moves the button to the home screen, and offers the cross once the list has something", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.setupState.mockResolvedValue({...open, sizes: true});
+  const markup = await home();
+  expect(markup.match(/data-done=""/g)).toHaveLength(2);
+  expect(markup).toContain(`>${en.homeScreen.setupHomeButton}<`);
+  expect(markup).toContain(`aria-label="${en.homeScreen.setupHide}"`);
+});
+
+it.each([{said: true}, {iconSignIn: true}])("counts the home screen done with %o", async (done) => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.setupState.mockResolvedValue({...open, ...done});
+  const markup = await home();
+  expect(markup).toContain('data-row="home" data-done=""');
+  expect(markup).toContain(`>${en.homeScreen.setupSizesButton}<`);
+  expect(markup).not.toContain(en.homeScreen.setupHomeLead);
+});
+
+it("puts the card away for good once list, sizes and home screen are all done, and the usual order returns", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.setupState.mockResolvedValue({...open, sizes: true, said: true});
+  server.listNotifications.mockResolvedValue([notice("budget-changed")]);
+  const markup = await home();
+  expect(markup).not.toContain(en.homeScreen.setupTitle);
+  expect(markup).toContain('href="/notifications"');
+  expect(server.closeSetup).toHaveBeenCalledWith(expect.anything(), viewer, expect.any(Date));
+});
+
+it("keeps an organizer's PIN reset and unsent keys above Finish setting up", async () => {
+  server.getClosedSeason.mockResolvedValue(null);
+  server.setupState.mockResolvedValue(open);
+  server.unsentKeys.mockResolvedValue([{id: "relative", name: "Robin"}]);
+  const keys = await home({...viewer, isOrganizer: true});
+  expect(keys).toContain("Robin’s key isn’t sent yet");
+  expect(keys).not.toContain(en.homeScreen.setupTitle);
+  server.unsentKeys.mockResolvedValue([]);
+  server.waitingPinResets.mockResolvedValue([{personId: "relative", name: "Robin"}]);
+  const reset = await home({...viewer, isOrganizer: true});
+  expect(reset).toContain('href="/family/keys#member-relative"');
+  expect(reset).not.toContain(en.homeScreen.setupTitle);
+  server.waitingPinResets.mockResolvedValue([]);
+  expect(await home({...viewer, isOrganizer: true})).toContain(en.homeScreen.setupTitle);
 });
 
 it.each(["claimed-item-changed", "pin-reset-request", "key-opened-elsewhere"] as const)(

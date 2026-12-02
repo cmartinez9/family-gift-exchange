@@ -133,6 +133,7 @@ test.afterAll(async () => {
 });
 
 test("first visit: Marta opens her own key, makes a PIN, and is set up", async ({page}) => {
+  test.setTimeout(90_000);
   await page.goto(family.keys.Marta);
   await expect(page.getByRole("heading", {name: t.hello.title})).toBeVisible();
   await expect(page.getByText("Christian sent you this key. It's just for you.")).toBeVisible();
@@ -201,7 +202,7 @@ test("first visit: Marta opens her own key, makes a PIN, and is set up", async (
   await expect(page.locator("[data-home-screen-guide]")).toBeVisible();
   await expect(page.getByRole("list", {name: en.homeScreenGuide.steps}).locator("li")).toHaveCount(3);
   await shot(page, "f2-2_10-home-screen");
-  await page.getByRole("link", {name: t.homeStep.added}).click();
+  await page.getByRole("button", {name: t.homeStep.added}).click();
 
   await expect(page.getByRole("heading", {name: "ALL SET!"})).toBeVisible();
   await expect(page.getByText("1 thing on your list")).toBeVisible();

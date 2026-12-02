@@ -239,7 +239,7 @@ test("F11 boundary: assigning a helper removes an unjoined person's pending rese
     await expect(row.getByText("Looked after by Elena", {exact: true})).toBeVisible();
     for (const [locale, m] of [["en", en], ["es", es]] as const) {
       await organizer.goto(`/${locale}`);
-      await expect(organizer.getByRole("heading", {name: m.homeScreen.listTitle, exact: true})).toBeVisible();
+      await expect(organizer.getByRole("heading", {name: m.homeScreen.setupTitle, exact: true})).toBeVisible();
       await expect(organizer.getByRole("link", {name: /new key|llave nueva/})).toHaveCount(0);
       await shot(organizer, info, `f11-after-helper-${locale}`);
     }
@@ -277,7 +277,7 @@ test("F11 boundary: after lockdown a co-organizer's Home omits operator-only rec
     await expect(co).toHaveURL(/\/en$/);
     for (const [locale, m] of [["en", en], ["es", es]] as const) {
       await co.goto(`/${locale}`);
-      await expect(co.getByRole("heading", {name: m.homeScreen.listTitle, exact: true})).toBeVisible();
+      await expect(co.getByRole("heading", {name: m.homeScreen.setupTitle, exact: true})).toBeVisible();
       await expect(co.getByRole("link", {name: /new key|llave nueva/})).toHaveCount(0);
       await shot(co, info, `f11-operator-recovery-hidden-${locale}`);
     }

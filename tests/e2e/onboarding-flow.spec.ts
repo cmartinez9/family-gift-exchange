@@ -300,22 +300,25 @@ test("the home-screen guide plays, pauses, changes phone, and stays available af
     await settled(page);
     await page.screenshot({path: info.outputPath("android-step-2.png"), fullPage: true});
     await page.getByRole("button", {name: guide.play, exact: true}).click();
-    await page.getByRole("link", {name: t.homeStep.added, exact: true}).click();
+    await page.getByRole("button", {name: t.homeStep.added, exact: true}).click();
     await expect(page.getByText(t.done.homeScreen, {exact: true})).toBeVisible();
     await expect(page.getByText(t.later.title, {exact: true})).toBeVisible();
     await settled(page);
     await page.screenshot({path: info.outputPath("waiting-member-all-set.png"), fullPage: true});
     await page.getByRole("link", {name: t.done.home, exact: true}).click();
     await expect(page).toHaveURL(/\/en$/);
-    for (const route of ["/en", "/en/account", "/en/notifications"]) {
-      if (new URL(page.url()).pathname !== route) await page.goto(route);
-      const trigger = route === "/en" ? en.homeScreen.installButton : en.notify.install.prompt;
-      await page.getByRole("button", {name: trigger, exact: true}).click();
+    // "I added it" counts: Home's "Finish setting up" card has its home-screen row ticked, and asks for the rest
+    const setup = page.locator("[data-setup]");
+    await expect(setup.getByRole("heading", {name: en.homeScreen.setupTitle, exact: true})).toBeVisible();
+    await expect(setup.locator('[data-row="home"][data-done]')).toBeVisible();
+    for (const route of ["/en/account", "/en/notifications"]) {
+      await page.goto(route);
+      await page.getByRole("button", {name: en.notify.install.prompt, exact: true}).click();
       await expect(page.getByRole("dialog", {name: guide.iphoneTitle, exact: true})).toBeVisible();
       await expect(page.getByRole("img", {name: guide.demoIphone, exact: true})).toBeVisible();
       await settled(page);
       await page.screenshot({path: info.outputPath(`shared-guide-${route.split("/").pop()}.png`), fullPage: true});
-      await page.getByRole("button", {name: guide.gotIt, exact: true}).click();
+      await page.getByRole("button", {name: guide.notNow, exact: true}).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   } finally { await f.close(); }

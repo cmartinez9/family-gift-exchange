@@ -37,37 +37,38 @@ async function remove(page: Page, title: string) {
   await expect(page.getByRole("article", {name: title, exact: true})).toHaveCount(0);
 }
 
-for (const failure of ["writes", "access"] as const) {
-  test(`dismisses and restores the install card across tab navigation when storage rejects ${failure}`, async ({page}) => {
-    const fixture = await setup(page);
-    try {
-      await page.addInitScript((mode) => {
-        if (mode === "access") Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked", "SecurityError"); }});
-        else for (const method of ["setItem", "removeItem"]) Object.defineProperty(Storage.prototype, method, {
-          value() { throw new DOMException("Full", "QuotaExceededError"); },
-        });
-      }, failure);
-      await page.goto("/en");
-      const install = page.getByRole("heading", {name: homeScreen.installTitle});
-      await expect(install).toBeVisible();
-      await page.getByRole("button", {name: homeScreen.installDismiss}).click();
-      await expect(install).toHaveCount(0);
-      const tabs = page.getByRole("navigation", {name: ui.tabs.label});
-      await tabs.getByRole("link", {name: ui.tabs.family}).click();
-      await tabs.getByRole("link", {name: ui.tabs.home}).click();
-      await expect(install).toHaveCount(0);
-      // Let the tab crossfade settle so the evidence shows the resulting Home screen.
-      await page.waitForTimeout(700);
-      await page.screenshot({path: test.info().outputPath(`storage-${failure}-dismissed.png`), fullPage: true});
-      await page.getByRole("button", {name: ui.undo, exact: true}).click();
-      await expect(install).toBeVisible();
-      await page.waitForTimeout(700);
-      await page.screenshot({path: test.info().outputPath(`storage-${failure}-undo.png`), fullPage: true});
-    } finally {
-      await database(fixture.familyId, (tx) => tx.delete(families).where(eq(families.id, fixture.familyId)).execute());
-    }
-  });
-}
+test("puts the Finish setting up card away for good, and Undo brings it back, across tab navigation", async ({page}) => {
+  const fixture = await setup(page);
+  try {
+    await page.goto("/en");
+    const card = page.getByRole("heading", {name: homeScreen.setupTitle});
+    await expect(card).toBeVisible();
+    await page.getByRole("button", {name: homeScreen.setupHide}).click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("status").filter({hasText: homeScreen.setupHidden})).toBeVisible();
+    const tabs = page.getByRole("navigation", {name: ui.tabs.label});
+    await tabs.getByRole("link", {name: ui.tabs.family}).click();
+    await tabs.getByRole("link", {name: ui.tabs.home}).click();
+    await expect(card).toHaveCount(0);
+    // Let the tab crossfade settle so the evidence shows the resulting Home screen.
+    await page.waitForTimeout(700);
+    await page.screenshot({path: test.info().outputPath("setup-hidden.png"), fullPage: true});
+    await page.getByRole("button", {name: ui.undo, exact: true}).click();
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(700);
+    await page.screenshot({path: test.info().outputPath("setup-undo.png"), fullPage: true});
+    // put away for good: the card stays away after a reload
+    await page.getByRole("button", {name: homeScreen.setupHide}).click();
+    await expect(card).toHaveCount(0);
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByRole("heading", {name: homeScreen.listTitle})).toHaveCount(0);
+      await expect(card).toHaveCount(0);
+    }).toPass();
+  } finally {
+    await database(fixture.familyId, (tx) => tx.delete(families).where(eq(families.id, fixture.familyId)).execute());
+  }
+});
 
 for (const delayed of [false, true]) {
 test(`does not redisplay a removed item when immediately reloading during Undo${delayed ? " with a delayed save" : ""}`, async ({page}) => {
