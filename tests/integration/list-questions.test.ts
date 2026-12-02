@@ -236,6 +236,26 @@ it("never lets anyone ask on a list they can edit, and helpers ask and answer as
   expect(await waitingOnHelpedLists(viewers.rosa, [ids.beto])).toEqual(new Map());
 });
 
+it("counts only questions needing an answer while helped-list answers await translation", async () => {
+  const first = await ask(viewers.tomas, ids.beto, "Coffee or tea in the morning?");
+  const second = await ask(viewers.tomas, ids.beto, "Is the scarf wool?");
+  const expectWaiting = async (count: number) => {
+    expect(await questionSummary(viewers.rosaAsBeto)).toMatchObject({
+      total: 2, waitingForYou: count, newAnswers: 0, perPerson: new Map([[ids.beto, 2]]),
+    });
+    expect(await waitingOnHelpedLists(viewers.rosa, [ids.beto])).toEqual(count ? new Map([[ids.beto, count]]) : new Map());
+  };
+  await expectWaiting(2);
+
+  expect(await answerListQuestion(viewers.rosaAsBeto, first.id, "Coffee, black.", "en", broken)).toEqual({pending: true});
+  await expectWaiting(1);
+  expect(await answerListQuestion(viewers.rosaAsBeto, second.id, "Dark, always. Nothing with nuts.", "en", broken)).toEqual({pending: true});
+  await expectWaiting(0);
+
+  expect(await retryWaitingAnswers(familyId, fakeTranslate)).toBe(2);
+  await expectWaiting(0);
+});
+
 it("keeps borrowed sign-ins away from questions", async () => {
   const borrowed = {...viewers.tomas, borrowed: {lenderSessionId: viewers.rosa.sessionId, lenderPersonId: ids.rosa, hidden: false}};
   await expect(checkListQuestion(borrowed, ids.elena, "What size?", "en", fakeTranslate)).rejects.toMatchObject({code: "forbidden"});

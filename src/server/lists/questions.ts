@@ -287,6 +287,7 @@ export async function questionSummary(viewer: ListViewer) {
     const current = await actor(tx, viewer);
     const rows = await tx.select({
       ownerId: listQuestions.ownerId, answered: isNotNull(listQuestions.answerEn),
+      answerState: listQuestions.answerState,
       answeredToday: sql<boolean>`coalesce(${listQuestions.answeredAt} >= ${todayStart()}, false)`,
     }).from(listQuestions)
       .innerJoin(people, and(eq(people.familyId, listQuestions.familyId), eq(people.id, listQuestions.ownerId)))
@@ -296,7 +297,7 @@ export async function questionSummary(viewer: ListViewer) {
     return {
       total: rows.length,
       newAnswers: rows.filter((row) => row.ownerId !== current.actingAs && row.answered && row.answeredToday).length,
-      waitingForYou: rows.filter((row) => row.ownerId === current.actingAs && !row.answered).length,
+      waitingForYou: rows.filter((row) => row.ownerId === current.actingAs && !row.answered && row.answerState === "none").length,
       perPerson,
     };
   }).catch((error: unknown) => {
@@ -313,7 +314,7 @@ export async function waitingOnHelpedLists(viewer: ListViewer, helped: readonly 
     const rows = await tx.select({ownerId: listQuestions.ownerId}).from(listQuestions)
       .innerJoin(people, and(eq(people.familyId, listQuestions.familyId), eq(people.id, listQuestions.ownerId)))
       .where(and(visible(viewer.familyId), inArray(listQuestions.ownerId, [...helped]), isNull(listQuestions.answerEn),
-        eq(people.helperId, viewer.personId)));
+        eq(listQuestions.answerState, "none"), eq(people.helperId, viewer.personId)));
     const counts = new Map<string, number>();
     for (const {ownerId} of rows) counts.set(ownerId, (counts.get(ownerId) ?? 0) + 1);
     return counts;
