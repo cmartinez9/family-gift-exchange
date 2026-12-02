@@ -152,11 +152,11 @@ export async function postListQuestion(viewer: ListViewer, ownerId: string, tick
   });
 }
 
+// A pending translation already represents a submitted answer, even while answerEn is null.
 function canTakeBackQuestion(row: Pick<typeof listQuestions.$inferSelect, "answerEn" | "answerState">) {
   return row.answerEn === null && row.answerState === "none";
 }
 
-/** The asker takes back their own question, until it is answered. */
 export async function takeBackListQuestion(viewer: ListViewer, questionId: string) {
   await withFamily(viewer.familyId, async (tx) => {
     const current = await actor(tx, viewer);

@@ -81,7 +81,7 @@ function translator(direction: Direction) {
     runtime ??= loadRuntime();
     loading = Promise.all([runtime, unpack(model)]).then(([{pipeline}]) => pipeline("translation", model, {
       dtype: "q8", device: "cpu",
-      // one vCPU on Vercel Hobby; no arena or memory pattern, which keeps the instance well inside its 2 GB
+      // Bound model-session memory use with one thread and no CPU memory arena or memory pattern.
       session_options: {intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false},
     }));
     // a failed load is tried again on the next request rather than remembered

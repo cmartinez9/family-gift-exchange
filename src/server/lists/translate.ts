@@ -6,7 +6,7 @@ export type TextKind = "question" | "answer";
 /** One pass of a translation model from one language to the other. */
 export type Translator = (text: string, from: QuestionLanguage, to: QuestionLanguage) => Promise<string>;
 
-/** The words could not be rewritten into both languages; nothing that depends on them is stored. */
+/** The words could not be rewritten into both languages for publication. */
 export class TranslationUnavailable extends Error {
   constructor(readonly reason: "failed" | "timeout" | "unusable") {
     super(reason);
@@ -75,9 +75,9 @@ function withTimeout<T>(work: Promise<T>, milliseconds: number) {
 }
 
 /**
- * Rewrites typed words into English and Spanish so that neither version is the typed text: it is translated into
- * the other language, and that translation is translated back for its own. Whatever language it was typed in,
- * both versions come out of the model, so the language does not show. The typed words are not returned.
+ * Rewrites typed words into English and Spanish by translating into the other language and then back.
+ * Both published versions come from the model rather than returning the input directly, regardless of the
+ * language it was typed in.
  */
 export async function rewrite(
   text: string, hint: QuestionLanguage, kind: TextKind,

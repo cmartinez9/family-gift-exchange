@@ -258,10 +258,10 @@ const bytea = customType<{data: Buffer}>({dataType: () => "bytea"});
 export const answerState = pgEnum("answer_state", ["none", "translating", "ready"]);
 
 /**
- * Questions anyone may ask on someone else's list, all year; everyone in the family reads them. The asker is
- * sealed with the app's key (server/lists/questions.ts) and never leaves the server. Each question and answer is
- * kept only as the model's English and Spanish rewrites (server/lists/translate.ts), never as typed: the owner's
- * typed answer waits sealed in `answer_pending` only until it is rewritten. Closing the season deletes them all.
+ * Family-readable list questions. The asker stays sealed with the app's key (server/lists/questions.ts);
+ * only the server derives the reader's `mine` flag. Published text holds bilingual rewrites or canonical
+ * question ideas, without a separate copy of the typed question. A typed answer awaiting translation stays
+ * sealed in `answer_pending`. See README.md#questions for lifecycle and user controls.
  */
 export const listQuestions = pgTable("list_questions", {
   familyId: familyId(),

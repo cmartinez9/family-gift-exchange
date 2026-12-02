@@ -12,10 +12,6 @@ export async function generateMetadata() {
   return {title: `${t("askedTitle")} · ${home("title")}`};
 }
 
-/**
- * Questions you asked: the only place that says which questions are yours, on a pine card, reached from your
- * account. Each can be taken back until it is answered.
- */
 export default async function AskedQuestionsPage() {
   const viewer = await requireViewer();
   const language = (await getLocale()) === "es" ? "es" : "en";

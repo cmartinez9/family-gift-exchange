@@ -19,7 +19,7 @@ import {rewrite, TranslationUnavailable, type Bilingual, type QuestionLanguage, 
  */
 
 export type CheckedQuestion = {
-  /** How everyone will read it, in the asker's own language. Never the typed words. */
+  /** The checked public wording, in the asker's own language. */
   text: string;
   /** The checked rewrite, sealed, to post as shown. */
   draft: string;
