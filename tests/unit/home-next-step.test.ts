@@ -16,8 +16,16 @@ it("puts keys still to send after a question and above the organizer's own empty
   expect(homeNextStep({...quiet, unsentKeys: 2, listEmpty: true, unread: 1})).toBe("keys");
 });
 
-it("falls back to the list, then a notice, then the install card", () => {
+it("puts Finish setting up at the list's rank: below PIN resets, questions and keys, above an empty list and notices", () => {
+  expect(homeNextStep({...quiet, pinResets: 1, setup: true})).toBe("pinReset");
+  expect(homeNextStep({...quiet, questions: 1, setup: true})).toBe("question");
+  expect(homeNextStep({...quiet, unsentKeys: 1, setup: true})).toBe("keys");
+  expect(homeNextStep({...quiet, setup: true, listEmpty: true, unread: 1})).toBe("setup");
+  expect(homeNextStep({...quiet, setup: true})).toBe("setup");
+});
+
+it("once setup is finished or put away, falls back to the list, then a notice, then nothing", () => {
   expect(homeNextStep({...quiet, listEmpty: true, unread: 1})).toBe("list");
   expect(homeNextStep({...quiet, unread: 1})).toBe("notice");
-  expect(homeNextStep(quiet)).toBe("install");
+  expect(homeNextStep(quiet)).toBeNull();
 });

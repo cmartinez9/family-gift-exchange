@@ -70,6 +70,10 @@ export const people = pgTable("people", {
   needsNewKey: boolean("needs_new_key").default(false).notNull(),
   noClothes: boolean("no_clothes").default(false).notNull(),
   removedAt: instant("removed_at"),
+  /** "I added it" in the home-screen guide: see `homeScreenDone` in src/components/home-screen/added.ts. */
+  homeScreenAddedAt: instant("home_screen_added_at"),
+  /** Home's "Finish setting up" card was finished or put away, and does not come back. */
+  setupClosedAt: instant("setup_closed_at"),
 }, (table) => [
   primaryKey({columns: [table.familyId, table.id]}),
   foreignKey({

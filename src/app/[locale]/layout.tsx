@@ -9,6 +9,7 @@ import {hasLocale, NextIntlClientProvider} from "next-intl";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
 import type {ReactNode} from "react";
+import {RememberIconSignIn} from "@/components/home-screen/remember-icon-sign-in";
 import {RegisterNotificationWorker} from "@/components/notifications/register-worker";
 import {routing} from "@/i18n/routing";
 import {HelpingBanner, trailScope} from "./helping/banner";
@@ -57,6 +58,7 @@ export default async function LocaleLayout({
         <HelpingBanner />
         <NextIntlClientProvider><BackTrailScope scope={trailScope()}>{children}</BackTrailScope></NextIntlClientProvider>
         <RegisterNotificationWorker />
+        <RememberIconSignIn />
       </body>
     </html>
   );

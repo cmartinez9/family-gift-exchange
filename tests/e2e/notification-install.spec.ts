@@ -43,7 +43,7 @@ for (const locale of ["en", "es"] as const) {
     await expect(page.getByRole("dialog").getByRole("img", {name: browserName === "chromium" ? guide.demoIphone : guide.demoAndroid, exact: true})).toBeVisible();
     await expect(page.getByRole("list", {name: guide.steps}).locator('[aria-current="step"]'))
       .toHaveText(browserName === "chromium" ? guide.iphoneStep1 : guide.androidStep1);
-    await page.getByRole("button", {name: locale === "en" ? "Got it" : "Entendido"}).click();
+    await page.getByRole("button", {name: locale === "en" ? "Not now" : "Ahora no"}).click();
     await expect(page.getByRole("dialog")).toBeHidden();
 
     const manifestPaths = await page.locator('link[rel="manifest"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
