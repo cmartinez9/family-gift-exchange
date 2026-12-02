@@ -192,6 +192,28 @@ it.each([false, true])("keeps an answer after a rejected request and allows retr
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
+it.each([false, true])("keeps the answer read-only while sending and restores editing after failure (editing=%s)", async (editing) => {
+  const response = Promise.withResolvers<Awaited<ReturnType<typeof answerQuestion>>>();
+  const question = {id: "question", text: checked.text, answer: editing ? "Tea" : null, waitingAnswer: false, answeredToday: false};
+  const board = {...empty, own: {...empty.own, waiting: editing ? [] : [question], answered: editing ? [question] : []}};
+  vi.mocked(answerQuestion).mockReturnValueOnce(response.promise).mockResolvedValueOnce({pending: false});
+  await render(board);
+  if (editing) await click(en.questions.changeAnswer);
+  expect(container.querySelector("textarea")?.readOnly).toBe(false);
+  await type("Coffee, black.");
+  await click(en.questions.send);
+  expect(container.querySelector("textarea")?.readOnly).toBe(true);
+  expect(container.querySelector("textarea")?.disabled).toBe(false);
+  expect(container.querySelector("textarea")?.value).toBe("Coffee, black.");
+  expect(answerQuestion).toHaveBeenCalledExactlyOnceWith("question", "Coffee, black.");
+  await act(async () => response.resolve({error: "unavailable"}));
+  expect(container.querySelector("textarea")?.readOnly).toBe(false);
+  expect(container.querySelector("textarea")?.value).toBe("Coffee, black.");
+  await type("Coffee, no milk.");
+  await click(en.questions.send);
+  expect(answerQuestion).toHaveBeenNthCalledWith(2, "question", "Coffee, no milk.");
+});
+
 it.each([
   ["en", false], ["es", false], ["en", true], ["es", true],
 ] as const)("shows answer conflict guidance in %s and retains text for retry (editing=%s)", async (locale, editing) => {

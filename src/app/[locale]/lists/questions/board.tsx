@@ -163,7 +163,7 @@ function AnswerCard({question, position, count}: {question: OwnQuestion; positio
           event.preventDefault();
           send();
         }}>
-          <TextArea label={t("answerLabel")} name="answer" required maxLength={500} rows={3} value={text}
+          <TextArea label={t("answerLabel")} name="answer" required maxLength={500} rows={3} value={text} readOnly={sending}
             onChange={(event) => setText(event.target.value)} className="[&_textarea]:bg-snow-white" />
           {error && <ErrorBlock title={errors(error)} />}
           <Button type="submit" variant="card" icon="message" disabled={sending || !text.trim()} aria-disabled={sending}>
@@ -207,7 +207,7 @@ function OwnAnswered({question}: {question: OwnQuestion}) {
           event.preventDefault();
           save();
         }}>
-          <TextArea label={t("answerLabel")} name="answer" required maxLength={500} rows={3} value={text} autoFocus
+          <TextArea label={t("answerLabel")} name="answer" required maxLength={500} rows={3} value={text} readOnly={sending} autoFocus
             onChange={(event) => setText(event.target.value)} />
           {error && <ErrorBlock title={errors(error)} />}
           <Button type="submit" variant="card" icon="message" disabled={sending || !text.trim()}>
