@@ -15,7 +15,7 @@ import {
   dailyQuestionLimit, draftLifetime, getQuestionBoard, listAskedQuestions, postListQuestion, questionSummary, removeListQuestion,
   restoreListQuestion, seal, takeBackListQuestion, waitingOnHelpedLists,
 } from "../../src/server/lists/questions";
-import {fakeTranslate, type QuestionLanguage, type Translator} from "../../src/server/lists/translate";
+import {fakeTranslate, TranslationUnavailable, type QuestionLanguage, type Translator} from "../../src/server/lists/translate";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@vercel/queue", () => ({send: vi.fn()}));
@@ -344,6 +344,41 @@ it("keeps an answer that cannot be translated yet sealed, shows it as waiting, a
   expect(await tomasSees()).toMatchObject({answer: "Coffee, black", answeredToday: true});
   expect((await rows())[0]).toMatchObject({answerPending: null, answerState: "ready", answerEs: "Café, negro"});
   expect((await notices()).filter(({template}) => template === "list-question-answered")).toMatchObject([{personId: ids.tomas}]);
+});
+
+it.each([
+  ["none", "success", "ready"], ["ready", "success", "ready"], ["pending", "success", "ready"],
+  ["none", "failure", "ready"], ["pending", "failure", "pending"], ["ready", "timeout", "pending"],
+] as const)("rejects a stale answer from %s after translation %s when a newer answer is %s", async (initial, outcome, newer) => {
+  const asked = await ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?");
+  if (initial !== "none") await answerListQuestion(viewers.elena, asked.id, "Dark, always. Nothing with nuts.", "en", initial === "pending" ? broken : fakeTranslate);
+  const translating = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const earlier = answerListQuestion(viewers.elena, asked.id, "Tea, please.", "en", async (text, from, to) => {
+    translating.resolve();
+    await finish.promise;
+    if (outcome === "failure") throw new Error("model unavailable");
+    if (outcome === "timeout") throw new TranslationUnavailable("timeout");
+    return fakeTranslate(text, from, to);
+  });
+  try {
+    await translating.promise;
+    expect(await answerListQuestion(viewers.elena, asked.id, "Coffee, black.", "en", newer === "pending" ? broken : fakeTranslate))
+      .toEqual({pending: newer === "pending"});
+    const saved = await rows();
+    const recordedNotices = await notices();
+    finish.resolve();
+    await expect(earlier).rejects.toMatchObject({code: "answered"});
+    expect(await rows()).toEqual(saved);
+    expect(await notices()).toEqual(recordedNotices);
+    if (newer === "pending") {
+      expect(await retryWaitingAnswers(familyId, fakeTranslate)).toBe(1);
+      expect((await rows())[0]).toMatchObject({answerEn: "Coffee, black", answerPending: null, answerState: "ready"});
+    }
+  } finally {
+    finish.resolve();
+    await earlier.catch(() => {});
+  }
 });
 
 it.each([

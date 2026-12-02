@@ -60,7 +60,7 @@ export async function answerListQuestion(
   viewer: ListViewer, questionId: string, input: string, language: QuestionLanguage, translator?: Translator,
 ): Promise<{pending: boolean}> {
   const typed = typedText(input);
-  await withFamily(viewer.familyId, (tx) => ownQuestion(tx, viewer, questionId));
+  const {row: initial} = await withFamily(viewer.familyId, (tx) => ownQuestion(tx, viewer, questionId));
   let answer: Bilingual | null = null;
   try {
     answer = await rewrite(typed, language, "answer", {translator});
@@ -69,6 +69,10 @@ export async function answerListQuestion(
   }
   return withFamily(viewer.familyId, async (tx) => {
     const {row} = await ownQuestion(tx, viewer, questionId);
+    const pendingUnchanged = row.answerPending === null ? initial.answerPending === null
+      : initial.answerPending !== null && row.answerPending.equals(initial.answerPending);
+    if (row.answerEn !== initial.answerEn || row.answerEs !== initial.answerEs
+      || row.answerState !== initial.answerState || !pendingUnchanged) throw new QuestionError("answered");
     if (answer) {
       await storeAnswer(tx, row, answer);
       return {pending: false};
