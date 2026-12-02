@@ -1,9 +1,11 @@
 import {afterEach, expect, it, vi} from "vitest";
 import {GET} from "../../src/app/api/cron/notifications/route";
 import {todayInExchangeCalendar, tomorrowInExchangeCalendar} from "../../src/server/messages/calendar";
+import {retryAllWaitingAnswers} from "../../src/server/lists/question-rewrites";
 import {runDailyReminders} from "../../src/server/messages/reminders";
 
 vi.mock("../../src/server/messages/reminders", () => ({runDailyReminders: vi.fn()}));
+vi.mock("../../src/server/lists/question-rewrites", () => ({retryAllWaitingAnswers: vi.fn(async () => {})}));
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
@@ -29,10 +31,13 @@ it("rejects absent, wrong, and unconfigured secrets before running the job", asy
   vi.stubEnv("CRON_SECRET", undefined);
   expect((await GET(new Request(url, {headers: {authorization: "Bearer undefined"}}))).status).toBe(401);
   expect(runDailyReminders).not.toHaveBeenCalled();
+  expect(retryAllWaitingAnswers).not.toHaveBeenCalled();
 });
 
 it("runs the job with Vercel's bearer authorization header", async () => {
   vi.stubEnv("CRON_SECRET", "test-cron-secret");
   expect((await GET(new Request(url, {headers: {authorization: "Bearer test-cron-secret"}}))).status).toBe(204);
   expect(runDailyReminders).toHaveBeenCalledOnce();
+  // answers that could not be translated when they were sent are tried again
+  expect(retryAllWaitingAnswers).toHaveBeenCalledOnce();
 });

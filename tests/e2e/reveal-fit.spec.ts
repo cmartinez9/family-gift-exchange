@@ -203,7 +203,7 @@ for (const language of ["en", "es"] as const) {
             await page.locator("[data-pass]").click();
             await expect(page).toHaveURL(new RegExp(`/${language}/exchanges/${f.exchangeId}$`));
             await expect(page.getByRole("heading", {level: 1})).toContainText("Christian");
-            await expect(page.getByRole("button", {name: t.draw.person.askForIdeas.replace("{name}", "Christian"), exact: true})).toBeVisible();
+            await expect(page.getByRole("link", {name: t.draw.person.askForIdeas.replace("{name}", "Christian"), exact: true})).toBeVisible();
             await expect(page.getByRole("link", {name: t.draw.viewWishlist.replace("{name}", "Christian"), exact: true})).toHaveCount(0);
             await expect.poll(async () => (await screenState(page)).ground).toBe(PINE);
             await settled(page);

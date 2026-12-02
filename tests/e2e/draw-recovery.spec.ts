@@ -11,7 +11,7 @@ import {pinCredentials, sessionDisputes} from "../../src/server/auth/schema";
 import {hashPin} from "../../src/server/auth/pin";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {disputeSession} from "../../src/server/auth/security";
-import {assignments, drawRuleSnapshots, practiceFamilies} from "../../src/server/draw/schema";
+import {assignments, drawRuleSnapshots, practiceFamilies, questions} from "../../src/server/draw/schema";
 import {drawSeal, openText, sealText} from "../../src/server/draw/sealing";
 import {modelOneLoop, possibleDraws} from "../helpers/possible-draws";
 import {expectHome, openKey, settled, signInWithPin, signOut, skipFaceId} from "../helpers/pin-pad";
@@ -62,7 +62,7 @@ async function fixture(browser: Browser, count: number, organizer = 0, coOrganiz
   }
   const devices = [];
   for (let index = 0; index < deviceCount; index++) devices.push(await device(index));
-  return {familyId, exchangeId, ids, names, previous, devices, device, database,
+  return {familyId, exchangeId, ids, names, previous, devices, device, database, key,
     member: `/en/exchanges/${exchangeId}`, manage: `/en/exchanges/${exchangeId}/manage`,
     async close() {
       await Promise.allSettled(contexts.map((context) => context.close()));
@@ -79,10 +79,20 @@ async function open(page: Page, path: string) {
   return reveal(page);
 }
 
-async function ask(page: Page, text: string) {
-  await page.getByRole("button", {name: /^Ask .+ (a question|for ideas)$/}).first().click();
-  await page.getByLabel("Your anonymous question").fill(text);
-  await page.getByRole("button", {name: "Send my question", exact: true}).click();
+/**
+ * A private question from before questions moved to lists: the app no longer asks them, but ones already asked stay
+ * answerable until the season closes, and a redraw still clears them. Seeded sealed, as the app stored them.
+ */
+async function ask(f: Awaited<ReturnType<typeof fixture>>, giver: number, text: string) {
+  const id = randomUUID();
+  const giverId = f.ids[giver];
+  const binding = {familyId: f.familyId, exchangeId: f.exchangeId, giverId, questionId: id, version: 1};
+  await f.database.db.insert(questions).values({familyId: f.familyId, exchangeId: f.exchangeId, id, askerId: giverId, drawVersion: 1,
+    recipientSealed: sealText(f.key, {...binding, field: "question-recipient"}, f.previous.get(giverId)!),
+    text: sealText(f.key, {...binding, field: "question-text"}, text).toString("base64")});
+  const page = f.devices[giver].page;
+  await page.reload();
+  await expect(page.locator('[data-question="waiting"]').filter({hasText: text})).toBeVisible();
 }
 
 async function answer(page: Page, text: string) {
@@ -255,8 +265,7 @@ test("organizer cannot infer a repaired recipient from their match, question ret
   const f = await fixture(browser, 6, 4);
   try {
     for (const device of f.devices) await open(device.page, f.member);
-    await ask(f.devices[3].page, "Recognizable question from D");
-    await expect(f.devices[3].page.getByText("We’ll tell you when they answer.", {exact: true})).toBeVisible();
+    await ask(f, 3, "Recognizable question from D");
     const owner = await f.device(1);
     await reportOpening(owner.page);
     await expect(owner.page).toHaveURL(/reported=1/);
@@ -626,15 +635,13 @@ test("dropouts and late joiners preserve unaffected matches while a confirmed re
   try {
     for (const device of f.devices) await open(device.page, f.member);
     const asker = f.devices[0].page;
-    await ask(asker, "Keep this question for B");
-    await expect(asker.getByText("Sent to Person B", {exact: true})).toBeVisible();
+    await ask(f, 0, "Keep this question for B");
     const recipient = f.devices[1].page;
     await recipient.reload();
     await answer(recipient, "Keep this private answer");
     await expect(recipient.getByText("You’ve answered.", {exact: true})).toBeVisible();
     const changed = f.devices[4].page;
-    await ask(changed, "Erase this question for F");
-    await expect(changed.getByText("Sent to Person F", {exact: true})).toBeVisible();
+    await ask(f, 4, "Erase this question for F");
     await asker.goto(f.manage);
     await asker.locator("summary").filter({hasText: /^Dropouts and late joiners$/}).click();
     await asker.getByRole("button", {name: "Person F can’t take part", exact: true}).click();

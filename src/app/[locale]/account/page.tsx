@@ -48,6 +48,7 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
   const ui = await getTranslations("ui");
   const lists = await getTranslations("lists");
   const draw = await getTranslations("draw");
+  const questions = await getTranslations("questions");
   const format = await getFormatter();
   const locale = await getLocale() === "es" ? "es" : "en";
   const search = await searchParams;
@@ -116,6 +117,7 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
                   <Chevron />
                 </span>
               ) : undefined} />
+            <RowLink href="/account/questions" icon="message" title={questions("askedTitle")} sub={questions("askedSub")} />
             <RowLink href={`/lists/${viewer.actingAs}/profile`} icon="shirt" title={t("sizes")}
               sub={sizes ?? t("sizesNone")} />
           </Rows>

@@ -38,6 +38,10 @@ async function authorizeQuestions(tx: FamilyTransaction, viewer: DrawViewer, id:
   return {exchange, seen: participant.seenVersion === exchange.version};
 }
 
+/**
+ * A private question to the person you drew. The app no longer offers it outside practice: new questions go on
+ * lists (server/lists/questions.ts). Kept so this season's private questions stay answerable until the close.
+ */
 export async function askYourPerson(
   viewer: DrawViewer, id: string, expectedVersion: number, input: string, suggestion?: string | null,
 ) {

@@ -1,5 +1,5 @@
 import "server-only";
-import {and, asc, eq, gt, isNull, or, sql} from "drizzle-orm";
+import {and, asc, eq, gt, isNull, lte, or, sql} from "drizzle-orm";
 import {after} from "next/server";
 import {sessions} from "../auth/schema";
 import {withFamily} from "../db/client";
@@ -10,11 +10,19 @@ import {isPushProduction} from "./queue";
 import {pushSubscriptions} from "./schema";
 import {readTemplateContent, renderMessage, renderPrivatePush} from "./templates";
 
+async function heldNoticeDeliveryState(familyId: string) {
+  const [pending] = await withFamily(familyId, (tx) => tx.select({id: outbox.id}).from(outbox).where(and(
+    eq(outbox.familyId, familyId), eq(outbox.channel, "push"), eq(outbox.status, "pending"),
+    eq(outbox.template, "list-question-asked"), lte(outbox.deliverAfter, sql`now()`),
+  )).limit(1));
+  return {retryableHeldNotices: Boolean(pending)};
+}
+
 export async function deliverPendingPushForFamily(familyId: string, sender?: PushSender) {
-  if (!isPushProduction()) return;
+  if (!isPushProduction()) return {retryableHeldNotices: false};
   const config = pushConfig();
   const availableSender = sender ?? (config && createPushSender(config));
-  if (!availableSender) return;
+  if (!availableSender) return heldNoticeDeliveryState(familyId);
   const send: PushSender = availableSender;
 
   let cursor: {createdAt: string; id: string} | undefined;
@@ -43,6 +51,8 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
         .innerJoin(people, and(eq(people.familyId, outbox.familyId), eq(people.id, outbox.personId)))
         .where(and(
           eq(outbox.familyId, familyId), eq(outbox.channel, "push"), eq(outbox.status, "pending"),
+          // Held question notices are delivered by a delayed Vercel Queue callback once they are due.
+          or(isNull(outbox.deliverAfter), lte(outbox.deliverAfter, sql`now()`)),
           cursor ? sql`(${outbox.createdAt}, ${outbox.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)` : undefined,
         ))
         .orderBy(asc(outbox.createdAt), asc(outbox.id))
@@ -107,7 +117,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
       }));
       return messages;
     });
-    if (batch.length < batchSize) return;
+    if (batch.length < batchSize) return heldNoticeDeliveryState(familyId);
     cursor = batch.at(-1);
   }
 }
@@ -115,7 +125,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
 export function schedulePushDelivery(familyId: string) {
   if (!isPushProduction() || !pushConfig()) return;
   try {
-    after(() => deliverPendingPushForFamily(familyId));
+    after(async () => { await deliverPendingPushForFamily(familyId); });
   } catch (error) {
     // Standalone domain callers do not have a Next.js request. Cron drains their queue.
     if (!(error instanceof Error) || !error.message.includes("outside a request scope")) throw error;

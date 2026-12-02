@@ -18,6 +18,8 @@ export const templates = [
   "budget-changed",
   "question-asked",
   "question-answered",
+  "list-question-asked",
+  "list-question-answered",
   "list-nudge",
   "sizes-nudge",
   "list-sizes-nudge",

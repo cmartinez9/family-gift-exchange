@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -253,6 +254,42 @@ export const claims = pgTable("claims", {
   }),
 ]);
 
+const bytea = customType<{data: Buffer}>({dataType: () => "bytea"});
+export const answerState = pgEnum("answer_state", ["none", "translating", "ready"]);
+
+/**
+ * Family-readable list questions. The asker stays sealed with the app's key (server/lists/questions.ts);
+ * only the server derives the reader's `mine` flag. Published text holds bilingual rewrites or canonical
+ * question ideas, without a separate copy of the typed question. A typed answer awaiting translation stays
+ * sealed in `answer_pending`. See README.md#questions for lifecycle and user controls.
+ */
+export const listQuestions = pgTable("list_questions", {
+  familyId: familyId(),
+  id: uuid("id").defaultRandom().notNull(),
+  ownerId: uuid("owner_id").notNull(),
+  askerSealed: bytea("asker_sealed").notNull(),
+  textEn: text("text_en").notNull(),
+  textEs: text("text_es").notNull(),
+  answerEn: text("answer_en"),
+  answerEs: text("answer_es"),
+  answerPending: bytea("answer_pending"),
+  answerState: answerState("answer_state").default("none").notNull(),
+  /** For order and the daily limit only; never shown. */
+  createdAt: instant("created_at").defaultNow().notNull(),
+  answeredAt: instant("answered_at"),
+  removedAt: instant("removed_at"),
+}, (table) => [
+  primaryKey({columns: [table.familyId, table.id]}),
+  index("list_questions_owner_idx").on(table.familyId, table.ownerId, table.createdAt),
+  check("list_questions_answer_pair", sql`(${table.answerEn} is null) = (${table.answerEs} is null)`),
+  check("list_questions_pending_state", sql`(${table.answerPending} is null) = (${table.answerState} <> 'translating')`),
+  foreignKey({
+    name: "list_questions_owner_fk",
+    columns: [table.familyId, table.ownerId],
+    foreignColumns: [people.familyId, people.id],
+  }).onDelete("cascade"),
+]);
+
 export const outbox = pgTable("outbox", {
   familyId: familyId(),
   id: uuid("id").defaultRandom().notNull(),
@@ -265,6 +302,8 @@ export const outbox = pgTable("outbox", {
   dedupeKey: text("dedupe_key"),
   pushAttempts: integer("push_attempts").default(0).notNull(),
   createdAt: instant("created_at").defaultNow().notNull(),
+  /** A notice held back until then (a list question's owner hears later, so the timing names nobody). */
+  deliverAfter: instant("deliver_after"),
   sentAt: instant("sent_at"),
   readAt: instant("read_at"),
 }, (table) => [

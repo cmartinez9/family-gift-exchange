@@ -6,7 +6,7 @@ import {redirect} from "next/navigation";
 import {requireViewer, type Viewer} from "@/server/auth";
 import {noteEmptyListViewed} from "@/server/messages";
 import {
-  answerQuestion, askYourPerson, changeParticipation, closeExchange, createExchange, DrawError, dryRunDraw,
+  answerQuestion, changeParticipation, closeExchange, createExchange, DrawError, dryRunDraw,
   editExchange, practiceCommand, reportPair, revealMyPerson, runDraw, setParticipants, startPractice,
   type ExchangeDetails,
 } from "@/server/draw";
@@ -230,8 +230,10 @@ export async function memberAction(
     switch (request.kind) {
       case "ask": {
         const idea = field(data, "suggestion") || null;
-        if (practice) await practiceCommand(viewer, {...fake, kind: "ask", text, suggestion: idea}, id);
-        else await askYourPerson(viewer, id, version, text, idea);
+        // New questions go on lists, for the family to read (lists/questions); a private question to your
+        // person is only practice now. This season's private questions stay answerable until the exchange closes.
+        if (!practice) throw new DrawError("forbidden");
+        await practiceCommand(viewer, {...fake, kind: "ask", text, suggestion: idea}, id);
         feedback = t("questionSent");
         break;
       }

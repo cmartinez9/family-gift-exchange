@@ -18,6 +18,8 @@ import {withFamily} from "@/server/db/client";
 import {myPerson, unansweredQuestionCount} from "@/server/draw";
 import {getClosedSeason, getListExchangeCard, listFamilyWishlists} from "@/server/lists";
 import {getGettingList} from "@/server/lists/claims";
+import {questionSummary, waitingOnHelpedLists} from "@/server/lists/questions";
+import {schedulePushDelivery} from "@/server/messages/delivery";
 import {listNotifications} from "@/server/messages/inbox";
 import {daysUntilInExchangeCalendar} from "@/server/messages/calendar";
 import type {Template} from "@/server/messages/templates";
@@ -59,22 +61,28 @@ function seasonNews(template: Template) {
  * no longer take the gold card.
  */
 export async function HomeScreen({viewer}: {viewer: Viewer}) {
-  const [members, exchange, closed, getting, notices, [pinResets, unsent, setup], t, lists, tabs, format, draw, wrap] = await Promise.all([
+  const [members, exchange, closed, getting, notices, [pinResets, unsent, setup], asked, t, lists, tabs, format, draw, wrap, questionWords] = await Promise.all([
     listFamilyWishlists(viewer), getListExchangeCard(viewer), getClosedSeason(viewer), getGettingList(viewer),
     listNotifications(viewer),
     withFamily(viewer.familyId, async (tx) => [
       await waitingPinResets(tx, viewer), await unsentKeys(tx, viewer, new Date()), await setupState(tx, viewer),
     ] as const),
+    questionSummary(viewer),
     getTranslations("homeScreen"), getTranslations("lists"), getTranslations("ui.tabs"), getFormatter(),
-    getTranslations("draw"), getTranslations("season"),
+    getTranslations("draw"), getTranslations("season"), getTranslations("questions"),
   ]);
+  // a question's notice to its list's owner is held back a while; one that has come due goes out now
+  schedulePushDelivery(viewer.familyId);
   const assignment = exchange ? await myPerson(viewer, exchange.id) : null;
-  const questions = exchange && assignment ? await unansweredQuestionCount(viewer, exchange.id) : 0;
+  // this season's private questions from the person who has you stay answerable until the exchange closes
+  const privateQuestions = exchange && assignment ? await unansweredQuestionCount(viewer, exchange.id) : 0;
+  const questions = asked.waitingForYou + privateQuestions;
   const recipientId = assignment?.recipientId;
   const me = members.find(({id}) => id === viewer.personId);
   const listOwner = members.find(({id}) => id === viewer.actingAs);
   const recipient = members.find(({id}) => id === recipientId);
   const helped = members.filter(({helperId}) => helperId === viewer.personId);
+  const helpedWaiting = await waitingOnHelpedLists(viewer, helped.map(({id}) => id));
   const now = new Date();
   const season = (exchange?.name ?? closed?.name ?? t("season", {year: now.getUTCFullYear()})).split(/\s+/);
   const days = exchange?.giftDay ? daysUntilInExchangeCalendar(exchange.giftDay, now) : null;
@@ -144,11 +152,20 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
               {t("resetButton", {count: pinResets.length, name: firstReset.name})}
             </ButtonLink>
           </Card>
+        ) : next === "question" && asked.waitingForYou > 0 ? (
+          // someone asked about your list; Home never says who. The board opens at your first waiting question.
+          <Card tone="next" data-home-question="list">
+            <h2 className="text-card-title">{t("questionTitle")}</h2>
+            <p className="pt-0.5 text-body text-gold-ink">{questionWords("homeLead", {count: asked.waitingForYou})}</p>
+            <ButtonLink variant="card" icon="message" href="/lists/questions" transition="push" className="mt-3.5">
+              {t("questionButton")}
+            </ButtonLink>
+          </Card>
         ) : next === "question" && exchange ? (
-          // the person who has you asked something; Home never says who
+          // the person who has you asked something before questions moved to lists; Home never says who
           <Card tone="next">
             <h2 className="text-card-title">{t("questionTitle")}</h2>
-            <p className="pt-0.5 text-body text-gold-ink">{t("questionLead", {count: questions})}</p>
+            <p className="pt-0.5 text-body text-gold-ink">{t("questionLead", {count: privateQuestions})}</p>
             <ButtonLink variant="card" icon="message" href={`/exchanges/${exchange.id}?answer=1`} prefetch={false} transition="push"
               className="mt-3.5">
               {t("questionButton")}
@@ -202,7 +219,9 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
                 <li key={person.id}>
                   <AppLink href={`/lists/${person.id}`} transition="push" className="fge-press block rounded-[24px]">
                     <ListRow as="span" lead={<Avatar name={person.name} />} title={t("youHelp", {name: person.name})}
-                      sub={lists("itemCount", {count: person.itemCount})} trail={<Chevron />} className="min-h-[76px]" />
+                      sub={[lists("itemCount", {count: person.itemCount}),
+                        helpedWaiting.get(person.id) ? questionWords("waitingCount", {count: helpedWaiting.get(person.id)!}) : null]
+                        .filter(Boolean).join(" · ")} trail={<Chevron />} className="min-h-[76px]" />
                   </AppLink>
                 </li>
               ))}

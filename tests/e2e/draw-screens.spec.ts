@@ -8,6 +8,9 @@ import {pinCredentials, pinResetRequests} from "../../src/server/auth/schema";
 import {hashPin} from "../../src/server/auth/pin";
 import {createSession, digest, secret} from "../../src/server/auth/session";
 import {practiceFamilies} from "../../src/server/draw/schema";
+import {answerOnBoard} from "../helpers/ask-on-board";
+import en from "../../messages/en.json" with {type: "json"};
+import es from "../../messages/es.json" with {type: "json"};
 import {startFamily} from "../helpers/start-family";
 
 // Walks the organizer's setup and draw, the season, and each member's person, on the Sweater Weather
@@ -314,32 +317,40 @@ test("your person: the reveal, their page, asking, answering, and no way to get 
   await expect(pages[emptyGiver].getByRole("heading", {name: `${recipients[emptyGiver]} hasn’t added anything yet`})).toBeVisible();
   await shot(pages[emptyGiver], "f6-6_2-list-is-empty");
   const person = recipients[giver];
-  await page.getByRole("button", {name: `Ask ${person} a question`}).click();
-  await page.getByRole("button", {name: "Which color?"}).click();
-  await expect(page.getByLabel("Your anonymous question")).toHaveValue("Which color would you like?");
-  await page.getByLabel("Your anonymous question").fill("Which color skillet would you like, black or red?");
+  // asking opens the family's questions with their list picked; the question is public and nobody sees who asked
+  await page.getByRole("link", {name: `Ask ${person} a question`}).click();
+  const sheet = page.getByRole("dialog", {name: en.questions.askTitle});
+  await expect(sheet.getByRole("radio", {name: person, exact: true})).toBeChecked();
+  await expect(sheet.getByText(en.questions.anonymous, {exact: true})).toBeVisible();
+  await sheet.getByRole("button", {name: "Which color?"}).click();
+  await expect(sheet.getByLabel(en.questions.field)).toHaveValue("Which color would you like?");
+  await sheet.getByLabel(en.questions.field).fill("Which color skillet would you like, black or red?");
   await shot(page, "f6-6_3-ask");
-  await page.getByRole("button", {name: "Send my question"}).click();
-  await expect(page.getByText(`Sent to ${person}`)).toBeVisible();
+  await sheet.getByRole("button", {name: en.questions.check}).click();
+  const check = page.getByRole("dialog", {name: en.questions.checkTitle});
+  await expect(check.locator("[data-question-check]")).toContainText("Which color skillet would you like, black or red?");
+  await shot(page, "f6-6_3b-check");
+  await check.getByRole("button", {name: en.questions.post}).click();
+  await expect(page.getByText(en.questions.posted.replace("{name}", person))).toBeVisible();
+  await expect(page.locator("[data-question-mine]")).toHaveText(en.questions.mine);
   await page.waitForTimeout(400);
   await shot(page, "f6-6_4-asked");
 
   const answerer = pages[person] ?? await memberPage(browser, baseURL!, person);
-  await answerer.goto(member);
-  // Before someone opens their own person, the question is in a banner with an Answer link.
-  await answerer.getByRole("link", {name: /A question for you/})
-    .or(answerer.getByRole("link", {name: "Answer", exact: true})).click();
-  await expect(answerer.getByText("Which color skillet would you like, black or red?")).toBeVisible();
+  await answerer.goto("/en");
+  // Home's gold card opens the questions at the one waiting
+  await answerer.locator('[data-home-question="list"]').getByRole("link").click();
+  await expect(answerer.locator("[data-answer-question]").first()).toContainText("Which color skillet would you like, black or red?");
   await shot(answerer, "f6-6_6-a-question-for-you");
-  await answerer.getByLabel("Your answer").fill("Black, please. The red ones chip.");
-  await answerer.getByRole("button", {name: "Send my answer"}).click();
-  await expect(answerer.getByText("You’ve answered.")).toBeVisible();
+  await answerOnBoard(answerer, "en", "Black, please. The red ones chip.");
 
-  await page.goto(member);
-  await expect(page.getByText(`${person} answered`)).toBeVisible();
+  await page.goto("/en/lists/questions");
+  const asked = page.locator("[data-question]").filter({has: page.locator("[data-question-mine]")});
+  await expect(asked).toContainText("Black, please. The red ones chip");
+  await expect(asked).toContainText(en.questions.answeredToday);
   await shot(page, "f6-6_5-answered");
-  await page.goto(member.replace("/en/", "/es/"));
-  await expect(page.getByText(`${person} respondió`)).toBeVisible();
+  await page.goto("/es/lists/questions");
+  await expect(asked).toContainText(es.questions.answeredToday);
   await shot(page, "es-f6-6_5-answered");
 
   // "Something wrong? → Get a new person" is off for now (NEW_PERSON_REQUESTS in src/server/draw/features.ts):

@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {writeFileSync} from "node:fs";
 import {expect, test, type Browser, type Page, type TestInfo} from "@playwright/test";
-import {and, eq} from "drizzle-orm";
+import {and, eq, sql} from "drizzle-orm";
 import en from "../../messages/en.json" with {type: "json"};
 import es from "../../messages/es.json" with {type: "json"};
 import {connectDatabase, runForFamily} from "../../src/server/db/database";
@@ -15,6 +15,7 @@ import {runNotificationCron} from "../helpers/notification-cron";
 import {openPerson} from "../helpers/open-person";
 import {passEarlyClose} from "../helpers/close-season";
 import {openKey, signInWithPin, typePin} from "../helpers/pin-pad";
+import {answerOnBoard, askOnBoard} from "../helpers/ask-on-board";
 
 test.setTimeout(120_000);
 const evidence = process.env.E2E_SCREENSHOT_DIR;
@@ -73,10 +74,8 @@ async function ask(f: Family, page: Page, recipient: number, locale: "en" | "es"
   const m = locale === "en" ? en : es;
   await page.goto(f.member.replace("/en/", `/${locale}/`));
   await openPerson(page);
-  await page.getByRole("button", {name: m.draw.person.askForIdeas.replace("{name}", f.names[recipient]), exact: true}).click();
-  await page.getByLabel(m.draw.askLabel).fill("Would you like blue ribbons? Private question text.");
-  await page.getByRole("button", {name: m.draw.askButton, exact: true}).click();
-  await expect(page.getByText(m.draw.person.sentHint, {exact: true})).toBeVisible();
+  await expect(page.getByRole("link", {name: m.draw.person.askForIdeas.replace("{name}", f.names[recipient]), exact: true})).toBeVisible();
+  await askOnBoard(page, locale, f.names[recipient], {text: "Would you like blue ribbons? Private question text."});
 }
 
 test("F2: an earlier list nudge cannot suppress the open-person reminder; repeat is truthful and private", async ({browser, request}, info) => {
@@ -297,7 +296,7 @@ test("F11 boundary: after lockdown a co-organizer's Home omits operator-only rec
 });
 
 for (const locale of ["en", "es"] as const) {
-  test(`F12: anonymous question appears on Home and inbox, survives unrelated dropout repair, and can be answered in ${locale}`, async ({browser}, info) => {
+  test(`F12: anonymous list question appears on Home and, once due, the inbox; survives unrelated dropout repair; answered in ${locale}`, async ({browser}, info) => {
     const f = await family(browser);
     try {
       const m = locale === "en" ? en : es;
@@ -307,8 +306,12 @@ for (const locale of ["en", "es"] as const) {
       await expect(recipient.getByRole("heading", {name: m.homeScreen.questionTitle, exact: true})).toBeVisible();
       await expect(recipient.getByRole("main")).not.toContainText("Elena");
       await shot(recipient, info, `f12-home-question-${locale}`);
+      // the owner's notice is held back 5–15 minutes so its timing names nobody
       await recipient.goto(`/${locale}/notifications`);
-      const notice = recipient.getByRole("listitem").filter({has: recipient.getByRole("heading", {name: es.notify.templates["question-asked"].title, exact: true})});
+      await expect(recipient.getByRole("heading", {name: es.notify.templates["list-question-asked"].title, exact: true})).toHaveCount(0);
+      await f.database.db.update(outbox).set({deliverAfter: sql`now()`}).where(eq(outbox.familyId, f.familyId));
+      await recipient.reload();
+      const notice = recipient.getByRole("listitem").filter({has: recipient.getByRole("heading", {name: es.notify.templates["list-question-asked"].title, exact: true})});
       await expect(notice).toBeVisible();
       await expect(notice.getByRole("link")).toHaveCount(0);
       await expect(recipient.getByRole("main")).not.toContainText("ribbons");
@@ -325,15 +328,13 @@ for (const locale of ["en", "es"] as const) {
       await expect(recipient.getByRole("heading", {name: m.homeScreen.questionTitle, exact: true})).toBeVisible();
       await shot(recipient, info, `f12-question-after-repair-${locale}`);
       await recipient.getByRole("link", {name: m.homeScreen.questionButton, exact: true}).click();
-      await expect(recipient).toHaveURL(new RegExp(`/exchanges/${f.exchangeId}\\?answer=1$`));
-      await recipient.getByLabel(m.draw.answerLabel).fill("Yes, blue would be lovely.");
-      await recipient.getByRole("button", {name: m.draw.answerButton, exact: true}).click();
-      await expect(recipient.getByText(m.draw.answered, {exact: true})).toBeVisible();
+      await expect(recipient).toHaveURL(new RegExp(`/${locale}/lists/questions$`));
+      await answerOnBoard(recipient, locale, "Yes, blue would be lovely.");
       await shot(recipient, info, `f12-answer-saved-${locale}`);
       await recipient.goto(`/${locale}`);
       await expect(recipient.getByRole("heading", {name: m.homeScreen.questionTitle, exact: true})).toHaveCount(0);
       await asker.goto(`/${locale}/notifications`);
-      await expect(asker.getByRole("heading", {name: en.notify.templates["question-answered"].title, exact: true})).toBeVisible();
+      await expect(asker.getByRole("heading", {name: en.notify.templates["list-question-answered"].title, exact: true})).toBeVisible();
       await record(info, `f12-notice-routing-${locale}`, (await f.notices()).map(n => ({recipient: f.names[f.ids.indexOf(n.personId!)], template: n.template, language: n.language, requesterName: n.requesterName})));
     } finally {await f.close();}
   });

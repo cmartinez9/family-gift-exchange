@@ -32,6 +32,8 @@ const ICONS: Readonly<Record<Template, IconName>> = {
   "budget-changed": "tag",
   "question-asked": "message",
   "question-answered": "message",
+  "list-question-asked": "message",
+  "list-question-answered": "message",
   "list-nudge": "list",
   "sizes-nudge": "shirt",
   "list-sizes-nudge": "list",
