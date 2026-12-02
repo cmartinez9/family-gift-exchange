@@ -351,6 +351,86 @@ test("setup helper: rows, Hide, Undo and completion stay with the person being h
   } finally { await f.close(); }
 });
 
+test("setup stale Undo: returning to yourself cannot reopen either profile's hidden setup", async ({page}, info) => {
+  const f = await family();
+  try {
+    const ownClosed = new Date();
+    await f.database.db.update(people).set({setupClosedAt: ownClosed}).where(eq(people.id, f.marisol));
+    await f.database.db.update(people).set({helperId: f.marisol, noClothes: true}).where(eq(people.id, f.tomas));
+    await f.database.db.insert(items).values({familyId: f.familyId, ownerId: f.tomas, kind: "note", title: "Tea tin"});
+    await signInWithPin(page, f.familyId, "Marisol", "4268");
+    await expect(page).toHaveURL(/\/en$/);
+    await page.goto("/en/account");
+    await page.getByRole("button", {name: "Help Tomas", exact: true}).click();
+    await expect(page.getByRole("region", {name: "Helping mode", exact: true})).toBeVisible();
+    await page.goto("/en");
+    await page.getByRole("button", {name: en.homeScreen.setupHide, exact: true}).click();
+    await expect(page.locator("[data-setup]")).toHaveCount(0);
+    await expect.poll(async () => {
+      const [row] = await f.database.db.select({closed: people.setupClosedAt}).from(people).where(eq(people.id, f.tomas));
+      return Boolean(row.closed);
+    }).toBe(true);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("region", {name: "Helping mode", exact: true}).getByRole("button", {name: "Done", exact: true}).click();
+    await expect(page).toHaveURL(/\/en\/account$/);
+    await expect(page.getByRole("button", {name: en.ui.undo, exact: true})).toBeVisible();
+    await capture(page, info, "stale-undo-after-returning-to-marisol");
+    const undo = page.waitForResponse(response => response.request().method() === "POST");
+    await page.getByRole("button", {name: en.ui.undo, exact: true}).click();
+    expect((await undo).ok()).toBe(true);
+    // The refused stale action must leave both profiles' persisted choices alone.
+    const state = await f.database.db.select({id: people.id, closed: people.setupClosedAt})
+      .from(people).where(eq(people.familyId, f.familyId));
+    expect(state.find(row => row.id === f.marisol)?.closed).toEqual(ownClosed);
+    expect(state.find(row => row.id === f.tomas)?.closed).not.toBeNull();
+    await capture(page, info, "stale-undo-profile-switch-refused");
+    await writeFile(info.outputPath("stale-undo-state.json"), JSON.stringify(state, null, 2));
+  } finally { await f.close(); }
+});
+
+for (const entry of ["sheet", "onboarding"] as const) {
+  for (const boundary of ["profile-switch", "revoked-session"] as const) {
+    test(`setup guide boundary: ${entry} refuses ${boundary} before advancing`, async ({page, context}, info) => {
+      const f = await family();
+      try {
+        await f.database.db.update(people).set({helperId: f.marisol}).where(eq(people.id, f.tomas));
+        await signInWithPin(page, f.familyId, "Marisol", "4268");
+        await expect(page).toHaveURL(/\/en$/);
+        if (entry === "sheet") {
+          await page.goto("/en/account");
+          await page.getByRole("button", {name: en.notify.install.prompt, exact: true}).click();
+          await expect(page.getByRole("dialog")).toBeVisible();
+        } else {
+          await page.goto("/en/welcome/home-screen");
+          await expect(page.getByRole("heading", {name: en.getIn.homeStep.title, exact: true})).toBeVisible();
+        }
+        if (boundary === "profile-switch") {
+          const other = await context.newPage();
+          await other.goto("/en/account");
+          await other.getByRole("button", {name: "Help Tomas", exact: true}).click();
+          await expect(other.getByRole("region", {name: "Helping mode", exact: true})).toBeVisible();
+          await other.close();
+        } else {
+          const cookie = (await context.cookies()).find(value => value.name === "__Host-fge-session")!;
+          await f.database.db.update(sessions).set({revokedAt: new Date()}).where(eq(sessions.id, cookie.value.split(".")[1]));
+        }
+        const before = page.url();
+        const request = page.waitForResponse(response => response.request().method() === "POST");
+        await page.getByRole("button", {name: entry === "sheet" ? en.homeScreenGuide.added : en.getIn.homeStep.added, exact: true}).click();
+        expect((await request).ok()).toBe(true);
+        await expect(page.getByRole("alert").filter({hasText: en.homeScreenGuide.saveFailed})).toBeVisible();
+        expect(page.url()).toBe(before);
+        await expect(page.getByRole("heading", {name: en.homeScreenGuide.openTitle, exact: true})).toHaveCount(0);
+        const state = await f.database.db.select({id: people.id, added: people.homeScreenAddedAt, closed: people.setupClosedAt})
+          .from(people).where(eq(people.familyId, f.familyId));
+        expect(state.every(row => row.added === null && row.closed === null)).toBe(true);
+        await capture(page, info, `${entry}-${boundary}-save-refused`);
+        await writeFile(info.outputPath(`${entry}-${boundary}-state.json`), JSON.stringify(state, null, 2));
+      } finally { await f.close(); }
+    });
+  }
+}
+
 test("setup standalone: a real app window remembers PIN sign-in and session refresh for later browser visits", async ({playwright, browser, browserName, baseURL}, info) => {
   test.skip(browserName !== "chromium" || process.env.E2E_APP_WINDOW !== "1", "Set E2E_APP_WINDOW=1 on a desktop to drive Chromium's real standalone app window.");
   test.setTimeout(100_000);
