@@ -3,13 +3,15 @@ import {and, asc, desc, eq, inArray, sql} from "drizzle-orm";
 import {withFamily} from "../db/client";
 import type {FamilyTransaction} from "../db/database";
 import {items} from "../db/schema";
-import {ListError, requireListActor, requireListEditor, requireListPerson, type ListViewer} from "./access";
+import {isListId, ListError, requireListActor, requireListEditor, requireListPerson, type ListViewer} from "./access";
 import {clearItemClaim, getClaimDestination} from "./claims";
 import {listItemsScope, requireListItem, unnamedLink} from "./item-records";
 import {listEvents, type ListEvents} from "./list-events";
 import {linkPreviewFromUrl, resolveLinkPreview, type LinkPreview} from "./link-preview";
 import {safeStoredLink} from "./link-preview/url";
-import {discardListPhoto, photoStorage, processListPhoto, storeListPhoto, type ListPhotoStorage} from "./photo-storage";
+import {
+  copyListPhoto, discardListPhoto, photoStorage, processListPhoto, storeListPhoto, type ListPhotoStorage,
+} from "./photo-storage";
 import {itemKinds, listText, NOTE_LIMIT, PICTURE_WAIT_MS, TITLE_LIMIT, usdAmount, type ItemKind} from "./validation";
 
 type Item = typeof items.$inferSelect;
@@ -126,6 +128,17 @@ class ItemPhotos {
     }
   }
 
+  async copy(key: string | null | undefined) {
+    if (!key) return undefined;
+    try {
+      const copied = await copyListPhoto(this.getStore(), this.familyId, key);
+      this.created.push(copied);
+      return copied;
+    } catch {
+      throw new ListError("storage-unavailable");
+    }
+  }
+
   async cleanup(keepKeys: (string | null | undefined)[], oldKeys: (string | null | undefined)[] = []) {
     const trash = new Set([...this.created, ...oldKeys].filter(
       (key): key is string => Boolean(key?.startsWith(`wishlist/${this.familyId}/`)) && !keepKeys.includes(key),
@@ -202,6 +215,106 @@ export async function addListItem(viewer: ListViewer, ownerId: string, input: Ad
     usedKeys = [imageKey, iconKey];
     if (later && link) later(() => fillLinkPreview(viewer, ownerId, result.id, link, services));
     return result;
+  } finally {
+    await photos.cleanup(usedKeys);
+  }
+}
+
+type CopyInput = WritableFields & {upload?: Buffer};
+
+/**
+ * What a copy of someone else's thing starts as, once checked in its form: the name, price and note as the
+ * form left them (an empty name keeps an unnamed link's store name; a note or price left out keeps theirs),
+ * their store link and store name, and the copy's own picture file. Never their mark, their place in their
+ * list, or anything that says whose it was. With `fill`, a link whose picture was still on its way waits
+ * for its own, read from the store page after the save.
+ */
+export function copiedItem(
+  source: Item, fields: Partial<ReturnType<typeof writableFields>>,
+  picture: {imageKey?: string; iconKey?: string; upload: boolean}, fill = false, now = Date.now(),
+) {
+  const old = readPreview(source.preview);
+  const imageKey = picture.imageKey ?? null;
+  const price = fields.price === undefined ? source.price : fields.price;
+  const shownTitle = unnamedLink(source) ? "" : source.title;
+  const renamed = Boolean(fields.title) && fields.title !== shownTitle;
+  const waiting = fill && source.kind === "link" && !imageKey && Boolean(source.url) && old.pending !== undefined &&
+    now - old.pending < PICTURE_WAIT_MS;
+  return {
+    kind: source.kind === "link" ? "link" as const : imageKey ? "photo" as const : "note" as const,
+    title: renamed ? fields.title! : source.title,
+    note: fields.note === undefined ? source.note : fields.note,
+    price,
+    url: source.url,
+    store: source.store,
+    imageKey,
+    preview: source.kind === "link" ? {
+      title: old.title, price: old.price, icon: old.icon, brand: old.brand, productId: old.productId,
+      iconKey: imageKey ? undefined : picture.iconKey,
+      imageSource: picture.upload ? "upload" as const : imageKey ? old.imageSource ?? "preview" as const : undefined,
+      titleEdited: old.titleEdited || renamed,
+      priceEdited: old.priceEdited || price !== source.price,
+      ...(old.untitled && {untitled: old.untitled}),
+      ...(waiting && {pending: now}),
+    } : null,
+  };
+}
+
+/** The active thing on this list copied from that one, if there is one. */
+async function existingCopy(tx: FamilyTransaction, familyId: string, ownerId: string, sourceId: string) {
+  const [copy] = await tx.select().from(items)
+    .where(and(listItemsScope(familyId, ownerId), eq(items.copiedFromItemId, sourceId))).limit(1);
+  return copy;
+}
+
+/**
+ * "Add to my list too": your own copy of a thing on someone else's list, on the list you act for, at its
+ * end. The other person is not told and nothing marks their list; their later edits or removal never
+ * reach the copy, which keeps its own picture file. A second add of the same thing returns the first copy.
+ */
+export async function copyListItem(viewer: ListViewer, sourceItemId: string, input: CopyInput = {}, services: ItemServices = {}) {
+  const fields = writableFields(input);
+  const found = await withFamily(viewer.familyId, async (tx) => {
+    const current = await requireListActor(tx, viewer);
+    const item = await requireListItem(tx, viewer.familyId, sourceItemId);
+    await requireListPerson(tx, viewer.familyId, item.ownerId);
+    if (item.ownerId === current.actingAs) throw new ListError("forbidden");
+    await requireListPerson(tx, viewer.familyId, current.actingAs);
+    return {source: item, copy: await existingCopy(tx, viewer.familyId, current.actingAs, item.id)};
+  });
+  const {source} = found;
+  if (found.copy) return {item: projectItem(found.copy), sourceOwnerId: source.ownerId, created: false};
+
+  const photos = new ItemPhotos(viewer.familyId, services.storage);
+  let usedKeys: (string | undefined)[] = [];
+  try {
+    const imageKey = input.upload
+      ? await photos.save(await processListPhoto(input.upload), true)
+      : await photos.copy(source.imageKey);
+    const iconKey = imageKey ? undefined : await photos.copy(readPreview(source.preview).iconKey);
+    const values = copiedItem(source, fields, {imageKey, iconKey, upload: Boolean(input.upload)}, Boolean(services.later));
+    const result = await withFamily(viewer.familyId, async (tx) => {
+      // Serializes additions and ordering changes for this list, as adding does.
+      await requireListEditor(tx, viewer, viewer.actingAs, true);
+      const earlier = await existingCopy(tx, viewer.familyId, viewer.actingAs, source.id);
+      if (earlier) return {item: projectItem(earlier), created: false};
+      const [last] = await tx.select({position: items.position}).from(items)
+        .where(listItemsScope(viewer.familyId, viewer.actingAs)).orderBy(desc(items.position)).limit(1);
+      const [item] = await tx.insert(items).values({
+        ...values, familyId: viewer.familyId, ownerId: viewer.actingAs, copiedFromItemId: source.id,
+        position: (last?.position ?? -1) + 1,
+      }).returning();
+      return {item: projectItem(item), created: true};
+    });
+    if (result.created) {
+      usedKeys = [imageKey, iconKey];
+      const link = source.url;
+      const later = services.later;
+      if (values.preview?.pending !== undefined && link && later) {
+        later(() => fillLinkPreview(viewer, viewer.actingAs, result.item.id, link, services));
+      }
+    }
+    return {...result, sourceOwnerId: source.ownerId};
   } finally {
     await photos.cleanup(usedKeys);
   }
@@ -350,11 +463,22 @@ export async function fillLinkPreview(
   }
 }
 
-export async function removeListItem(viewer: ListViewer, ownerId: string, itemId: string, services: ItemServices = {}) {
+export function removeListItem(viewer: ListViewer, ownerId: string, itemId: string, services: ItemServices = {}) {
+  return deleteListItem(viewer, ownerId, itemId, services);
+}
+
+export async function undoListCopy(viewer: ListViewer, ownerId: string, itemId: string, sourceItemId: string, services: ItemServices = {}) {
+  if (!isListId(sourceItemId)) throw new ListError("not-found");
+  return deleteListItem(viewer, ownerId, itemId, services, sourceItemId);
+}
+
+async function deleteListItem(viewer: ListViewer, ownerId: string, itemId: string, services: ItemServices, sourceItemId?: string) {
   const keys = await withFamily(viewer.familyId, async (tx) => {
     await requireListEditor(tx, viewer, ownerId, true);
     const item = await requireListItem(tx, viewer.familyId, itemId, true);
-    if (item.ownerId !== ownerId) throw new ListError("not-found");
+    if (item.ownerId !== ownerId || (sourceItemId !== undefined && item.copiedFromItemId !== sourceItemId)) {
+      throw new ListError("not-found");
+    }
     await notifyClaimChange(tx, item, services.events ?? listEvents, "deleted");
     await tx.update(items).set({archivedAt: new Date(), imageKey: null, preview: null}).where(and(
       eq(items.familyId, viewer.familyId), eq(items.id, itemId),

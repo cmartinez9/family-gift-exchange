@@ -437,6 +437,17 @@
     "photoAdded": "Foto agregada",
     "tookOff": "Quitaste {title}",
     "added": "Agregado a tu lista",
+    "copy": {
+      "add": "Agregar a mi lista también",
+      "addFor": "Agregar a la lista de {name} también",
+      "addedFor": "Agregado a la lista de {name}",
+      "onList": "También está en tu lista",
+      "onListFor": "También está en la lista de {name}",
+      "seeIt": "Verlo",
+      "title": "Agregar a mi lista",
+      "titleFor": "Agregar a la lista de {name}",
+      "lead": "De la lista de {name}. Cambia lo que quieras y agrégalo."
+    },
     "pictureComing": "Trayendo la foto de {store}",
     "pictureComingSub": "Guardado. La foto ya viene en camino.",
     "editNotice": "Si alguien ya va a regalarlo, le contaremos qué cambió. No verás quién, ni si alguien lo va a regalar.",

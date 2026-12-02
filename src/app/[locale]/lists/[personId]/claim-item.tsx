@@ -8,18 +8,23 @@ import {BudgetMeasure, ItemCard, MineLine, StatusLine} from "@/components/ui/ite
 import {ClaimCard} from "@/components/ui/motion/claim";
 import {toast} from "@/components/ui/toast";
 import {claimCommand} from "../actions";
+import {CopyLine, type AddsTo} from "../copy-line";
 import {runListAction} from "../client-action";
 import {ItemThumb, type ListItemView} from "../item-view";
 
 /**
  * One gift on someone else's list. Rose when someone else is getting it, with no name. "I'm getting this"
  * dyes the card pine from your thumb and hangs a knitted tag on it; Undo lifts the tag. If someone else
- * got there a second first, the card turns rose and says so in words.
+ * got there a second first, the card turns rose and says so in words. Every card can also be added to the
+ * list you act for (CopyLine).
  */
-export function ClaimItem({actingAs, item, budget, canClaim}: {
+export function ClaimItem({actingAs, ownerId, item, budget, canClaim, addsTo}: {
   actingAs: string;
+  /** Whose list this is. */
+  ownerId: string;
   item: ListItemView;
   canClaim: boolean;
+  addsTo: AddsTo;
   /** Your person's budget, for the measure under each price. */
   budget?: string | null;
 }) {
@@ -70,13 +75,14 @@ export function ClaimItem({actingAs, item, budget, canClaim}: {
       underLabel={t("budgetOf", {amount: money(budget)})} overLabel={t("budgetOver", {amount: money(budget)})} />
     : null;
 
+  const copy = <CopyLine ownerId={ownerId} item={item} addsTo={addsTo} />;
   let card: ReactNode;
   if (!canClaim) {
-    card = <ItemCard {...common} />;
+    card = <ItemCard {...common} details={copy} />;
   } else if (late || item.claim === "someone") {
     card = (
       <ItemCard tone="taken" {...common}
-        details={<>{measure}<StatusLine>{late ? t("justGot") : t("someone")}</StatusLine></>}
+        details={<>{measure}<StatusLine>{late ? t("justGot") : t("someone")}</StatusLine>{copy}</>}
         after={late ? <Track className="mt-3"><p className="text-body" role="status">{t("lateTap")}</p></Track> : undefined} />
     );
   } else {
@@ -88,11 +94,12 @@ export function ClaimItem({actingAs, item, budget, canClaim}: {
               {measure}
               <Button variant="small" icon="gift" className="mt-2.5" data-claim-origin="" disabled={pending}
                 onClick={() => run("claim")}>{t("claim")}</Button>
+              {copy}
             </>} />
         )}
         mine={(
           <ItemCard tone="mine" tag="space" {...common}
-            details={measure}
+            details={<>{measure}{copy}</>}
             after={(
               <MineLine action={<TextButton disabled={pending} onClick={() => run("undo")}>{t("undoClaim")}</TextButton>}>
                 {t("mine")}

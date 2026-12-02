@@ -22,12 +22,13 @@ vi.mock("next-intl/server", async () => {
   };
 });
 vi.mock("next/navigation", async (importOriginal) => ({...await importOriginal<typeof import("next/navigation")>(), notFound: () => { throw new Error("not found"); }}));
+vi.mock("../../src/app/[locale]/lists/actions", () => ({undoCopyItem: vi.fn()}));
 vi.mock("@/server/auth", () => ({requireViewer: async () => viewer}));
 vi.mock("@/server/draw", () => ({memberDrawStatus, listOwnQuestions, NEW_PERSON_REQUESTS: false, DrawError: class extends Error {}}));
 vi.mock("../../src/app/[locale]/exchanges/actions", () => ({reveal, readPersonList, memberAction: vi.fn()}));
 vi.mock("../../src/app/[locale]/exchanges/person-list", () => ({loadOpenedPerson}));
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({href, children}: {href: string; children: ReactNode}) => <a href={href}>{children}</a>,
+  Link: ({href, children, ...rest}: {href: string; children: ReactNode}) => <a href={href} {...rest}>{children}</a>,
   useRouter: () => ({push: vi.fn()}),
 }));
 
@@ -236,4 +237,22 @@ it.each(["en", "es"] as const)("opens newly available recipient props after a fa
   expect(container.textContent).toContain("Tops L");
   expect(container.textContent).not.toContain("Tops M");
   expect(button(messages.draw.person.askForIdeas.replace("{name}", "Alex Rivera"))).toBeDefined();
+});
+
+it.each(["en", "es"] as const)("offers the shared copy action and saved-copy line on Your person in %s", async (locale) => {
+  settings.locale = locale;
+  memberDrawStatus.mockResolvedValue({status: "ready", seen: true, canReport: false, subjectName: "Sam",
+    exchange: {id: "exchange", name: "Christmas", version: 1, budgetAmount: null}});
+  loadOpenedPerson.mockResolvedValue({id: "alex", name: "Alex", list: {sizes: null, about: [], addsTo: {id: "member", name: null}, items: [
+    {id: "scarf", title: "Blue scarf", store: null, price: null, photo: null, note: null},
+    {id: "teapot", title: "Teapot", store: null, price: null, photo: null, note: null, onMyList: true},
+  ]}});
+  await renderPage();
+  const messages = locale === "en" ? en : es;
+  const add = container.querySelector<HTMLAnchorElement>("[data-copy=add]")!;
+  expect(add.textContent).toBe(messages.lists.copy.add);
+  expect(add.getAttribute("href")).toBe("/lists/alex/items/scarf/copy?exchange=exchange");
+  const saved = container.querySelector("[data-copy=on-list]")!;
+  expect(saved.textContent).toBe(messages.lists.copy.onList + messages.lists.copy.seeIt);
+  expect(saved.querySelector("a")?.getAttribute("href")).toBe("/lists/member");
 });

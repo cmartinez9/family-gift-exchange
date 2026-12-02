@@ -75,7 +75,7 @@ beforeEach(() => {
       ...values, id: "item", note: values.note ?? null, url: values.url ?? null,
       imageKey: values.imageKey ?? null, price: values.price ?? null, store: values.store ?? null,
       starred: false, position: values.position ?? 0, preview: values.preview ?? null,
-      createdAt: new Date(), updatedAt: new Date(), archivedAt: null,
+      copiedFromItemId: values.copiedFromItemId ?? null, createdAt: new Date(), updatedAt: new Date(), archivedAt: null,
     };
     return [saved];
   }})});

@@ -24,6 +24,7 @@ import {Sheet} from "@/components/ui/sheet";
 import {toast} from "@/components/ui/toast";
 import {useLocale} from "next-intl";
 import {memberAction, readPersonList, reveal, type FormState, type MemberContext, type RevealState} from "./actions";
+import {CopyLine} from "../lists/copy-line";
 import type {OpenedPerson, PersonList} from "./person-list";
 
 export type Outgoing = {id: string; text: string; answer: string | null};
@@ -209,7 +210,7 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
         )}
       </KnitIn>
 
-      {name && list && <PersonListSection name={name} id={person!.id} list={list} budget={budget} nudged={person?.nudged}
+      {name && list && <PersonListSection name={name} id={person!.id} exchangeId={context.practice ? undefined : context.id} list={list} budget={budget} nudged={person?.nudged}
         onAsk={canAsk ? () => setAsk(true) : undefined} />}
       {exchangeFacts}
 
@@ -219,8 +220,8 @@ export function MemberPerson({context, seen, opened, canReport, canAsk, budget, 
   );
 }
 
-function PersonListSection({name, id, list, budget, nudged, onAsk}: {
-  name: string; id: string; list: PersonList; budget: number | null; nudged?: boolean; onAsk?: () => void;
+function PersonListSection({name, id, list, budget, nudged, onAsk, exchangeId}: {
+  name: string; id: string; list: PersonList; budget: number | null; nudged?: boolean; onAsk?: () => void; exchangeId?: string;
 }) {
   const t = useTranslations("draw");
   const format = useFormatter();
@@ -255,6 +256,7 @@ function PersonListSection({name, id, list, budget, nudged, onAsk}: {
                     <BudgetMeasure price={price} budget={budget}
                       underLabel={t("person.budgetUnder", {budget: money(budget)})} overLabel={t("person.budgetOver", {budget: money(budget)})} />
                   )}
+                  {list.addsTo && <CopyLine ownerId={id} item={item} addsTo={list.addsTo} exchangeId={exchangeId} />}
                 </>}
                 note={item.note ?? undefined} />
             );

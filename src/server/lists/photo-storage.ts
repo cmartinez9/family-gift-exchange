@@ -97,6 +97,19 @@ export async function storeListPhoto(store: ListPhotoStorage, familyId: string, 
   return key;
 }
 
+/**
+ * Stores a second copy of one of the family's pictures under a new key, so the copy lives and dies with its
+ * own item.
+ */
+export async function copyListPhoto(store: ListPhotoStorage, familyId: string, key: string) {
+  if (!key.startsWith(`wishlist/${familyId}/`)) throw new ListError("storage-unavailable");
+  const stored = await store.get(key);
+  if (!stored) throw new ListError("storage-unavailable");
+  const bytes = Buffer.from(await new Response(stored).arrayBuffer());
+  if (!bytes.length) throw new ListError("storage-unavailable");
+  return storeListPhoto(store, familyId, bytes);
+}
+
 export async function discardListPhoto(store: ListPhotoStorage, key: string) {
   try {
     await store.remove(key);
