@@ -47,7 +47,6 @@ async function family(browser: Browser, baseURL: string) {
 }
 
 async function capture(page: Page, info: TestInfo, name: string) {
-  await page.evaluate(() => document.fonts.ready);
   await page.screenshot({path: info.outputPath(`${name}.png`), fullPage: true, animations: "disabled"});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
