@@ -1,15 +1,16 @@
 import {getTranslations} from "next-intl/server";
 import type {Viewer} from "@/server/auth";
 import {myPerson} from "@/server/draw";
+import type {AddsTo} from "../lists/copy-line";
 import {getWishlist} from "@/server/lists";
 import {aboutFields, sizeKinds, sizePresets, type AboutField} from "@/server/lists/validation";
 import {noteEmptyListViewed} from "@/server/messages";
 
 export type PersonItem = {
-  id: string; title: string; store: string | null; price: string | null; photo: string | null; note: string | null;
+  id: string; title: string; store: string | null; price: string | null; photo: string | null; note: string | null; onMyList?: true; myCopyId?: string;
 };
 /** What your person's page shows after the reveal: their list, a sizes line and what they put in About me. */
-export type PersonList = {items: PersonItem[]; sizes: string | null; about: Array<{field: AboutField; value: string}>};
+export type PersonList = {addsTo?: AddsTo; items: PersonItem[]; sizes: string | null; about: Array<{field: AboutField; value: string}>};
 /** Your person, already opened: who they are, their list, and whether an empty list asked for a nudge. */
 export type OpenedPerson = {id: string; name: string; list: PersonList; nudged: boolean};
 
@@ -30,6 +31,7 @@ export async function loadPersonList(viewer: Viewer, personId: string): Promise<
     return [`${t(`size.${kind}`)} ${value}${kind === "shoes" && system ? ` (${t(`shoe.${system}`)})` : ""}`];
   });
   return {name: list.owner.name, list: {
+    ...(list.addsTo && {addsTo: list.addsTo}),
     sizes: shown.length ? shown.join(" · ") : null,
     about: aboutFields.flatMap((field) => {
       const value = list.about[field];
@@ -39,6 +41,8 @@ export async function loadPersonList(viewer: Viewer, personId: string): Promise<
       // A thing named only by its store ("Amazon") does not repeat the store's name under it.
       id: item.id, title: item.title, store: item.unnamed ? null : item.store, price: item.price, note: item.note,
       photo: item.hasPhoto ? "photo" : item.hasIcon ? "icon" : null,
+      ...(item.onMyList && {onMyList: true as const}),
+      ...(item.myCopyId && {myCopyId: item.myCopyId}),
     })),
   }};
 }

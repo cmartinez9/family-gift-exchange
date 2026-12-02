@@ -9,6 +9,8 @@ import {haptic} from "@/components/ui/motion/haptic";
 import {useFormMove} from "@/components/ui/motion/page-motion";
 import {toast} from "@/components/ui/toast";
 import type {Feedback, FormState} from "./action-types";
+import {undoCopyItem} from "./actions";
+import type {AddsTo} from "./copy-line";
 import {runListAction} from "./client-action";
 
 /** A problem in words, with the alert icon; or nothing. Saved feedback is a toast. */
@@ -106,19 +108,38 @@ function TickMark({done, onPine}: {done: boolean; onPine: boolean}) {
 
 /**
  * A toast the page asks for after a redirect ("Added to your list"), then the address drops the ask so a
- * reload does not repeat it.
+ * reload does not repeat it. `undo` takes the thing just added back off its list (Add to my list too).
  */
-export function FlashToast({message}: {message: string | null}) {
+export function FlashToast({message, undo}: {message: string | null; undo?: {ownerId: string; itemId: string; sourceItemId: string}}) {
+  const t = useTranslations("lists");
   const shown = useRef<string | null>(null);
+  const ownerId = undo?.ownerId, itemId = undo?.itemId, sourceItemId = undo?.sourceItemId;
   useEffect(() => {
-    if (!message || shown.current === message) return;
-    shown.current = message;
+    if (!message) return;
+    const ask = `${message}\n${itemId ?? ""}`;
+    if (shown.current === ask) return;
+    shown.current = ask;
     haptic("success");
-    toast(message);
+    toast(ownerId && itemId && sourceItemId ? {message, undo: () => {
+      void runListAction(() => undoCopyItem(ownerId, itemId, sourceItemId)).then((result) => {
+        if (result.error) toast({message: t(`feedback.${result.error}`), icon: "alert"});
+      });
+    }} : message);
     // drop the ask from the address without navigating again
     const url = new URL(window.location.href);
     url.searchParams.delete("done");
+    url.searchParams.delete("copy");
     window.history.replaceState(window.history.state, "", url);
-  }, [message]);
+  }, [message, ownerId, itemId, sourceItemId, t]);
   return null;
+}
+
+export function CopyFlashToast({done, copy, items, addsTo}: {
+  done?: string; copy?: string; items: {id: string; myCopyId?: string}[]; addsTo?: AddsTo;
+}) {
+  const t = useTranslations("lists");
+  const source = done === "copied" && copy ? items.find(({myCopyId}) => myCopyId === copy) : undefined;
+  if (!source || !addsTo || !copy) return null;
+  return <FlashToast message={addsTo.name ? t("copy.addedFor", {name: addsTo.name}) : t("added")}
+    undo={{ownerId: addsTo.id, itemId: copy, sourceItemId: source.id}} />;
 }

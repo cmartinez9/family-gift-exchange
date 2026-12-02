@@ -101,3 +101,10 @@ it("still opens the person if the nudge request fails", async () => {
   noteEmptyListViewed.mockRejectedValue(new Error("unavailable"));
   expect(await loadOpenedPerson(viewer, "exchange", 1)).toMatchObject({name: "Alex", nudged: false});
 });
+
+it("carries the acting list and saved-copy state to Your person", async () => {
+  getWishlist.mockResolvedValue({owner: {name: "Alex", noClothes: false}, sizes: [], about: {}, addsTo: {id: "member", name: null}, items: [
+    {id: "scarf", title: "Blue scarf", store: null, price: null, note: null, hasPhoto: false, hasIcon: false, onMyList: true, myCopyId: "copy"},
+  ]});
+  expect(await readPersonList("alex")).toMatchObject({addsTo: {id: "member", name: null}, items: [{id: "scarf", onMyList: true, myCopyId: "copy"}]});
+});

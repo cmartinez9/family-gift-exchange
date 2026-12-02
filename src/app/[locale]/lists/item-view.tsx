@@ -18,12 +18,14 @@ export type ListItemView = {
   pictureComing?: boolean;
   /** A link whose store gave no product name, so its title is the store's name alone ("Amazon"). */
   unnamed?: boolean;
+  /** Viewer-specific saved status from getWishlist. */
+  onMyList?: boolean;
 };
 
 type ProjectedItem = {
   id: string; kind: ItemKind; title: string; note: string | null; price: string | null; store: string | null;
   url: string | null; hasPhoto: boolean; updatedAt: Date; claim?: "mine" | "someone";
-  pictureComing?: boolean; unnamed?: boolean;
+  pictureComing?: boolean; unnamed?: boolean; onMyList?: boolean;
 };
 
 export function photoPath(locale: string, itemId: string, updatedAt: Date) {
@@ -37,6 +39,7 @@ export function toItemView(item: ProjectedItem, locale: string): ListItemView {
     ...(item.claim ? {claim: item.claim} : {}),
     ...(item.pictureComing ? {pictureComing: true} : {}),
     ...(item.unnamed ? {unnamed: true} : {}),
+    ...(item.onMyList ? {onMyList: true} : {}),
   };
 }
 

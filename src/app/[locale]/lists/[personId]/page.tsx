@@ -6,7 +6,7 @@ import {Screen} from "@/components/ui/screen";
 import {requireViewer} from "@/server/auth";
 import {getListExchangeCard} from "@/server/lists";
 import {getListRecipient} from "@/server/lists/my-person";
-import {FlashToast} from "../controls";
+import {CopyFlashToast, FlashToast} from "../controls";
 import {loadWishlist} from "../data";
 import {toItemView} from "../item-view";
 import {sizeLine} from "../size-line";
@@ -17,10 +17,10 @@ import {ProfileSummary} from "./profile-summary";
 
 export default async function PersonListPage({params, searchParams}: {
   params: Promise<{personId: string}>;
-  searchParams: Promise<{done?: string}>;
+  searchParams: Promise<{done?: string; copy?: string}>;
 }) {
   const viewer = await requireViewer();
-  const [{personId}, {done}] = await Promise.all([params, searchParams]);
+  const [{personId}, {done, copy}] = await Promise.all([params, searchParams]);
   const [list, exchange, t, ui, locale] = await Promise.all([
     loadWishlist(viewer, personId), getListExchangeCard(viewer), getTranslations("lists"), getTranslations("ui"), getLocale(),
   ]);
@@ -40,8 +40,10 @@ export default async function PersonListPage({params, searchParams}: {
 
   const recipientId = await getListRecipient(viewer, exchange?.id);
   const budget = recipientId === list.owner.id ? exchange?.budgetAmount ?? null : null;
+  const addsTo = list.addsTo ?? {id: viewer.actingAs, name: null};
   return (
     <Screen back="/lists" name={t("namedList", {name: list.owner.name})}>
+      <CopyFlashToast done={done} copy={copy} items={list.items} addsTo={addsTo} />
       <BackRow href="/lists" parent={t("familyLists")} backLabel={ui("back")} />
       <div className="flex items-center gap-4 px-edge pt-4 text-snow-white max-[299px]:flex-col max-[299px]:items-start max-[299px]:gap-3">
         <Avatar name={list.owner.name} on="ground" size={56} />
@@ -54,7 +56,8 @@ export default async function PersonListPage({params, searchParams}: {
           : (
             <KnitIn as="ul" className="flex flex-col gap-card-gap">
               {items.map((item) => (
-                <li key={item.id}><ClaimItem actingAs={viewer.actingAs} item={item} budget={budget} canClaim={list.canClaim} /></li>
+                <li key={item.id}><ClaimItem actingAs={viewer.actingAs} ownerId={list.owner.id} item={item} budget={budget}
+                  canClaim={list.canClaim} addsTo={addsTo} /></li>
               ))}
             </KnitIn>
           )}
