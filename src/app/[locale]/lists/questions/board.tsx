@@ -116,14 +116,14 @@ function useTakeOff() {
   const errors = useTranslations("questions.errors");
   const [pending, start] = useTransition();
   const takeOff = (id: string) => start(async () => {
-    const result = await removeQuestion(id);
+    const result = await runQuestionAction(() => removeQuestion(id));
     if ("error" in result) {
       toast(errors(result.error));
       return;
     }
     haptic("success");
     toast({message: t("tookOff"), undo: () => {
-      void restoreQuestion(id).then((undone) => {
+      void runQuestionAction(() => restoreQuestion(id)).then((undone) => {
         if ("error" in undone) toast(errors(undone.error));
       });
     }});
@@ -287,7 +287,7 @@ function AskSheet({open, onClose, people, initial}: {
         <Button variant="card" icon="message" disabled={working} onClick={() => post(step.draft)}>
           {working ? t("posting") : t("post")}
         </Button>
-        <TextButton className="self-center" onClick={() => setStep({kind: "ask"})}>{t("change")}</TextButton>
+        <TextButton className="self-center" disabled={working} onClick={() => setStep({kind: "ask"})}>{t("change")}</TextButton>
       </Sheet>
     );
   }
