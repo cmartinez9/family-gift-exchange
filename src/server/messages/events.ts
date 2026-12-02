@@ -86,9 +86,19 @@ async function notifyPerson(event: PersonEvent, template: PersonTemplate, tx: Fa
   })));
   if (deliverAfter) {
     if (recipients.length && process.env.VERCEL) {
-      await send("list-question-notices", {familyId: event.familyId}, {
-        delaySeconds: Math.max(0, Math.ceil((deliverAfter.getTime() - Date.now()) / 1000)),
-      });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          send("list-question-notices", {familyId: event.familyId}, {
+            delaySeconds: Math.max(0, Math.ceil((deliverAfter.getTime() - Date.now()) / 1000)),
+          }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("Question notice queue publish timed out")), 3000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
     }
   } else schedulePushDelivery(event.familyId);
 }

@@ -12,7 +12,7 @@ import {families, listQuestions, outbox, people} from "../../src/server/db/schem
 import {listNotifications} from "../../src/server/messages/inbox";
 import {answerListQuestion, checkListQuestion, retryAllWaitingAnswers, retryWaitingAnswers} from "../../src/server/lists/question-rewrites";
 import {
-  dailyQuestionLimit, getQuestionBoard, listAskedQuestions, postListQuestion, questionSummary, removeListQuestion,
+  dailyQuestionLimit, draftLifetime, getQuestionBoard, listAskedQuestions, postListQuestion, questionSummary, removeListQuestion,
   restoreListQuestion, seal, takeBackListQuestion, waitingOnHelpedLists,
 } from "../../src/server/lists/questions";
 import {fakeTranslate, type QuestionLanguage, type Translator} from "../../src/server/lists/translate";
@@ -85,6 +85,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   for (const id of [familyId, otherFamilyId]) {
     await withFamily(id, (tx) => tx.delete(families).where(eq(families.id, id)));
@@ -190,6 +192,25 @@ it("posts a sealed draft once across repeated and concurrent submissions", async
   await expect(postListQuestion(viewers.rosa, ids.elena, checked.draft)).rejects.toMatchObject({code: "expired"});
 });
 
+it("recovers an already-posted expired ticket while enforcing its bindings and rejecting expired new posts", async () => {
+  vi.stubEnv("VERCEL", "1");
+  const checked = await checkListQuestion(viewers.tomas, ids.elena, "Coffee or tea in the morning?", "en", fakeTranslate);
+  const unposted = await checkListQuestion(viewers.tomas, ids.elena, "Is the scarf wool?", "en", fakeTranslate);
+  const otherSession = await signIn(ids.tomas);
+  const posted = await postListQuestion(viewers.tomas, ids.elena, checked.draft);
+  const expiredAt = Date.now() + draftLifetime + 60_000;
+  vi.spyOn(Date, "now").mockReturnValue(expiredAt);
+
+  expect(await postListQuestion(viewers.tomas, ids.elena, checked.draft)).toEqual(posted);
+  await expect(postListQuestion(viewers.tomas, ids.elena, unposted.draft)).rejects.toMatchObject({code: "expired"});
+  await expect(postListQuestion(viewers.rosa, ids.elena, checked.draft)).rejects.toMatchObject({code: "expired"});
+  await expect(postListQuestion(viewers.tomas, ids.rosa, checked.draft)).rejects.toMatchObject({code: "expired"});
+  await expect(postListQuestion(otherSession, ids.elena, checked.draft)).rejects.toMatchObject({code: "expired"});
+  expect(await rows()).toHaveLength(1);
+  expect(await notices()).toHaveLength(1);
+  expect(send).toHaveBeenCalledOnce();
+});
+
 it("never lets anyone ask on a list they can edit, and helpers ask and answer as the person they act for", async () => {
   await expect(checkListQuestion(viewers.elena, ids.elena, "Is this mine?", "es", fakeTranslate)).rejects.toMatchObject({code: "own-list"});
   // Rosa keeps Beto's list, so she answers there; acting as Beto, she cannot ask on her own list either
@@ -269,6 +290,41 @@ it("rolls back the question and held notice if delayed delivery cannot be schedu
   await expect(ask(viewers.tomas, ids.elena, "Coffee or tea in the morning?")).rejects.toThrow("queue unavailable");
   expect(await rows()).toEqual([]);
   expect(await notices()).toEqual([]);
+});
+
+it("rolls back a stalled queue publish and releases the family lock before the publish settles", async () => {
+  vi.stubEnv("VERCEL", "1");
+  const checked = await checkListQuestion(viewers.tomas, ids.elena, "Coffee or tea in the morning?", "en", fakeTranslate);
+  const called = Promise.withResolvers<void>();
+  const stalled = Promise.withResolvers<Awaited<ReturnType<typeof send>>>();
+  vi.mocked(send).mockImplementationOnce(() => {
+    called.resolve();
+    return stalled.promise;
+  });
+  const observed = vi.fn<(value: unknown) => void>();
+  vi.useFakeTimers({toFake: ["setTimeout", "clearTimeout"]});
+  const posting = postListQuestion(viewers.tomas, ids.elena, checked.draft).then(observed, (error: unknown) => observed({error}));
+  try {
+    await called.promise;
+    const otherFamilyOperation = withFamily(familyId, (tx) => lockFamily(tx, familyId));
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(observed).toHaveBeenCalledOnce(), {timeout: 1000});
+    expect(observed.mock.calls[0][0]).toMatchObject({error: new Error("Question notice queue publish timed out")});
+    expect(await otherFamilyOperation).toBe(true);
+    expect(await rows()).toEqual([]);
+    expect(await notices()).toEqual([]);
+
+    stalled.resolve({messageId: "late-notice"});
+    const retried = await postListQuestion(viewers.tomas, ids.elena, checked.draft);
+    expect(retried.id).toBe(checked.draft.split(".")[0]);
+    expect(await rows()).toHaveLength(1);
+    expect(await notices()).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+    stalled.resolve({messageId: "late-notice"});
+    await posting;
+  }
 });
 
 it("keeps an answer that cannot be translated yet sealed, shows it as waiting, and posts it on retry", async () => {

@@ -134,10 +134,11 @@ export async function postListQuestion(viewer: ListViewer, ownerId: string, tick
   return withFamily(viewer.familyId, async (tx) => {
     const {current, owner} = await askableOwner(tx, viewer, ownerId);
     if (draft.familyId !== viewer.familyId || draft.sessionId !== current.sessionId || draft.actingAs !== current.actingAs
-      || draft.ownerId !== owner.id || draft.expires <= Date.now()) throw new QuestionError("expired");
+      || draft.ownerId !== owner.id) throw new QuestionError("expired");
     const id = draftId.toLowerCase();
     const [existing] = await tx.select({id: listQuestions.id}).from(listQuestions).where(questionScope(viewer.familyId, id));
     if (existing) return {id, ownerName: owner.displayName};
+    if (draft.expires <= Date.now()) throw new QuestionError("expired");
     const today = await tx.select({id: listQuestions.id, familyId: listQuestions.familyId, askerSealed: listQuestions.askerSealed})
       .from(listQuestions).where(and(eq(listQuestions.familyId, viewer.familyId), gte(listQuestions.createdAt, todayStart())));
     if (today.filter((row) => askedBy(row, current.actingAs)).length >= dailyQuestionLimit) throw new QuestionError("limit");
