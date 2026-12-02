@@ -382,12 +382,12 @@ it("processes every pending push across batches and retries each transient failu
   const notice = {familyId, personId: owner.personId, language: "en", template: "budget-changed"} as const;
   for (let count = 0; count < 12; count++) await sendMessage(notice);
 
-  await deliverPendingPushForFamily(familyId, sender);
+  expect(await deliverPendingPushForFamily(familyId, sender)).toEqual({retryableHeldNotices: false});
   expect(sender).toHaveBeenCalledTimes(12);
   expect(new Set(sender.mock.calls.map(([, payload]) => payload.tag)).size).toBe(12);
 
   sender.mockClear().mockResolvedValue("sent");
-  await deliverPendingPushForFamily(familyId, sender);
+  expect(await deliverPendingPushForFamily(familyId, sender)).toEqual({retryableHeldNotices: false});
   expect(sender).toHaveBeenCalledTimes(12);
   const rows = await withFamily(familyId, (tx) => tx.select().from(outbox));
   expect(rows).toHaveLength(12);
@@ -426,6 +426,65 @@ it.each([429, 503, "timeout"] as const)("reports a retryable due held notice aft
   expect(provider).toHaveBeenCalledTimes(13);
   const retried = await withFamily(familyId, (tx) => tx.select().from(outbox).where(eq(outbox.id, dueId)));
   expect(retried).toMatchObject([{status: "sent", pushAttempts: 2}]);
+});
+
+it.each(["retry", "timeout", "sent"] as const)("keeps delivery incomplete while another sender holds a due notice before returning %s", async (outcome) => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  const owner = await signedInDevice(members[0].id);
+  await subscribePush(owner, browserSubscription());
+  const dueId = randomUUID();
+  const futureId = randomUUID();
+  await withFamily(familyId, (tx) => tx.insert(outbox).values([
+    {id: dueId, familyId, personId: owner.personId, channel: "push" as const, language: "en" as const,
+      template: "list-question-asked", status: "pending" as const, deliverAfter: new Date(Date.now() - 60_000)},
+    {id: futureId, familyId, personId: owner.personId, channel: "push" as const, language: "en" as const,
+      template: "list-question-asked", status: "pending" as const, deliverAfter: new Date(Date.now() + 15 * 60_000)},
+  ]));
+  const sending = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const backgroundSender = vi.fn<PushSender>(async () => {
+    sending.resolve();
+    await finish.promise;
+    if (outcome === "timeout") throw new DOMException("Timed out", "TimeoutError");
+    return outcome;
+  });
+  const background = deliverPendingPushForFamily(familyId, backgroundSender);
+  const queueSender = vi.fn<PushSender>().mockResolvedValue("sent");
+  try {
+    await sending.promise;
+    expect(await deliverPendingPushForFamily(familyId, queueSender)).toEqual({retryableHeldNotices: true});
+    expect(queueSender).not.toHaveBeenCalled();
+    finish.resolve();
+    expect(await background).toEqual({retryableHeldNotices: outcome !== "sent"});
+    expect(await deliverPendingPushForFamily(familyId, queueSender)).toEqual({retryableHeldNotices: false});
+    expect(queueSender).toHaveBeenCalledTimes(outcome === "sent" ? 0 : 1);
+    const stored = await withFamily(familyId, (tx) => tx.select().from(outbox));
+    expect(stored.find(({id}) => id === dueId)).toMatchObject({status: "sent", pushAttempts: outcome === "sent" ? 1 : 2});
+    expect(stored.find(({id}) => id === futureId)).toMatchObject({status: "pending", pushAttempts: 0});
+  } finally {
+    finish.resolve();
+    await background;
+  }
+});
+
+it("does not report another family's due held notices as incomplete", async () => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  await withFamily(otherFamilyId, (tx) => tx.insert(outbox).values({
+    familyId: otherFamilyId, personId: outsider.id, channel: "push", language: "en",
+    template: "list-question-asked", status: "pending", deliverAfter: new Date(Date.now() - 60_000),
+  }));
+  const sender = vi.fn<PushSender>();
+  expect(await deliverPendingPushForFamily(familyId, sender)).toEqual({retryableHeldNotices: false});
+  expect(sender).not.toHaveBeenCalled();
+});
+
+it("reports due held notices as incomplete when a push sender is unavailable", async () => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  await withFamily(familyId, (tx) => tx.insert(outbox).values({
+    familyId, personId: members[0].id, channel: "push", language: "en", template: "list-question-asked",
+    status: "pending", deliverAfter: new Date(Date.now() - 60_000),
+  }));
+  expect(await deliverPendingPushForFamily(familyId)).toEqual({retryableHeldNotices: true});
 });
 
 it("keeps a missed reminder in the inbox and sends the current reminder with a same-day push expiry", async () => {

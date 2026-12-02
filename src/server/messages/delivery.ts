@@ -10,15 +10,22 @@ import {isPushProduction} from "./queue";
 import {pushSubscriptions} from "./schema";
 import {readTemplateContent, renderMessage, renderPrivatePush} from "./templates";
 
+async function heldNoticeDeliveryState(familyId: string) {
+  const [pending] = await withFamily(familyId, (tx) => tx.select({id: outbox.id}).from(outbox).where(and(
+    eq(outbox.familyId, familyId), eq(outbox.channel, "push"), eq(outbox.status, "pending"),
+    eq(outbox.template, "list-question-asked"), lte(outbox.deliverAfter, sql`now()`),
+  )).limit(1));
+  return {retryableHeldNotices: Boolean(pending)};
+}
+
 export async function deliverPendingPushForFamily(familyId: string, sender?: PushSender) {
   if (!isPushProduction()) return {retryableHeldNotices: false};
   const config = pushConfig();
   const availableSender = sender ?? (config && createPushSender(config));
-  if (!availableSender) return {retryableHeldNotices: false};
+  if (!availableSender) return heldNoticeDeliveryState(familyId);
   const send: PushSender = availableSender;
 
   let cursor: {createdAt: string; id: string} | undefined;
-  let retryableHeldNotices = false;
   const batchSize = 10;
   while (true) {
     const batch = await withFamily(familyId, async (tx) => {
@@ -28,7 +35,6 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
         id: outbox.id,
         createdAt: sql<string>`${outbox.createdAt}::text`,
         sentAt: outbox.sentAt,
-        deliverAfter: outbox.deliverAfter,
         personId: outbox.personId,
         language: outbox.language,
         template: outbox.template,
@@ -103,9 +109,6 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
           : "skipped";
         await tx.update(outbox).set({status, pushAttempts, sentAt})
           .where(and(eq(outbox.familyId, familyId), eq(outbox.id, message.id)));
-        if (status === "pending" && message.template === "list-question-asked" && message.deliverAfter) {
-          retryableHeldNotices = true;
-        }
       }
 
       const byRecipient = Map.groupBy(messages, (message) => message.helperId ?? message.personId);
@@ -114,7 +117,7 @@ export async function deliverPendingPushForFamily(familyId: string, sender?: Pus
       }));
       return messages;
     });
-    if (batch.length < batchSize) return {retryableHeldNotices};
+    if (batch.length < batchSize) return heldNoticeDeliveryState(familyId);
     cursor = batch.at(-1);
   }
 }
