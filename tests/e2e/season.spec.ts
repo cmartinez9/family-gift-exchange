@@ -59,7 +59,9 @@ for (const language of ["en", "es"] as const) {
     }
 
     async function addItem(member: Page, ownerId: string, title: string) {
-      await member.goto(path(`/lists/${ownerId}/items/new?kind=note`));
+      // Client navigation mounts the controlled fields before typing, avoiding a cold-page hydration race.
+      await member.goto(path(`/lists/${ownerId}`));
+      await member.getByRole("link", {name: lists.enterYourself, exact: true}).click();
       await member.getByLabel(lists.title).fill(title);
       await member.getByLabel(lists.price).fill("32");
       await member.getByRole("button", {name: lists.saveItem, exact: true}).click();

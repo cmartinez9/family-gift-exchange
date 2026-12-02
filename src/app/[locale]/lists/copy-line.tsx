@@ -32,4 +32,3 @@ export function CopyLine({ownerId, item, addsTo, exchangeId}: {
     </AppLink>
   );
 }
-

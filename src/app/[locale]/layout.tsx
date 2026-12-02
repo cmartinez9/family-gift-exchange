@@ -9,9 +9,10 @@ import {hasLocale, NextIntlClientProvider} from "next-intl";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
 import type {ReactNode} from "react";
+import {RememberIconSignIn} from "@/components/home-screen/remember-icon-sign-in";
 import {RegisterNotificationWorker} from "@/components/notifications/register-worker";
 import {routing} from "@/i18n/routing";
-import {HelpingBanner, trailScope} from "./helping/banner";
+import {HelpingBanner, layoutViewer, trailScope} from "./helping/banner";
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
@@ -41,6 +42,7 @@ export default async function LocaleLayout({
 
   setRequestLocale(locale);
   const ui = await getTranslations({locale, namespace: "ui"});
+  const viewer = await layoutViewer();
 
   return (
     <html lang={locale} className={familjen.variable}>
@@ -57,6 +59,7 @@ export default async function LocaleLayout({
         <HelpingBanner />
         <NextIntlClientProvider><BackTrailScope scope={trailScope()}>{children}</BackTrailScope></NextIntlClientProvider>
         <RegisterNotificationWorker />
+        <RememberIconSignIn sessionId={viewer?.sessionId ?? null} />
       </body>
     </html>
   );

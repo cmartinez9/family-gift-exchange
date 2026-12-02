@@ -12,8 +12,8 @@ import {cn} from "@/components/ui/cn";
  * "Put this on your home screen? Show me how": the animated guide in a sheet, for the phone in hand.
  * Opened from the home-screen icon there is nothing to show, so the link is not there.
  */
-export function HomeScreenHelp({className, familyId, card = false}: {
-  className?: string; familyId?: string;
+export function HomeScreenHelp({className, familyId, actingAs = null, card = false}: {
+  className?: string; familyId?: string; actingAs?: string | null;
   /** On its own yarn-white card, as on You. */
   card?: boolean;
 }) {
@@ -29,7 +29,7 @@ export function HomeScreenHelp({className, familyId, card = false}: {
   return (
     <>
       {card ? <Card flush className="px-[18px] py-0.5">{prompt}</Card> : prompt}
-      <HomeScreenSheet open={open} onClose={() => setOpen(false)} familyId={familyId} />
+      <HomeScreenSheet open={open} onClose={() => setOpen(false)} familyId={familyId} actingAs={actingAs} />
     </>
   );
 }

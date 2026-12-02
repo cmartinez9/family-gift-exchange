@@ -127,9 +127,11 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
   try {
     const family = await seedFamily(familyId);
 
-    // 3.3: Home before you have a list
+    // 3.3: Home before you have a list: "Finish setting up" asks for the list first, with no cross yet
     await page.goto("/en");
-    await expect(page.getByRole("heading", {name: homeScreen.listTitle})).toBeVisible();
+    await expect(page.getByRole("heading", {name: homeScreen.setupTitle})).toBeVisible();
+    await expect(page.getByRole("link", {name: homeScreen.listButton})).toBeVisible();
+    await expect(page.getByRole("button", {name: homeScreen.setupHide})).toHaveCount(0);
     await expect(page.getByText("Christmas", {exact: true})).toBeVisible();
     await shoot(page, "f3-3_3-home-add-to-list");
 
@@ -242,13 +244,16 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
 
     // 3.1 and 3.4: Home on an ordinary day
     await page.getByRole("navigation", {name: ui.tabs.label}).getByRole("link", {name: ui.tabs.home}).click();
-    await expect(page.getByRole("heading", {name: homeScreen.installTitle})).toBeVisible();
+    // list and sizes are done, so only the home screen is left
+    await expect(page.getByRole("heading", {name: homeScreen.setupTitle})).toBeVisible();
+    await expect(page.locator('[data-setup] [data-row="list"][data-done]')).toBeVisible();
+    await expect(page.locator('[data-setup] [data-row="sizes"][data-done]')).toBeVisible();
     await expect(page.getByRole("link", {name: new RegExp(lists.getting)})).toBeVisible();
     await expect(page.getByRole("link", {name: new RegExp(homeScreen.youHelp.replace("{name}", "Tito"))})).toBeVisible();
     await shoot(page, "f3-3_1-home");
     // 3.2: the home-screen steps
     // the steps follow the phone: Android first on an Android phone, and the other phone is one tap away
-    await page.getByRole("button", {name: homeScreen.installButton}).click();
+    await page.getByRole("button", {name: homeScreen.setupHomeButton}).click();
     const steps = page.locator("dialog[open]");
     await expect(steps).toHaveCount(1);
     const android = /Android/.test(await page.evaluate(() => navigator.userAgent));
@@ -263,15 +268,23 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await shoot(page, "f3-3_2-home-screen-steps");
     await steps.getByRole("button", {name: guide.haveAndroid}).click();
     await expect(steps.getByText(guide.androidStep2)).toBeVisible();
-    await steps.getByRole("button", {name: guide.gotIt}).click();
+    await steps.getByRole("button", {name: guide.notNow}).click();
     await expect(steps).toHaveCount(0);
     // putting the card away has Undo
-    await page.getByRole("button", {name: homeScreen.installDismiss}).click();
-    await expect(page.getByRole("heading", {name: homeScreen.installTitle})).toHaveCount(0);
-    await expect(page.getByRole("status").filter({hasText: homeScreen.installDismissed})).toBeVisible();
+    await page.getByRole("button", {name: homeScreen.setupHide}).click();
+    await expect(page.getByRole("heading", {name: homeScreen.setupTitle})).toHaveCount(0);
+    await expect(page.getByRole("status").filter({hasText: homeScreen.setupHidden})).toBeVisible();
     await shoot(page, "f3-home-install-put-away", {axe: false});
     await page.getByRole("button", {name: ui.undo}).click();
-    await expect(page.getByRole("heading", {name: homeScreen.installTitle})).toBeVisible();
+    await expect(page.getByRole("heading", {name: homeScreen.setupTitle})).toBeVisible();
+    // "I added it" counts as done: "Now open the gift", then the card has nothing left and goes for good
+    await page.getByRole("button", {name: homeScreen.setupHomeButton}).click();
+    await steps.getByRole("button", {name: guide.added}).click();
+    await expect(steps.getByRole("heading", {name: guide.openTitle})).toBeVisible();
+    await shoot(page, "f3-home-screen-open-the-gift");
+    await steps.getByRole("button", {name: guide.gotIt}).click();
+    await expect(steps).toHaveCount(0);
+    await expect(page.getByRole("heading", {name: homeScreen.setupTitle})).toHaveCount(0);
     // 3.7: no connection
     await page.context().setOffline(true);
     await expect(page.getByRole("status").filter({hasText: homeScreen.offline})).toBeVisible();
@@ -285,7 +298,7 @@ test("draws Home, My list and Family as designed, in English and Spanish", async
     await page.reload();
     const notice = page.getByRole("link", {name: new RegExp(en.notify.templates["claimed-item-changed"].title)});
     await expect(notice).toContainText(homeScreen.tapToRead);
-    await expect(page.getByRole("heading", {name: homeScreen.installTitle})).toHaveCount(0);
+    await expect(page.getByRole("heading", {name: homeScreen.setupTitle})).toHaveCount(0);
     await expect(page.getByRole("link", {name: `${homeScreen.you}, ${homeScreen.somethingNew}`})).toBeVisible();
     await shoot(page, "f3-3_4-home-notice");
     await notice.click();

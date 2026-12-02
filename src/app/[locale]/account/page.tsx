@@ -162,7 +162,7 @@ export default async function AccountPage({searchParams}: {searchParams: Promise
             ))}
           </ul>
         </Card>
-        <HomeScreenHelp className="ml-0 text-ink" familyId={viewer.familyId} card />
+        <HomeScreenHelp key={viewer.actingAs} actingAs={viewer.actingAs} className="ml-0 text-ink" familyId={viewer.familyId} card />
       </KnitIn>
     </Screen>
   );

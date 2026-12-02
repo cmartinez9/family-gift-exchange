@@ -12,6 +12,8 @@ import {Pass} from "@/components/ui/pass";
 import {Screen} from "@/components/ui/screen";
 import type {Viewer} from "@/server/auth";
 import {unsentKeys, waitingPinResets} from "@/server/auth/families";
+import {closeSetup, setupState} from "@/server/auth/home-screen";
+import {homeScreenDone} from "@/components/home-screen/added";
 import {withFamily} from "@/server/db/client";
 import {myPerson, unansweredQuestionCount} from "@/server/draw";
 import {getClosedSeason, getListExchangeCard, listFamilyWishlists} from "@/server/lists";
@@ -21,9 +23,9 @@ import {daysUntilInExchangeCalendar} from "@/server/messages/calendar";
 import type {Template} from "@/server/messages/templates";
 import {tabHrefs} from "../lists/tabs";
 import {HomeHeader} from "./home-header";
-import {InstallCard} from "./install-card";
 import {homeNextStep} from "./next-step";
 import {OfflineNotice} from "./offline-notice";
+import {SetupCard} from "./setup-card";
 
 /** Notices about the season itself, which a closed season makes old news. */
 function seasonNews(template: Template) {
@@ -57,10 +59,12 @@ function seasonNews(template: Template) {
  * no longer take the gold card.
  */
 export async function HomeScreen({viewer}: {viewer: Viewer}) {
-  const [members, exchange, closed, getting, notices, [pinResets, unsent], t, lists, tabs, format, draw, wrap] = await Promise.all([
+  const [members, exchange, closed, getting, notices, [pinResets, unsent, setup], t, lists, tabs, format, draw, wrap] = await Promise.all([
     listFamilyWishlists(viewer), getListExchangeCard(viewer), getClosedSeason(viewer), getGettingList(viewer),
     listNotifications(viewer),
-    withFamily(viewer.familyId, async (tx) => [await waitingPinResets(tx, viewer), await unsentKeys(tx, viewer, new Date())] as const),
+    withFamily(viewer.familyId, async (tx) => [
+      await waitingPinResets(tx, viewer), await unsentKeys(tx, viewer, new Date()), await setupState(tx, viewer),
+    ] as const),
     getTranslations("homeScreen"), getTranslations("lists"), getTranslations("ui.tabs"), getFormatter(),
     getTranslations("draw"), getTranslations("season"),
   ]);
@@ -84,7 +88,13 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
   const listEmpty = (listOwner?.itemCount ?? 0) === 0;
   const unread = notices.filter(({isRead}) => !isRead);
   const nextNotice = closed ? unread.find(({template}) => !seasonNews(template)) : unread[0];
-  const next = homeNextStep({pinResets: pinResets.length, questions, unsentKeys: unsent.length, listEmpty, unread: nextNotice ? 1 : 0});
+  // "Finish setting up" stays until list, sizes and home screen are all done, or it is put away
+  const setupDone = !listEmpty && setup.sizes && homeScreenDone(setup);
+  if (setupDone && !setup.closed) await withFamily(viewer.familyId, (tx) => closeSetup(tx, viewer, now));
+  const setupOpen = !setup.closed && !setupDone;
+  const next = homeNextStep({
+    pinResets: pinResets.length, questions, unsentKeys: unsent.length, setup: setupOpen, listEmpty, unread: nextNotice ? 1 : 0,
+  });
   const [firstReset] = pinResets;
 
   return (
@@ -153,6 +163,9 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
               {t("keysButton")}
             </ButtonLink>
           </Card>
+        ) : next === "setup" ? (
+          <SetupCard key={viewer.actingAs} actingAs={viewer.actingAs} list={!listEmpty} sizes={setup.sizes} said={setup.said} iconSignIn={setup.iconSignIn}
+            listHref={`/lists/${viewer.actingAs}`} sizesHref={`/lists/${viewer.actingAs}/profile`} familyId={viewer.familyId} />
         ) : next === "list" ? (
           <Card tone="next">
             <h2 className="text-card-title">{t("listTitle")}</h2>
@@ -173,9 +186,7 @@ export async function HomeScreen({viewer}: {viewer: Viewer}) {
               <Chevron />
             </Card>
           </AppLink>
-        ) : (
-          <InstallCard familyId={viewer.familyId} />
-        )}
+        ) : null}
         {(getting.length > 0 || helped.length > 0) && (
           <Card flush className="px-[18px] py-1">
             <Rows as="ul">
