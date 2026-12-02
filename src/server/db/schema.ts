@@ -165,12 +165,20 @@ export const items = pgTable("items", {
   starred: boolean("starred").default(false).notNull(),
   position: integer("position").default(0).notNull(),
   preview: jsonb("preview").$type<Record<string, unknown>>(),
+  /**
+   * The thing on someone else's list this one was copied from ("Add to my list too"). Never shown to anyone:
+   * it only tells the copier's view of that list that the thing is already theirs. No foreign key, because
+   * items are archived rather than deleted, and the copy stays when the original goes.
+   */
+  copiedFromItemId: uuid("copied_from_item_id"),
   createdAt: instant("created_at").defaultNow().notNull(),
   updatedAt: instant("updated_at").defaultNow().notNull(),
   archivedAt: instant("archived_at"),
 }, (table) => [
   primaryKey({columns: [table.familyId, table.id]}),
   index("items_owner_position_idx").on(table.familyId, table.ownerId, table.position),
+  index("items_copied_from_idx").on(table.familyId, table.ownerId, table.copiedFromItemId)
+    .where(sql`${table.archivedAt} is null`),
   foreignKey({
     name: "items_owner_fk",
     columns: [table.familyId, table.ownerId],

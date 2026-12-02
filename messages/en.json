@@ -447,6 +447,17 @@
     "photoAdded": "Photo added",
     "tookOff": "Took off {title}",
     "added": "Added to your list",
+    "copy": {
+      "add": "Add to my list too",
+      "addFor": "Add to {name}’s list too",
+      "addedFor": "Added to {name}’s list",
+      "onList": "On your list too",
+      "onListFor": "On {name}’s list too",
+      "seeIt": "See it",
+      "title": "Add to my list",
+      "titleFor": "Add to {name}’s list",
+      "lead": "From {name}’s list. Change anything you like, then add it."
+    },
     "pictureComing": "Getting the picture from {store}",
     "pictureComingSub": "Saved. The picture is on its way.",
     "editNotice": "If someone is already getting this, they’ll be told what changed. You won’t see who, or whether anyone is.",

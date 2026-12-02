@@ -29,7 +29,7 @@ const specsByRoute: Record<string, readonly string[]> = {
   ],
   helping: ["borrowed-phone", "getting-in", "helping-season", "key-preview-help-boundaries", "recovery", "season"],
   lists: [
-    "back-navigation", "borrowed-phone", "budget-closed", "close-season", "closed-season-regressions",
+    "add-to-my-list", "back-navigation", "borrowed-phone", "budget-closed", "close-season", "closed-season-regressions",
     "draw-recovery", "draw-regressions", "getting-changes", "getting-in", "helping-season",
     "home-list-transitions", "instant-save", "intent-notifications", "largest-text", "link-fallback",
     "link-first", "list-exit-and-state", "list-recovery", "lists-boundaries", "lists-language-qa",

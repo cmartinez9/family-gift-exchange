@@ -8,10 +8,10 @@ import {requireViewer} from "@/server/auth";
 import {clearStaleBorrowedSession} from "@/server/auth/request";
 import {withFamily} from "@/server/db/client";
 import {
-  addListItem, editListItem, ListError, moveListItem, refreshListItem, removeListItem, saveAboutField,
-  saveListSize, saveNoClothes, setExchangeBudget,
+  addListItem, copyListItem, editListItem, ListError, moveListItem, refreshListItem, removeListItem, saveAboutField,
+  saveListSize, saveNoClothes, setExchangeBudget, undoListCopy,
 } from "@/server/lists";
-import {requireListEditor} from "@/server/lists/access";
+import {isListId, requireListEditor} from "@/server/lists/access";
 import {acknowledgeItemChange, claimItem, setClaimTick, undoClaim} from "@/server/lists/claims";
 import {LinkError, resolveLinkPreview} from "@/server/lists/link-preview";
 import {readLinkDraft, signLinkDraft} from "@/server/lists/link-preview/draft";
@@ -89,6 +89,28 @@ export async function saveItem(
   return returnToList(ownerId, itemId ? "saved" : "added");
 }
 
+/** An earlier copy is kept as it is, with no added toast or Undo on a retry. */
+export async function copyItem(actingAs: string, itemId: string, _previous: FormState, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer();
+  let copied: Awaited<ReturnType<typeof copyListItem>>;
+  try {
+    if (viewer.actingAs !== actingAs) throw new ListError("forbidden");
+    copied = await copyListItem(viewer, itemId, {
+      title: stringField(form, "title"), note: stringField(form, "note"), price: stringField(form, "price"),
+      upload: await uploadedPhoto(form),
+    }, {later: after});
+  } catch (error) {
+    return {error: feedback(error)};
+  }
+  const locale = await getLocale();
+  await refreshLists();
+  const exchangeId = stringField(form, "exchangeId");
+  const list = exchangeId && isListId(exchangeId)
+    ? `/${locale}/exchanges/${exchangeId.toLowerCase()}`
+    : `/${locale}/lists/${copied.sourceOwnerId.toLowerCase()}`;
+  redirect(copied.created ? `${list}?done=copied&copy=${copied.item.id}` : list);
+}
+
 async function refreshLists() {
   const locale = await getLocale();
   revalidatePath(`/${locale}/lists`, "layout");
@@ -107,6 +129,17 @@ export async function removeItem(ownerId: string, itemId: string): Promise<FormS
   const viewer = await requireViewer();
   try {
     await removeListItem(viewer, ownerId, itemId);
+  } catch (error) {
+    return {error: feedback(error)};
+  }
+  await refreshLists();
+  return {status: "saved"};
+}
+
+export async function undoCopyItem(ownerId: string, itemId: string, sourceItemId: string): Promise<FormState> {
+  const viewer = await requireViewer();
+  try {
+    await undoListCopy(viewer, ownerId, itemId, sourceItemId);
   } catch (error) {
     return {error: feedback(error)};
   }

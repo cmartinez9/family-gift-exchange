@@ -404,7 +404,7 @@ it.each(["returned", "rejected"] as const)("restores an item and reports a %s re
 
 it("shows claim controls only when the list permits claiming", async () => {
   const card = (canClaim: boolean) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={item} canClaim={canClaim} />
+    <ClaimItem actingAs={actingAs} ownerId={ownerId} addsTo={{id: actingAs, name: null}} item={item} canClaim={canClaim} />
   </NextIntlClientProvider>;
   await render(card(false));
   expect(container.querySelector("article")?.textContent).toContain(item.title);
@@ -418,7 +418,7 @@ it.each(["claim", "undo"] as const)("restores the previous claim state after a r
   vi.mocked(claimCommand).mockReturnValueOnce(response.promise).mockResolvedValueOnce({});
   const initial: ListItemView = {...item, ...(command === "undo" ? {claim: "mine"} : {})};
   await render(<NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={initial} canClaim />
+    <ClaimItem actingAs={actingAs} ownerId={ownerId} addsTo={{id: actingAs, name: null}} item={initial} canClaim />
     <ToastHost undoLabel="Undo" />
   </NextIntlClientProvider>);
   const label = command === "claim" ? en.lists.claim : en.lists.undoClaim;
@@ -445,7 +445,7 @@ it.each(["claim", "undo"] as const)("restores the previous claim state after a r
 it("keeps the taken-card response when another person claimed the item first", async () => {
   vi.mocked(claimCommand).mockResolvedValueOnce({error: "already-claimed"});
   await render(<NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={item} canClaim />
+    <ClaimItem actingAs={actingAs} ownerId={ownerId} addsTo={{id: actingAs, name: null}} item={item} canClaim />
     <ToastHost undoLabel="Undo" />
   </NextIntlClientProvider>);
   await click(container.querySelector<HTMLButtonElement>("[data-claim-origin]")!);
@@ -458,7 +458,7 @@ it("refreshes a reservation undone in another tab when a different item is claim
   const reservations = new Map<string, "mine">();
   let entries: ListItemView[] = [{...item, id: "a"}, {...item, id: "b", title: "Book"}];
   const list = () => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    {entries.map((entry) => <ClaimItem actingAs={actingAs} key={entry.id} item={entry} canClaim />)}
+    {entries.map((entry) => <ClaimItem actingAs={actingAs} ownerId={ownerId} addsTo={{id: actingAs, name: null}} key={entry.id} item={entry} canClaim />)}
   </NextIntlClientProvider>;
   const card = (id: string) => container.querySelectorAll<HTMLElement>("article")[id === "a" ? 0 : 1];
   vi.mocked(claimCommand).mockImplementation(async (_actingAs, id) => {
@@ -479,7 +479,7 @@ it("refreshes a reservation undone in another tab when a different item is claim
 
 it("shows a reservation made in another tab after receiving refreshed item data", async () => {
   const card = (entry: ListItemView) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={entry} canClaim />
+    <ClaimItem actingAs={actingAs} ownerId={ownerId} addsTo={{id: actingAs, name: null}} item={entry} canClaim />
   </NextIntlClientProvider>;
   await render(card(item));
   expect(container.querySelector("article")?.getAttribute("data-claim")).toBe("open");
@@ -491,7 +491,7 @@ it("shows a reservation made in another tab after receiving refreshed item data"
 it.each([undefined, "mine", "someone"] as const)("clears stale late feedback when refreshed claim data is %s", async (claim) => {
   vi.mocked(claimCommand).mockResolvedValueOnce({error: "already-claimed"});
   const card = (entry: ListItemView) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={entry} canClaim />
+    <ClaimItem actingAs={actingAs} ownerId={ownerId} addsTo={{id: actingAs, name: null}} item={entry} canClaim />
   </NextIntlClientProvider>;
   await render(card(item));
   await click(container.querySelector<HTMLButtonElement>("[data-claim-origin]")!);
@@ -506,7 +506,7 @@ it.each(["claim", "undo"] as const)("keeps refreshed server data after an older 
   const response = Promise.withResolvers<FormState>();
   vi.mocked(claimCommand).mockReturnValueOnce(response.promise);
   const card = (entry: ListItemView) => <NextIntlClientProvider locale="en" messages={en} timeZone="America/Chicago">
-    <ClaimItem actingAs={actingAs} item={entry} canClaim />
+    <ClaimItem actingAs={actingAs} ownerId={ownerId} addsTo={{id: actingAs, name: null}} item={entry} canClaim />
     <ToastHost undoLabel="Undo" />
   </NextIntlClientProvider>;
   await render(card({...item, claim: command === "undo" ? "mine" : undefined}));

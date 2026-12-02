@@ -406,6 +406,8 @@ The one pine page for your person, wherever you open them: the end of the reveal
 ### Gift item
 A 72px picture (14px corners, sitting on the felt with a hairline shadow), the item title, the store and price, then one of: a note on a track, a status line ("Someone is getting this"), an action ("I'm getting this", 48px lit ink pill), or a budget measure. On a claim, a knitted tag hangs from the card's top right on a yarn strand. When the title shares the picture's row, it reserves room for the tag; see [Accessibility](#accessibility) for stacked item cards.
 
+**Add to my list too** uses a plus and an underlined 18px 600 text link in the card's ink, 12px clear under its other action (the claim pill, the status line, or the budget measure), whatever the card's tone. The **On your list too** row uses a muted check with an underlined **See it** at its right end. The copy form pairs a 72px picture tile with the store's link; an empty tile uses tone-on-tone knit with its camera disc. Its primary button is lit ink with a plus. See [Wishlists and gifts](../README.md#wishlists-and-gifts) for the copying workflow, editable fields and availability.
+
 A link with missing preview details stays an ordinary yarn-white card on My list. Its missing-picture tile uses tone-on-tone knit with a raised cream camera disc, and its invitation to add details is muted text. See [Wishlists and gifts](../README.md#wishlists-and-gifts) for fallback names, photo actions, edit fields and the view on someone else's list.
 
 ### Adding a thing
@@ -432,7 +434,7 @@ The gold **Finish setting up** card has its title beside a track-tone **Hide thi
 Yarn white, lit along its top edge and casting a soft shadow up over the page, 34px top corners, a 40 by 5px grabber, a 28px title and a 48px close disc, content 20px in, 34px bottom padding, over the red-tinted scrim. They rise in 360ms on the page curve, follow your finger when dragged, and close past 30% of their height or on a flick; tapping the scrim, the close disc or Escape also closes. Sheets are for a short choice or a short form that keeps its context (edit, ask, confirm). A full task gets a page.
 
 ### Toasts
-A lit ink pill, at least 60px high, with a gold icon, an 18px message and an optional gold "Undo" (48px target). It floats above the tab bar, or above the screen's own buttons, never over them. See [Accessibility](#accessibility) for long-message scrolling at enlarged text sizes. Undo replaces confirm dialogs for anything reversible: taking something off your list, "I'm getting this", putting **Finish setting up** away.
+A lit ink pill, at least 60px high, with a gold icon, an 18px message and an optional gold "Undo" (48px target). It floats above the tab bar, or above the screen's own buttons, never over them. See [Accessibility](#accessibility) for long-message scrolling at enlarged text sizes. Undo replaces confirm dialogs for anything reversible: taking something off your list, adding something from someone else's list, "I'm getting this", putting **Finish setting up** away.
 
 ### The tab bar
 An oxblood material over the wool (94%, a 20px blur, a light along its top and a deep soft shadow), 72px, 16px from each side and 26px above the home indicator. Labels are yarn white at 500; the active tab sits in a raised cream lens with an oxblood 600 label. At the largest text size it keeps its stacked layout ([Accessibility](#accessibility)).
